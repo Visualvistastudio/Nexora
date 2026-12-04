@@ -1,0 +1,18 @@
+<svg width="1200" height="750" viewBox="0 0 1200 750" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1200" height="750" fill="#24132F"/>
+  <rect x="64" y="64" width="1072" height="622" rx="24" stroke="#F7F5EF" stroke-opacity="0.18"/>
+  <rect x="120" y="120" width="230" height="36" rx="18" stroke="#D5F36A"/>
+  <text x="235" y="143" text-anchor="middle" fill="#D5F36A" font-family="Arial, sans-serif" font-size="12" letter-spacing="2" font-weight="700">E-COMMERCE ARCHITECTURE</text>
+  <rect x="120" y="210" width="460" height="390" rx="16" fill="#F7F5EF"/>
+  <rect x="156" y="246" width="388" height="44" rx="10" fill="#24132F"/>
+  <rect x="156" y="314" width="240" height="196" rx="12" fill="#E7A17B" fill-opacity="0.32" stroke="#24132F"/>
+  <rect x="416" y="314" width="128" height="90" rx="12" fill="#FFFFFF" stroke="#252525" stroke-opacity="0.2"/>
+  <rect x="416" y="420" width="128" height="90" rx="12" fill="#D5F36A"/>
+  <rect x="156" y="534" width="388" height="32" rx="16" fill="#252525" fill-opacity="0.1"/>
+  <path d="M640 310 L760 310 L820 250 L1020 250" stroke="#D5F36A" stroke-width="3"/>
+  <path d="M640 410 L840 410 L900 350 L1040 350" stroke="#E7A17B" stroke-width="2.5"/>
+  <path d="M640 510 L780 510 L850 450 L1020 450" stroke="#F7F5EF" stroke-opacity="0.5" stroke-width="2"/>
+  <circle cx="1020" cy="250" r="14" fill="#D5F36A"/>
+  <circle cx="1040" cy="350" r="14" fill="#E7A17B"/>
+  <circle cx="1020" cy="450" r="14" stroke="#F7F5EF" stroke-width="2"/>
+</svg>

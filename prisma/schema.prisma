@@ -1,0 +1,278 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Service {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  category         String   // ECOMMERCE_WEB | EMAIL_AUTOMATION | DIGITAL_MARKETING | SEO_GROWTH
+  shortDescription String
+  fullDescription  String
+  heroHeading      String
+  heroDescription  String
+  heroImage        String   @default("")
+  targetAudience   String   @default("[]") // JSON string[]
+  problemsAddressed String  @default("[]") // JSON string[]
+  methodology      String   @default("[]") // JSON {title, description}[]
+  deliverables     String   @default("[]") // JSON string[]
+  benefits         String   @default("[]") // JSON string[]
+  process          String   @default("[]") // JSON {step, title, description}[]
+  faqs             String   @default("[]") // JSON {question, answer}[]
+  relatedProjectSlugs String @default("[]") // JSON string[]
+  displayOrder     Int      @default(0)
+  seoTitle         String   @default("")
+  seoDescription   String   @default("")
+  status           String   @default("PUBLISHED") // DRAFT | PUBLISHED
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Solution {
+  id                  String   @id @default(cuid())
+  name                String
+  slug                String   @unique
+  audience            String   // ECOMMERCE | BUSINESS
+  badge               String   @default("")
+  shortDescription    String
+  heroHeading         String
+  heroSubheading      String   @default("")
+  heroDescription     String
+  heroImage           String   @default("")
+  mainChallenges      String   @default("[]") // JSON {title, description}[]
+  methodology         String   @default("[]") // JSON {title, description}[]
+  packages            String   @default("[]") // JSON {name, summary, components}[]
+  includedServiceSlugs String  @default("[]") // JSON string[]
+  deliverables        String   @default("[]") // JSON string[]
+  faqs                String   @default("[]") // JSON {question, answer}[]
+  ctaLabel            String   @default("Start a Project")
+  ctaHref             String   @default("/start-a-project")
+  seoTitle            String   @default("")
+  seoDescription      String   @default("")
+  displayOrder        Int      @default(0)
+  status              String   @default("PUBLISHED") // DRAFT | PUBLISHED
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model Project {
+  id                  String        @id @default(cuid())
+  name                String
+  slug                String        @unique
+  classification      String        @default("CONCEPT") // CLIENT | INTERNAL | CONCEPT
+  industry            String
+  audienceSegment     String        @default("ECOMMERCE") // ECOMMERCE | BUSINESS
+  platform            String
+  projectType         String
+  shortDescription    String
+  overview            String
+  challenge           String
+  objectives          String        @default("[]") // JSON string[]
+  strategy            String
+  implementation      String        @default("")
+  deliverables        String        @default("[]") // JSON string[]
+  coverImage          String        @default("")
+  gallery             String        @default("[]") // JSON {url, caption, alt}[]
+  beforeAfter         String        @default("") // JSON {beforeLabel, beforeSummary, afterLabel, afterSummary} or ""
+  outcomes            String        @default("[]") // JSON string[]
+  relatedServiceSlugs String        @default("[]") // JSON string[]
+  featured            Boolean       @default(false)
+  displayOrder        Int           @default(0)
+  status              String        @default("PUBLISHED") // DRAFT | PUBLISHED
+  seoTitle            String        @default("")
+  seoDescription      String        @default("")
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  metrics             Metric[]
+  testimonials        Testimonial[]
+}
+
+model Testimonial {
+  id                  String    @id @default(cuid())
+  customerName        String
+  company             String
+  role                String    @default("")
+  profileImage        String    @default("")
+  industry            String    @default("")
+  audienceSegment     String    @default("ECOMMERCE") // ECOMMERCE | BUSINESS
+  serviceCategories   String    @default("[]") // JSON string[]
+  quoteText           String
+  videoUrl            String    @default("")
+  videoTranscript     String    @default("")
+  relatedProjectId    String?
+  relatedProject      Project?  @relation(fields: [relatedProjectId], references: [id], onDelete: SetNull)
+  featured            Boolean   @default(false)
+  permissionConfirmed Boolean   @default(false)
+  approvalStatus      String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  status              String    @default("DRAFT") // DRAFT | PUBLISHED
+  publishedAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+model TeamMember {
+  id           String   @id @default(cuid())
+  name         String
+  jobTitle     String
+  category     String   @default("Leadership")
+  biography    String
+  profileImage String   @default("")
+  socialLinks  String   @default("{}") // JSON {linkedin, x, website}
+  displayOrder Int      @default(0)
+  status       String   @default("DRAFT") // DRAFT | PUBLISHED
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Article {
+  id                  String    @id @default(cuid())
+  title               String
+  slug                String    @unique
+  author              String
+  category            String
+  coverImage          String    @default("")
+  summary             String
+  content             String
+  readTimeMinutes     Int       @default(6)
+  publishedAt         DateTime?
+  seoTitle            String    @default("")
+  seoDescription      String    @default("")
+  relatedArticleSlugs String    @default("[]") // JSON string[]
+  ctaTitle            String    @default("Ready to put this strategy into practice?")
+  ctaDescription      String    @default("")
+  ctaLabel            String    @default("Start a Project")
+  ctaHref             String    @default("/start-a-project")
+  featured            Boolean   @default(false)
+  status              String    @default("PUBLISHED") // DRAFT | SCHEDULED | PUBLISHED
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+model LeadMagnet {
+  id               String   @id @default(cuid())
+  title            String
+  slug             String   @unique
+  category         String
+  audienceSegment  String   @default("BOTH") // ECOMMERCE | BUSINESS | BOTH
+  shortDescription String
+  resourceFormat   String   @default("CHECKLIST") // AUDIT | CHECKLIST | BLUEPRINT
+  checklistItems   String   @default("[]") // JSON {sectionTitle, items: string[]}[]
+  downloadCount    Int      @default(0)
+  status           String   @default("PUBLISHED") // DRAFT | PUBLISHED
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model FaqItem {
+  id           String   @id @default(cuid())
+  question     String
+  answer       String
+  category     String   @default("General")
+  placements   String   @default("[\"home\"]") // JSON string[]
+  displayOrder Int      @default(0)
+  status       String   @default("PUBLISHED") // DRAFT | PUBLISHED
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Metric {
+  id                  String   @id @default(cuid())
+  name                String
+  value               String
+  unit                String   @default("")
+  category            String   // AGENCY | ECOMMERCE | BUSINESS_GROWTH
+  projectId           String?
+  project             Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  baseline            String
+  measurementPeriod   String
+  measurementMethod   String
+  evidenceReference   String
+  permissionConfirmed Boolean  @default(false)
+  status              String   @default("DRAFT") // DRAFT | PUBLISHED
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model Enquiry {
+  id                  String   @id @default(cuid())
+  referenceCode       String   @unique
+  fullName            String
+  email               String
+  company             String
+  websiteUrl          String   @default("")
+  phone               String   @default("")
+  businessType        String
+  businessStage       String   @default("")
+  industry            String   @default("")
+  mainChallenge       String
+  servicesRequested   String   @default("[]") // JSON string[]
+  conditionalDetails  String   @default("{}") // JSON object
+  projectDescription  String
+  desiredOutcome      String
+  budgetRange         String   @default("")
+  preferredTimeline   String   @default("")
+  privacyConsent      Boolean  @default(true)
+  acquisitionSource   String   @default("")
+  utmParams           String   @default("{}") // JSON object
+  status              String   @default("NEW") // NEW | CONTACTED | QUALIFIED | PROPOSAL_SENT | WON | LOST | ARCHIVED
+  internalNotes       String   @default("")
+  emailDeliveryStatus String   @default("PENDING") // SENT | SKIPPED_NO_KEY | FAILED | PENDING
+  emailDeliveryDetail String   @default("")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model SiteSettings {
+  id                    String   @id @default("global")
+  agencyName            String   @default("Nexora")
+  tagline               String   @default("Digital Growth & Creative Agency")
+  heroEyebrow           String   @default("DIGITAL GROWTH & CREATIVE AGENCY")
+  heroHeadline          String   @default("We build the digital systems that help businesses grow.")
+  heroSubheadline       String   @default("From high-converting e-commerce stores to powerful lead generation systems, we help businesses turn digital opportunities into measurable growth.")
+  primaryCtaLabel       String   @default("Let's Build Your Growth System")
+  secondaryCtaLabel     String   @default("View Our Work")
+  announcementEnabled   Boolean  @default(false)
+  announcementText      String   @default("")
+  announcementHref      String   @default("")
+  contactEmail          String   @default("stackcodesign@gmail.com")
+  notificationEmail     String   @default("stackcodesign@gmail.com")
+  contactPhone          String   @default("")
+  businessAddress       String   @default("")
+  footerDescription     String   @default("Nexora is a digital growth and creative agency building connected websites, e-commerce stores, retention systems, and acquisition campaigns.")
+  socialLinks           String   @default("{}") // JSON {linkedin, instagram, x, github}
+  budgetOptions         String   @default("[]") // JSON string[]
+  timelineOptions       String   @default("[]") // JSON string[]
+  defaultSeoTitle       String   @default("Nexora | Digital Growth & Creative Agency")
+  defaultSeoDescription String   @default("We help e-commerce brands and ambitious businesses attract more customers, convert more opportunities, and grow revenue through strategic design, technology, and digital marketing.")
+  aboutStoryContent     String   @default("")
+  privacyPolicyContent  String   @default("")
+  termsContent          String   @default("")
+  cookiePolicyContent   String   @default("")
+  updatedAt             DateTime @updatedAt
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  eventName String
+  path      String
+  audience  String   @default("")
+  label     String   @default("")
+  metadata  String   @default("{}")
+  sessionId String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("ADMIN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

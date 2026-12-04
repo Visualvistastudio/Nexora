@@ -1,0 +1,54 @@
+<svg width="1200" height="750" viewBox="0 0 1200 750" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1200" height="750" fill="#FFFFFF"/>
+  <rect x="40" y="40" width="1120" height="670" rx="20" stroke="#252525" stroke-opacity="0.16" stroke-width="1.5"/>
+  <line x1="40" y1="108" x2="1160" y2="108" stroke="#252525" stroke-opacity="0.14"/>
+  <text x="80" y="79" fill="#252525" font-family="Arial, sans-serif" font-size="14" letter-spacing="3" font-weight="700">NORTHSTAR CONSULTING — WORDPRESS B2B CONCEPT</text>
+  <rect x="930" y="57" width="196" height="34" rx="17" fill="#24132F"/>
+  <text x="1028" y="79" text-anchor="middle" fill="#D5F36A" font-family="Arial, sans-serif" font-size="11" letter-spacing="1.8" font-weight="700">CONCEPT PROJECT</text>
+
+  <!-- Main Advisory Website Canvas -->
+  <rect x="80" y="148" width="660" height="520" rx="16" fill="#F7F5EF" stroke="#252525" stroke-opacity="0.16"/>
+  <rect x="116" y="182" width="148" height="28" rx="14" fill="#24132F"/>
+  <text x="190" y="200" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="10" letter-spacing="1.8" font-weight="700">B2B ADVISORY</text>
+  <text x="116" y="264" fill="#24132F" font-family="Arial, sans-serif" font-size="38" font-weight="700">Clarity for Complex</text>
+  <text x="116" y="310" fill="#24132F" font-family="Arial, sans-serif" font-size="38" font-weight="700">Operational Decisions.</text>
+  <rect x="116" y="340" width="460" height="12" rx="6" fill="#252525" fill-opacity="0.18"/>
+  <rect x="116" y="364" width="380" height="12" rx="6" fill="#252525" fill-opacity="0.12"/>
+  <rect x="116" y="406" width="210" height="46" rx="23" fill="#24132F"/>
+  <text x="221" y="434" text-anchor="middle" fill="#D5F36A" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1">BOOK A CONSULTATION</text>
+
+  <!-- Three Practice Pillars -->
+  <rect x="116" y="488" width="184" height="146" rx="12" fill="#FFFFFF" stroke="#252525" stroke-opacity="0.16"/>
+  <text x="136" y="522" fill="#24132F" font-family="Arial, sans-serif" font-size="11" font-weight="700">01 / STRATEGY</text>
+  <rect x="136" y="544" width="144" height="8" rx="4" fill="#252525" fill-opacity="0.15"/>
+  <rect x="136" y="562" width="120" height="8" rx="4" fill="#252525" fill-opacity="0.12"/>
+  <rect x="136" y="592" width="84" height="20" rx="10" fill="#D5F36A"/>
+
+  <rect x="318" y="488" width="184" height="146" rx="12" fill="#FFFFFF" stroke="#252525" stroke-opacity="0.16"/>
+  <text x="338" y="522" fill="#24132F" font-family="Arial, sans-serif" font-size="11" font-weight="700">02 / OPERATIONS</text>
+  <rect x="338" y="544" width="144" height="8" rx="4" fill="#252525" fill-opacity="0.15"/>
+  <rect x="338" y="562" width="120" height="8" rx="4" fill="#252525" fill-opacity="0.12"/>
+  <rect x="338" y="592" width="84" height="20" rx="10" fill="#E7A17B" fill-opacity="0.4"/>
+
+  <rect x="520" y="488" width="184" height="146" rx="12" fill="#FFFFFF" stroke="#252525" stroke-opacity="0.16"/>
+  <text x="540" y="522" fill="#24132F" font-family="Arial, sans-serif" font-size="11" font-weight="700">03 / EXPANSION</text>
+  <rect x="540" y="544" width="144" height="8" rx="4" fill="#252525" fill-opacity="0.15"/>
+  <rect x="540" y="562" width="120" height="8" rx="4" fill="#252525" fill-opacity="0.12"/>
+  <rect x="540" y="592" width="84" height="20" rx="10" fill="#24132F"/>
+
+  <!-- Right Deliverables & Lead Funnel Spec -->
+  <rect x="772" y="148" width="348" height="250" rx="16" fill="#24132F"/>
+  <text x="804" y="192" fill="#D5F36A" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1.6">WORDPRESS ARCHITECTURE</text>
+  <text x="804" y="232" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="14">• Modular Service Page Templates</text>
+  <text x="804" y="264" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="14">• Authority About &amp; Leadership Layout</text>
+  <text x="804" y="296" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="14">• Structured Lead Qualification Form</text>
+  <text x="804" y="328" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="14">• Responsive Editorial Grid</text>
+  <text x="804" y="360" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="14">• Clean Technical SEO Hierarchy</text>
+
+  <rect x="772" y="422" width="348" height="246" rx="16" fill="#F7F5EF" stroke="#252525" stroke-opacity="0.16"/>
+  <text x="804" y="466" fill="#24132F" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="1.6">QUALIFIED ENQUIRY CAPTURE</text>
+  <rect x="804" y="492" width="284" height="36" rx="8" fill="#FFFFFF" stroke="#252525" stroke-opacity="0.18"/>
+  <rect x="804" y="540" width="284" height="36" rx="8" fill="#FFFFFF" stroke="#252525" stroke-opacity="0.18"/>
+  <rect x="804" y="592" width="180" height="44" rx="22" fill="#D5F36A" stroke="#252525" stroke-opacity="0.25"/>
+  <text x="894" y="619" text-anchor="middle" fill="#24132F" font-family="Arial, sans-serif" font-size="12" font-weight="700">SUBMIT ENQUIRY</text>
+</svg>

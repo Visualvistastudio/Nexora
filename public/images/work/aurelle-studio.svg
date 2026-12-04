@@ -1,0 +1,59 @@
+<svg width="1200" height="750" viewBox="0 0 1200 750" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1200" height="750" fill="#24132F"/>
+  <rect x="40" y="40" width="1120" height="670" rx="20" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
+  <line x1="40" y1="108" x2="1160" y2="108" stroke="#FFFFFF" stroke-opacity="0.14"/>
+  <text x="80" y="79" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="14" letter-spacing="3" font-weight="700">AURELLE STUDIO — SHOPIFY + KLAVIYO CONCEPT</text>
+  <rect x="930" y="57" width="196" height="34" rx="17" fill="#D5F36A"/>
+  <text x="1028" y="79" text-anchor="middle" fill="#24132F" font-family="Arial, sans-serif" font-size="11" letter-spacing="1.8" font-weight="700">CONCEPT PROJECT</text>
+
+  <!-- Storefront Lookbook Card -->
+  <rect x="80" y="148" width="520" height="520" rx="16" fill="#F7F5EF"/>
+  <text x="116" y="196" fill="#252525" font-family="Arial, sans-serif" font-size="12" letter-spacing="2" font-weight="700">EDITORIAL LOOKBOOK STOREFRONT</text>
+  <rect x="116" y="224" width="214" height="300" rx="12" fill="#24132F"/>
+  <circle cx="223" cy="340" r="62" fill="#E7A17B" fill-opacity="0.28" stroke="#E7A17B"/>
+  <path d="M180 460 C180 410, 266 410, 266 460" fill="#F7F5EF" fill-opacity="0.18"/>
+  <text x="223" y="495" text-anchor="middle" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="13" letter-spacing="2">AUTUMN CAPSULE</text>
+
+  <rect x="350" y="224" width="214" height="140" rx="12" fill="#E7A17B" fill-opacity="0.3" stroke="#252525" stroke-opacity="0.15"/>
+  <text x="372" y="264" fill="#24132F" font-family="Arial, sans-serif" font-size="16" font-weight="700">Editorial Grid</text>
+  <rect x="372" y="284" width="160" height="8" rx="4" fill="#252525" fill-opacity="0.3"/>
+  <rect x="372" y="302" width="120" height="8" rx="4" fill="#252525" fill-opacity="0.2"/>
+  <rect x="372" y="328" width="90" height="22" rx="11" fill="#24132F"/>
+
+  <rect x="350" y="384" width="214" height="140" rx="12" fill="#FFFFFF" stroke="#252525" stroke-opacity="0.15"/>
+  <text x="372" y="424" fill="#24132F" font-family="Arial, sans-serif" font-size="16" font-weight="700">Quick-Add UX</text>
+  <rect x="372" y="446" width="44" height="24" rx="6" fill="#F7F5EF" stroke="#252525" stroke-opacity="0.2"/>
+  <rect x="424" y="446" width="44" height="24" rx="6" fill="#24132F"/>
+  <rect x="476" y="446" width="44" height="24" rx="6" fill="#F7F5EF" stroke="#252525" stroke-opacity="0.2"/>
+  <rect x="372" y="484" width="160" height="18" rx="9" fill="#D5F36A"/>
+
+  <rect x="116" y="550" width="448" height="84" rx="12" fill="#FFFFFF" stroke="#252525" stroke-opacity="0.14"/>
+  <text x="140" y="586" fill="#24132F" font-family="Arial, sans-serif" font-size="13" font-weight="700">CONNECTED LIFECYCLE ARCHITECTURE</text>
+  <text x="140" y="610" fill="#252525" fill-opacity="0.72" font-family="Arial, sans-serif" font-size="12">Storefront events trigger segmented Klaviyo journeys in real time</text>
+
+  <!-- Right Klaviyo Flow Diagram -->
+  <rect x="636" y="148" width="484" height="520" rx="16" fill="#FFFFFF" fill-opacity="0.04" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <text x="670" y="196" fill="#D5F36A" font-family="Arial, sans-serif" font-size="12" letter-spacing="2" font-weight="700">KLAVIYO AUTOMATION BLUEPRINT</text>
+
+  <rect x="670" y="232" width="416" height="84" rx="12" fill="#FFFFFF" fill-opacity="0.06" stroke="#D5F36A" stroke-opacity="0.5"/>
+  <text x="696" y="268" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="16" font-weight="700">01 / Welcome Flow</text>
+  <text x="696" y="294" fill="#F7F5EF" fill-opacity="0.72" font-family="Arial, sans-serif" font-size="13">Brand narrative, curated collections &amp; first-order onboarding</text>
+
+  <line x1="878" y1="316" x2="878" y2="338" stroke="#D5F36A" stroke-width="2" stroke-dasharray="4 4"/>
+
+  <rect x="670" y="338" width="416" height="84" rx="12" fill="#FFFFFF" fill-opacity="0.06" stroke="#E7A17B" stroke-opacity="0.6"/>
+  <text x="696" y="374" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="16" font-weight="700">02 / Abandoned Cart &amp; Browse Recovery</text>
+  <text x="696" y="400" fill="#F7F5EF" fill-opacity="0.72" font-family="Arial, sans-serif" font-size="13">Dynamic product reminders &amp; fit guidance split by cart value</text>
+
+  <line x1="878" y1="422" x2="878" y2="444" stroke="#E7A17B" stroke-width="2" stroke-dasharray="4 4"/>
+
+  <rect x="670" y="444" width="416" height="84" rx="12" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.22"/>
+  <text x="696" y="480" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="16" font-weight="700">03 / Post-Purchase Care</text>
+  <text x="696" y="506" fill="#F7F5EF" fill-opacity="0.72" font-family="Arial, sans-serif" font-size="13">Garment care instructions, styling notes &amp; review triggers</text>
+
+  <line x1="878" y1="528" x2="878" y2="550" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="2" stroke-dasharray="4 4"/>
+
+  <rect x="670" y="550" width="416" height="84" rx="12" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.22"/>
+  <text x="696" y="586" fill="#F7F5EF" font-family="Arial, sans-serif" font-size="16" font-weight="700">04 / Win-Back Sequence</text>
+  <text x="696" y="612" fill="#F7F5EF" fill-opacity="0.72" font-family="Arial, sans-serif" font-size="13">Timed seasonal re-engagement for lapsed customer segments</text>
+</svg>

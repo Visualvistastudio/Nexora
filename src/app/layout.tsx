@@ -1,0 +1,117 @@
+import type { Metadata } from "next";
+import "@fontsource/archivo/400.css";
+import "@fontsource/archivo/500.css";
+import "@fontsource/archivo/600.css";
+import "@fontsource/archivo/700.css";
+import "@fontsource/archivo/800.css";
+import "@fontsource/instrument-sans/400.css";
+import "@fontsource/instrument-sans/500.css";
+import "@fontsource/instrument-sans/600.css";
+import "@fontsource/instrument-sans/700.css";
+import "@fontsource/caveat/500.css";
+import "@fontsource/caveat/600.css";
+import "@fontsource/caveat/700.css";
+import "./globals.css";
+import { MotionProvider } from "@/components/motion/MotionPrimitives";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { AnalyticsAndConsent } from "@/components/analytics/CookieConsent";
+import { getSiteSettings } from "@/lib/cms";
+
+export async function generateMetadata(): Promise<Metadata> {
+  let settings = null;
+  try {
+    settings = await getSiteSettings();
+  } catch {
+    settings = null;
+  }
+
+  const title = settings?.defaultSeoTitle || "Nexora | Digital Growth & Creative Agency";
+  const description =
+    settings?.defaultSeoDescription ||
+    "We help e-commerce brands and ambitious businesses attract more customers, convert more opportunities, and grow revenue through strategic design, technology, and digital marketing.";
+
+  return {
+    title,
+    description,
+    metadataBase: new URL(
+      process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+    ),
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      siteName: settings?.agencyName || "Nexora",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
+  };
+}
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  let settings;
+  try {
+    settings = await getSiteSettings();
+  } catch {
+    settings = {
+      agencyName: "Nexora",
+      tagline: "Digital Growth & Creative Agency",
+      heroEyebrow: "DIGITAL GROWTH & CREATIVE AGENCY",
+      heroHeadline: "We build the digital systems that help businesses grow.",
+      heroSubheadline: "",
+      primaryCtaLabel: "Let's Build Your Growth System",
+      secondaryCtaLabel: "View Our Work",
+      announcementEnabled: false,
+      announcementText: "",
+      announcementHref: "",
+      contactEmail: "stackcodesign@gmail.com",
+      notificationEmail: "stackcodesign@gmail.com",
+      contactPhone: "",
+      businessAddress: "",
+      footerDescription:
+        "Nexora helps e-commerce brands and ambitious businesses attract more customers, convert more opportunities, and grow revenue through strategic design, technology, and digital marketing.",
+      socialLinks: {},
+      budgetOptions: [],
+      timelineOptions: [],
+      defaultSeoTitle: "Nexora | Digital Growth & Creative Agency",
+      defaultSeoDescription: "",
+      aboutStoryContent: "",
+      privacyPolicyContent: "",
+      termsContent: "",
+      cookiePolicyContent: "",
+    };
+  }
+
+  return (
+    <html lang="en" className="h-full antialiased">
+      <body className="min-h-full flex flex-col bg-white text-[#252525]">
+        <MotionProvider>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#D5F36A] focus:text-[#24132F] focus:font-bold"
+          >
+            Skip to content
+          </a>
+          <SiteHeader
+            agencyName={settings.agencyName}
+            announcementEnabled={settings.announcementEnabled}
+            announcementText={settings.announcementText}
+            announcementHref={settings.announcementHref}
+          />
+          <main id="main-content" className="flex-1">
+            {children}
+          </main>
+          <SiteFooter settings={settings} />
+          <AnalyticsAndConsent gaId={process.env.NEXT_PUBLIC_GA_ID} />
+        </MotionProvider>
+      </body>
+    </html>
+  );
+}
