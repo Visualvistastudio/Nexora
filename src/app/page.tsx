@@ -38,18 +38,11 @@ import {
   ClassificationBadge,
 } from "@/components/ui/SitePrimitives";
 import { HeroGrowthVisual } from "@/components/home/HeroGrowthVisual";
+import { SuccessMetricTicker } from "@/components/home/SuccessMetricTicker";
 import { FaqAccordion } from "@/components/home/FaqAccordion";
 import { LeadMagnetCard } from "@/components/home/LeadMagnetCard";
 
 export const dynamic = "force-dynamic";
-
-const TRUST_CAPABILITIES = [
-  "Shopify Store Development",
-  "WordPress Development",
-  "Klaviyo Automation",
-  "SEO & Conversion Optimisation",
-  "Paid Acquisition",
-];
 
 const PROBLEMS = [
   {
@@ -269,27 +262,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 2. WHITE TRUST SIGNALS STRIP (PRD 8.3) */}
-      <section className="bg-white text-[#252525] border-b border-[#252525]/10 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#24132F]/65 shrink-0">
-              Core Capabilities
-            </span>
-            <div className="flex flex-wrap items-center gap-3">
-              {TRUST_CAPABILITIES.map((cap) => (
-                <span
-                  key={cap}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#252525]/15 bg-[#F7F5EF] text-xs sm:text-sm font-semibold text-[#24132F]"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#24132F]" />
-                  <span>{cap}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* 2. WHITE SUCCESS METRIC TICKER STRIP (PRD 8.3) */}
+      <SuccessMetricTicker metrics={metrics} />
 
       {/* 3. IVORY PROBLEM IDENTIFICATION (PRD 8.4) */}
       <SectionEntrance surface="ivory">

@@ -63,3 +63,31 @@ h4,
   outline: 2px solid #24132f;
   outline-offset: 3px;
 }
+
+@keyframes nexora-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.nexora-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: nexora-marquee 34s linear infinite;
+}
+
+.nexora-marquee-wrapper:hover .nexora-marquee-track,
+.nexora-marquee-wrapper:focus-within .nexora-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nexora-marquee-track {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+  }
+}
