@@ -137,12 +137,26 @@ export async function POST(req: Request) {
       }
     }
 
+    if (!savedId && emailResult.status !== "SENT") {
+      return NextResponse.json(
+        {
+          error:
+            "Unable to deliver your enquiry because email transport is not configured on this server yet. Please email stackcodesign@gmail.com directly.",
+          emailDeliveryStatus: emailResult.status,
+          emailDeliveryDetail: emailResult.detail,
+        },
+        { status: 503 }
+      );
+    }
+
     return NextResponse.json(
       {
         success: true,
         referenceCode,
         destinationEmail,
         emailDeliveryStatus: emailResult.status,
+        emailTransport: emailResult.transport,
+        emailDeliveryDetail: emailResult.detail,
         persistedToDb: Boolean(savedId),
       },
       { status: 201 }

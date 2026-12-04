@@ -1,3 +1,5 @@
+import nodemailer from "nodemailer";
+
 interface EnquiryEmailPayload {
   referenceCode: string;
   fullName: string;
@@ -20,7 +22,36 @@ interface EnquiryEmailPayload {
 
 export interface EmailSendResult {
   status: "SENT" | "SKIPPED_NO_KEY" | "FAILED";
+  transport: "SMTP" | "RESEND" | "NONE";
   detail: string;
+}
+
+export function getEmailTransportStatus() {
+  const smtpPass =
+    process.env.SMTP_PASS?.trim() || process.env.GMAIL_APP_PASSWORD?.trim();
+  const smtpUser =
+    process.env.SMTP_USER?.trim() ||
+    process.env.ENQUIRY_NOTIFICATION_EMAIL?.trim() ||
+    "stackcodesign@gmail.com";
+  const smtpHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+  const smtpPort = Number(process.env.SMTP_PORT?.trim() || "465");
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+
+  return {
+    smtpConfigured: Boolean(smtpPass && smtpUser),
+    smtpHost,
+    smtpPort,
+    smtpUser,
+    resendConfigured: Boolean(resendKey),
+    activeTransport: smtpPass
+      ? ("SMTP" as const)
+      : resendKey
+      ? ("RESEND" as const)
+      : ("NONE" as const),
+    destinationEmail:
+      process.env.ENQUIRY_NOTIFICATION_EMAIL?.trim() ||
+      "stackcodesign@gmail.com",
+  };
 }
 
 function escapeHtml(value: string): string {
@@ -32,19 +63,7 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export async function sendEnquiryNotification(
-  payload: EnquiryEmailPayload
-): Promise<EmailSendResult> {
-  const destination =
-    payload.recipientEmail ||
-    process.env.ENQUIRY_NOTIFICATION_EMAIL ||
-    "stackcodesign@gmail.com";
-
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const fromEmail =
-    process.env.RESEND_FROM_EMAIL?.trim() ||
-    "Nexora Agency <onboarding@resend.dev>";
-
+function buildEmailContent(payload: EnquiryEmailPayload, destination: string) {
   const subject = `[Nexora Enquiry ${payload.referenceCode}] ${payload.company} — ${payload.businessType}`;
 
   const conditionalEntries = Object.entries(payload.conditionalDetails || {})
@@ -62,7 +81,7 @@ export async function sendEnquiryNotification(
         <h1 style="margin:0;font-size:24px;line-height:1.25;">${escapeHtml(payload.company)} (${escapeHtml(payload.businessType)})</h1>
       </div>
       <div style="background:#FFFFFF;margin-top:20px;padding:24px;border:1px solid #25252522;border-radius:12px;">
-        <h2 style="margin-top:0;font-size:16px;color:#24132F;">Contact & Business Overview</h2>
+        <h2 style="margin-top:0;font-size:16px;color:#24132F;">Contact &amp; Business Overview</h2>
         <table style="width:100%;border-collapse:collapse;font-size:14px;">
           <tr><td style="padding:6px 10px;border:1px solid #e5e2dc;font-weight:600;">Full Name</td><td style="padding:6px 10px;border:1px solid #e5e2dc;">${escapeHtml(payload.fullName)}</td></tr>
           <tr><td style="padding:6px 10px;border:1px solid #e5e2dc;font-weight:600;">Email</td><td style="padding:6px 10px;border:1px solid #e5e2dc;"><a href="mailto:${escapeHtml(payload.email)}">${escapeHtml(payload.email)}</a></td></tr>
@@ -108,58 +127,134 @@ export async function sendEnquiryNotification(
     payload.desiredOutcome,
   ].join("\n");
 
-  if (!apiKey) {
-    console.info(
-      `[Nexora Email Fallback] RESEND_API_KEY is not configured. Intended recipient: ${destination}\n${text}`
-    );
-    return {
-      status: "SKIPPED_NO_KEY",
-      detail: `Saved to CMS database. Configure RESEND_API_KEY in .env to dispatch live emails to ${destination}.`,
-    };
-  }
+  return { subject, html, text };
+}
 
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [destination],
-        reply_to: payload.email,
+export async function sendEnquiryNotification(
+  payload: EnquiryEmailPayload
+): Promise<EmailSendResult> {
+  const destination =
+    payload.recipientEmail ||
+    process.env.ENQUIRY_NOTIFICATION_EMAIL ||
+    "stackcodesign@gmail.com";
+
+  const { subject, html, text } = buildEmailContent(payload, destination);
+
+  // 1. Prefer SMTP (Nodemailer / Gmail SMTP) when SMTP_PASS or GMAIL_APP_PASSWORD is set
+  const smtpPass =
+    process.env.SMTP_PASS?.trim() || process.env.GMAIL_APP_PASSWORD?.trim();
+  const smtpUser =
+    process.env.SMTP_USER?.trim() || "stackcodesign@gmail.com";
+  const smtpHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+  const smtpPort = Number(process.env.SMTP_PORT?.trim() || "465");
+  const smtpSecure =
+    process.env.SMTP_SECURE !== undefined
+      ? process.env.SMTP_SECURE === "true"
+      : smtpPort === 465;
+  const smtpFrom =
+    process.env.SMTP_FROM?.trim() || `Nexora Studio <${smtpUser}>`;
+
+  if (smtpPass) {
+    try {
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpSecure,
+        auth: {
+          user: smtpUser,
+          pass: smtpPass,
+        },
+      });
+
+      const info = await transporter.sendMail({
+        from: smtpFrom,
+        to: destination,
+        replyTo: payload.email,
         subject,
         html,
         text,
-      }),
-    });
+      });
 
-    const data = (await response.json().catch(() => ({}))) as {
-      id?: string;
-      message?: string;
-    };
-
-    if (!response.ok) {
+      return {
+        status: "SENT",
+        transport: "SMTP",
+        detail: `Delivered via SMTP (${smtpHost}:${smtpPort}) to ${destination} (Message ID: ${info.messageId})`,
+      };
+    } catch (error) {
       return {
         status: "FAILED",
-        detail: data?.message || `Resend returned HTTP ${response.status}`,
+        transport: "SMTP",
+        detail:
+          error instanceof Error
+            ? `SMTP error (${smtpHost}:${smtpPort}): ${error.message}`
+            : "Unknown SMTP delivery error",
       };
     }
-
-    return {
-      status: "SENT",
-      detail: data?.id
-        ? `Dispatched to ${destination} (Resend ID: ${data.id})`
-        : `Dispatched to ${destination}`,
-    };
-  } catch (error) {
-    return {
-      status: "FAILED",
-      detail:
-        error instanceof Error
-          ? error.message
-          : "Unknown Resend transport error",
-    };
   }
+
+  // 2. Fallback to Resend API if RESEND_API_KEY is configured
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL?.trim() ||
+    "Nexora Agency <onboarding@resend.dev>";
+
+  if (apiKey) {
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [destination],
+          reply_to: payload.email,
+          subject,
+          html,
+          text,
+        }),
+      });
+
+      const data = (await response.json().catch(() => ({}))) as {
+        id?: string;
+        message?: string;
+      };
+
+      if (!response.ok) {
+        return {
+          status: "FAILED",
+          transport: "RESEND",
+          detail: data?.message || `Resend returned HTTP ${response.status}`,
+        };
+      }
+
+      return {
+        status: "SENT",
+        transport: "RESEND",
+        detail: data?.id
+          ? `Dispatched via Resend to ${destination} (Resend ID: ${data.id})`
+          : `Dispatched via Resend to ${destination}`,
+      };
+    } catch (error) {
+      return {
+        status: "FAILED",
+        transport: "RESEND",
+        detail:
+          error instanceof Error
+            ? error.message
+            : "Unknown Resend transport error",
+      };
+    }
+  }
+
+  // 3. Neither SMTP_PASS nor RESEND_API_KEY configured
+  console.info(
+    `[Nexora Email Fallback] Neither SMTP_PASS nor RESEND_API_KEY is configured. Intended recipient: ${destination}\n${text}`
+  );
+  return {
+    status: "SKIPPED_NO_KEY",
+    transport: "NONE",
+    detail: `No SMTP_PASS (Gmail App Password) or RESEND_API_KEY set in environment variables for ${destination}.`,
+  };
 }

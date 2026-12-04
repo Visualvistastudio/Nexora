@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -18,6 +18,8 @@ import {
   Settings,
   LogOut,
   ExternalLink,
+  MailCheck,
+  Send,
 } from "lucide-react";
 import {
   AdminEnquiriesPanel,
@@ -90,6 +92,49 @@ export function AdminDashboardClient({
   const router = useRouter();
   const [data, setData] = useState<OverviewResponse>(initialData);
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [emailStatus, setEmailStatus] = useState<{
+    activeTransport?: string;
+    smtpHost?: string;
+    smtpPort?: number;
+    smtpUser?: string;
+    destinationEmail?: string;
+    smtpConfigured?: boolean;
+    resendConfigured?: boolean;
+  } | null>(null);
+  const [testEmailResult, setTestEmailResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [testingEmail, setTestingEmail] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/admin/test-email")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.transport) setEmailStatus(json.transport);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const sendTestEmail = async () => {
+    setTestingEmail(true);
+    setTestEmailResult(null);
+    try {
+      const res = await fetch("/api/admin/test-email", { method: "POST" });
+      const json = await res.json();
+      setTestEmailResult({
+        ok: res.ok,
+        message: json?.result?.detail || "Email test completed.",
+      });
+    } catch {
+      setTestEmailResult({
+        ok: false,
+        message: "Network error while triggering test email.",
+      });
+    } finally {
+      setTestingEmail(false);
+    }
+  };
 
   const refresh = useCallback(async () => {
     const res = await fetch("/api/admin/overview", { cache: "no-store" });
@@ -240,6 +285,50 @@ export function AdminDashboardClient({
                   </p>
                 </div>
               ))}
+            </div>
+
+            <div className="rounded-2xl border border-[#252525]/15 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <MailCheck className="w-5 h-5 text-[#24132F]" />
+                  <h3 className="font-display text-lg font-bold text-[#24132F]">
+                    SMTP &amp; Email Delivery Diagnostics
+                  </h3>
+                </div>
+                <p className="text-xs sm:text-sm text-[#252525]/75">
+                  Active transport:{" "}
+                  <strong className="text-[#24132F]">
+                    {emailStatus?.activeTransport === "SMTP"
+                      ? `SMTP (${emailStatus.smtpHost}:${emailStatus.smtpPort} via ${emailStatus.smtpUser})`
+                      : emailStatus?.activeTransport === "RESEND"
+                      ? "Resend API"
+                      : "Not configured (set SMTP_PASS or RESEND_API_KEY)"}
+                  </strong>{" "}
+                  → Recipient:{" "}
+                  <strong className="text-[#24132F]">
+                    {emailStatus?.destinationEmail || "stackcodesign@gmail.com"}
+                  </strong>
+                </p>
+                {testEmailResult ? (
+                  <p
+                    className={cn(
+                      "text-xs font-medium mt-1",
+                      testEmailResult.ok ? "text-emerald-700" : "text-red-700"
+                    )}
+                  >
+                    {testEmailResult.message}
+                  </p>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                disabled={testingEmail}
+                onClick={sendTestEmail}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{testingEmail ? "Sending..." : "Send Test Email"}</span>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
