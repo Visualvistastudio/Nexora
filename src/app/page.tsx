@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   BarChart3,
   MessageSquareQuote,
-  Sparkles,
 } from "lucide-react";
 import {
   getSiteSettings,
@@ -37,7 +36,6 @@ import {
   SectionHeader,
   ClassificationBadge,
 } from "@/components/ui/SitePrimitives";
-import { HeroGrowthVisual } from "@/components/home/HeroGrowthVisual";
 import { SuccessMetricTicker } from "@/components/home/SuccessMetricTicker";
 import { FaqAccordion } from "@/components/home/FaqAccordion";
 import { LeadMagnetCard } from "@/components/home/LeadMagnetCard";
@@ -206,58 +204,45 @@ export default async function HomePage() {
   return (
     <>
       {/* 1. AUBERGINE HERO (PRD 8.2) */}
-      <section className="bg-[#000000] text-white pt-14 pb-20 md:pt-20 md:pb-28 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-16 pb-20 md:pt-24 md:pb-28 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-            <div className="lg:col-span-7 text-left">
-              <HeadingReveal immediate delay={0}>
-                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#D5F36A]/45 bg-[#D5F36A]/10 text-[#D5F36A] text-xs font-bold uppercase tracking-[0.16em]">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{settings.heroEyebrow}</span>
-                </span>
-              </HeadingReveal>
+          <div className="max-w-4xl mx-auto text-center">
+            <HeadingReveal immediate delay={0}>
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.75rem] font-bold tracking-tight leading-[1.04] text-white">
+                {settings.heroHeadline}
+              </h1>
+            </HeadingReveal>
 
-              <HeadingReveal immediate delay={0.08}>
-                <h1 className="mt-6 font-display text-4xl sm:text-5xl lg:text-[3.75rem] font-bold tracking-tight leading-[1.04] text-white">
-                  {settings.heroHeadline}
-                </h1>
-              </HeadingReveal>
-
-              <HeadingReveal immediate delay={0.16}>
-                <p className="mt-6 text-base sm:text-lg lg:text-xl leading-relaxed text-white/80 max-w-2xl">
-                  {settings.heroSubheadline}
-                </p>
-              </HeadingReveal>
-
-              <div className="mt-9 flex flex-wrap items-center gap-4">
-                <AgencyButton
-                  href="/start-a-project"
-                  variant="lime"
-                  size="lg"
-                  trackingEvent="start_project_click"
-                  trackingLabel="home_hero_primary"
-                >
-                  {settings.primaryCtaLabel}
-                </AgencyButton>
-                <AgencyButton
-                  href="/work"
-                  variant="outline-light"
-                  size="lg"
-                  trackingEvent="cta_click"
-                  trackingLabel="home_hero_work"
-                >
-                  {settings.secondaryCtaLabel}
-                </AgencyButton>
-              </div>
-
-              <p className="mt-6 font-accent text-xl text-[#E7A17B]">
-                Strategy, storefront design, email retention &amp; acquisition — built as one system.
+            <HeadingReveal immediate delay={0.08}>
+              <p className="mt-6 text-base sm:text-lg lg:text-xl leading-relaxed text-white/80 max-w-2xl mx-auto">
+                {settings.heroSubheadline}
               </p>
+            </HeadingReveal>
+
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+              <AgencyButton
+                href="/start-a-project"
+                variant="lime"
+                size="lg"
+                trackingEvent="start_project_click"
+                trackingLabel="home_hero_primary"
+              >
+                {settings.primaryCtaLabel}
+              </AgencyButton>
+              <AgencyButton
+                href="/work"
+                variant="outline-light"
+                size="lg"
+                trackingEvent="cta_click"
+                trackingLabel="home_hero_work"
+              >
+                {settings.secondaryCtaLabel}
+              </AgencyButton>
             </div>
 
-            <div className="lg:col-span-5">
-              <HeroGrowthVisual />
-            </div>
+            <p className="mt-6 font-accent text-xl text-[#E7A17B]">
+              Strategy, storefront design, email retention &amp; acquisition — built as one system.
+            </p>
           </div>
         </div>
       </section>
