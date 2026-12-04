@@ -1,8 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { ArrowDownRight, ShieldCheck } from "lucide-react";
 
 export interface TickerMetricInput {
   id: string;
@@ -95,39 +93,6 @@ export function SuccessMetricTicker({
       }
       className="bg-white text-[#252525] border-b border-[#252525]/15 overflow-hidden"
     >
-      {/* Top Status Strip */}
-      <div className="border-b border-[#252525]/10 bg-[#F7F5EF]/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2.5">
-            <span
-              className={
-                hasVerifiedMetrics
-                  ? "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D5F36A] text-[#24132F] font-bold uppercase tracking-[0.12em] text-[10px]"
-                  : "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#24132F] text-[#D5F36A] font-bold uppercase tracking-[0.12em] text-[10px]"
-              }
-            >
-              <ShieldCheck className="w-3 h-3" />
-              <span>
-                {hasVerifiedMetrics ? "Verified Metrics" : "Target Benchmarks"}
-              </span>
-            </span>
-            <span className="font-semibold text-[#252525]/75">
-              {hasVerifiedMetrics
-                ? "Verified client outcomes backed by documented baselines"
-                : "Studio engineering benchmarks — verified client metrics publish from /admin"}
-            </span>
-          </div>
-
-          <Link
-            href="#success-metrics"
-            className="inline-flex items-center gap-1 font-bold text-[#24132F] hover:underline"
-          >
-            <span>Measurement Policy</span>
-            <ArrowDownRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-      </div>
-
       {/* Continuous Bold Ticker */}
       <div className="nexora-marquee-wrapper py-6 sm:py-7">
         <div className="nexora-marquee-track items-center">
