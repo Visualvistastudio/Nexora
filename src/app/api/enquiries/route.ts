@@ -33,65 +33,78 @@ export async function POST(req: Request) {
     }
 
     const data = parsed.data;
-
-    // Anti-duplicate guard: reject identical submissions within 2 minutes
-    const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
-    const duplicate = await prisma.enquiry.findFirst({
-      where: {
-        email: data.email.toLowerCase(),
-        projectDescription: data.projectDescription,
-        createdAt: { gte: twoMinutesAgo },
-      },
-    });
-    if (duplicate) {
-      return NextResponse.json(
-        {
-          error:
-            "This enquiry was just submitted. Please check your confirmation reference or wait a couple of minutes before submitting again.",
-          referenceCode: duplicate.referenceCode,
-        },
-        { status: 409 }
-      );
-    }
-
-    const settings = await getSiteSettings();
     const referenceCode = `NX-${new Date().getFullYear()}-${Math.floor(
       1000 + Math.random() * 9000
     )}`;
 
-    const enquiry = await prisma.enquiry.create({
-      data: {
-        referenceCode,
-        fullName: data.fullName,
-        email: data.email.toLowerCase(),
-        company: data.company,
-        websiteUrl: data.websiteUrl,
-        phone: data.phone,
-        businessType: data.businessType,
-        businessStage: data.businessStage,
-        industry: data.industry,
-        mainChallenge: data.mainChallenge,
-        servicesRequested: JSON.stringify(data.servicesRequested),
-        conditionalDetails: JSON.stringify(data.conditionalDetails),
-        projectDescription: data.projectDescription,
-        desiredOutcome: data.desiredOutcome,
-        budgetRange: data.budgetRange,
-        preferredTimeline: data.preferredTimeline,
-        privacyConsent: true,
-        acquisitionSource: data.acquisitionSource,
-        utmParams: JSON.stringify(data.utmParams),
-        status: "NEW",
-        emailDeliveryStatus: "PENDING",
-      },
-    });
+    let settings;
+    try {
+      settings = await getSiteSettings();
+    } catch {
+      settings = null;
+    }
 
     const destinationEmail =
-      settings.notificationEmail ||
+      settings?.notificationEmail ||
       process.env.ENQUIRY_NOTIFICATION_EMAIL ||
       "stackcodesign@gmail.com";
 
+    let savedId: string | null = null;
+
+    if (process.env.DATABASE_URL) {
+      try {
+        const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+        const duplicate = await prisma.enquiry.findFirst({
+          where: {
+            email: data.email.toLowerCase(),
+            projectDescription: data.projectDescription,
+            createdAt: { gte: twoMinutesAgo },
+          },
+        });
+        if (duplicate) {
+          return NextResponse.json(
+            {
+              error:
+                "This enquiry was just submitted. Please check your confirmation reference or wait a couple of minutes before submitting again.",
+              referenceCode: duplicate.referenceCode,
+            },
+            { status: 409 }
+          );
+        }
+
+        const enquiry = await prisma.enquiry.create({
+          data: {
+            referenceCode,
+            fullName: data.fullName,
+            email: data.email.toLowerCase(),
+            company: data.company,
+            websiteUrl: data.websiteUrl,
+            phone: data.phone,
+            businessType: data.businessType,
+            businessStage: data.businessStage,
+            industry: data.industry,
+            mainChallenge: data.mainChallenge,
+            servicesRequested: JSON.stringify(data.servicesRequested),
+            conditionalDetails: JSON.stringify(data.conditionalDetails),
+            projectDescription: data.projectDescription,
+            desiredOutcome: data.desiredOutcome,
+            budgetRange: data.budgetRange,
+            preferredTimeline: data.preferredTimeline,
+            privacyConsent: true,
+            acquisitionSource: data.acquisitionSource,
+            utmParams: JSON.stringify(data.utmParams),
+            status: "NEW",
+            emailDeliveryStatus: "PENDING",
+          },
+        });
+        savedId = enquiry.id;
+      } catch (dbErr) {
+        console.warn("Enquiry DB persistence skipped:", dbErr);
+      }
+    }
+
     const emailResult = await sendEnquiryNotification({
-      referenceCode: enquiry.referenceCode,
+      referenceCode,
       fullName: data.fullName,
       email: data.email,
       company: data.company,
@@ -110,20 +123,27 @@ export async function POST(req: Request) {
       recipientEmail: destinationEmail,
     });
 
-    await prisma.enquiry.update({
-      where: { id: enquiry.id },
-      data: {
-        emailDeliveryStatus: emailResult.status,
-        emailDeliveryDetail: emailResult.detail,
-      },
-    });
+    if (savedId) {
+      try {
+        await prisma.enquiry.update({
+          where: { id: savedId },
+          data: {
+            emailDeliveryStatus: emailResult.status,
+            emailDeliveryDetail: emailResult.detail,
+          },
+        });
+      } catch {
+        // Non-fatal if DB update fails
+      }
+    }
 
     return NextResponse.json(
       {
         success: true,
-        referenceCode: enquiry.referenceCode,
+        referenceCode,
         destinationEmail,
         emailDeliveryStatus: emailResult.status,
+        persistedToDb: Boolean(savedId),
       },
       { status: 201 }
     );

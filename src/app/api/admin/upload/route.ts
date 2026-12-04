@@ -52,6 +52,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ url: `/uploads/${uniqueName}` }, { status: 201 });
   } catch (error) {
     console.error("Upload error:", error);
-    return NextResponse.json({ error: "Failed to save file." }, { status: 500 });
+    const isReadOnly =
+      error instanceof Error && error.message.includes("EROFS");
+    return NextResponse.json(
+      {
+        error: isReadOnly
+          ? "Local disk storage is read-only on this host; enter a hosted image URL instead."
+          : "Failed to save file.",
+      },
+      { status: 500 }
+    );
   }
 }

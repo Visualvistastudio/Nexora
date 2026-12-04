@@ -1,5 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { parseJson, parseStringArray } from "@/lib/json";
+import {
+  DEFAULT_SITE_SETTINGS,
+  DEFAULT_SERVICES,
+  DEFAULT_SOLUTIONS,
+  DEFAULT_PROJECTS,
+  DEFAULT_ARTICLES,
+  DEFAULT_LEAD_MAGNETS,
+  DEFAULT_FAQS,
+} from "@/lib/default-data";
+import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
 
 export interface ParsedService {
   id: string;
@@ -110,82 +120,57 @@ export interface ParsedSiteSettings {
   cookiePolicyContent: string;
 }
 
-export async function getSiteSettings(): Promise<ParsedSiteSettings> {
-  const row = await prisma.siteSettings.findUnique({
-    where: { id: "global" },
-  });
-
-  if (!row) {
-    return {
-      agencyName: "Nexora",
-      tagline: "Digital Growth & Creative Agency",
-      heroEyebrow: "DIGITAL GROWTH & CREATIVE AGENCY",
-      heroHeadline: "We build the digital systems that help businesses grow.",
-      heroSubheadline:
-        "From high-converting e-commerce stores to powerful lead generation systems, we help businesses turn digital opportunities into measurable growth.",
-      primaryCtaLabel: "Let's Build Your Growth System",
-      secondaryCtaLabel: "View Our Work",
-      announcementEnabled: false,
-      announcementText: "",
-      announcementHref: "",
-      contactEmail: "stackcodesign@gmail.com",
-      notificationEmail: "stackcodesign@gmail.com",
-      contactPhone: "",
-      businessAddress: "",
-      footerDescription:
-        "Nexora helps e-commerce brands and ambitious businesses attract more customers, convert more opportunities, and grow revenue through strategic design, technology, and digital marketing.",
-      socialLinks: {},
-      budgetOptions: [
-        "Exploring scope — requesting guidance",
-        "Starter engagement (single system or audit)",
-        "Core growth build (website or storefront)",
-        "Connected multi-channel growth system",
-      ],
-      timelineOptions: [
-        "Priority / immediate start",
-        "Within 2–4 weeks",
-        "Within 1–2 months",
-        "Flexible / planning ahead",
-      ],
-      defaultSeoTitle: "Nexora | Digital Growth & Creative Agency",
-      defaultSeoDescription:
-        "We help e-commerce brands and ambitious businesses attract more customers, convert more opportunities, and grow revenue through strategic design, technology, and digital marketing.",
-      aboutStoryContent: "",
-      privacyPolicyContent: "",
-      termsContent: "",
-      cookiePolicyContent: "",
-    };
+async function withSafeDb<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+  if (!process.env.DATABASE_URL) {
+    return fallback;
   }
-
-  return {
-    agencyName: row.agencyName,
-    tagline: row.tagline,
-    heroEyebrow: row.heroEyebrow,
-    heroHeadline: row.heroHeadline,
-    heroSubheadline: row.heroSubheadline,
-    primaryCtaLabel: row.primaryCtaLabel,
-    secondaryCtaLabel: row.secondaryCtaLabel,
-    announcementEnabled: row.announcementEnabled,
-    announcementText: row.announcementText,
-    announcementHref: row.announcementHref,
-    contactEmail: row.contactEmail,
-    notificationEmail: row.notificationEmail,
-    contactPhone: row.contactPhone,
-    businessAddress: row.businessAddress,
-    footerDescription: row.footerDescription,
-    socialLinks: parseJson(row.socialLinks, {}),
-    budgetOptions: parseStringArray(row.budgetOptions),
-    timelineOptions: parseStringArray(row.timelineOptions),
-    defaultSeoTitle: row.defaultSeoTitle,
-    defaultSeoDescription: row.defaultSeoDescription,
-    aboutStoryContent: row.aboutStoryContent,
-    privacyPolicyContent: row.privacyPolicyContent,
-    termsContent: row.termsContent,
-    cookiePolicyContent: row.cookiePolicyContent,
-  };
+  try {
+    await ensureDatabaseSeededIfEmpty();
+    return await fn();
+  } catch {
+    return fallback;
+  }
 }
 
-function mapService(row: NonNullable<Awaited<ReturnType<typeof prisma.service.findFirst>>>): ParsedService {
+export async function getSiteSettings(): Promise<ParsedSiteSettings> {
+  return withSafeDb(async () => {
+    const row = await prisma.siteSettings.findUnique({
+      where: { id: "global" },
+    });
+    if (!row) return DEFAULT_SITE_SETTINGS;
+
+    return {
+      agencyName: row.agencyName,
+      tagline: row.tagline,
+      heroEyebrow: row.heroEyebrow,
+      heroHeadline: row.heroHeadline,
+      heroSubheadline: row.heroSubheadline,
+      primaryCtaLabel: row.primaryCtaLabel,
+      secondaryCtaLabel: row.secondaryCtaLabel,
+      announcementEnabled: row.announcementEnabled,
+      announcementText: row.announcementText,
+      announcementHref: row.announcementHref,
+      contactEmail: row.contactEmail,
+      notificationEmail: row.notificationEmail,
+      contactPhone: row.contactPhone,
+      businessAddress: row.businessAddress,
+      footerDescription: row.footerDescription,
+      socialLinks: parseJson(row.socialLinks, {}),
+      budgetOptions: parseStringArray(row.budgetOptions),
+      timelineOptions: parseStringArray(row.timelineOptions),
+      defaultSeoTitle: row.defaultSeoTitle,
+      defaultSeoDescription: row.defaultSeoDescription,
+      aboutStoryContent: row.aboutStoryContent,
+      privacyPolicyContent: row.privacyPolicyContent,
+      termsContent: row.termsContent,
+      cookiePolicyContent: row.cookiePolicyContent,
+    };
+  }, DEFAULT_SITE_SETTINGS);
+}
+
+function mapService(
+  row: NonNullable<Awaited<ReturnType<typeof prisma.service.findFirst>>>
+): ParsedService {
   return {
     id: row.id,
     name: row.name,
@@ -212,21 +197,33 @@ function mapService(row: NonNullable<Awaited<ReturnType<typeof prisma.service.fi
 }
 
 export async function getPublishedServices(): Promise<ParsedService[]> {
-  const rows = await prisma.service.findMany({
-    where: { status: "PUBLISHED" },
-    orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
-  });
-  return rows.map(mapService);
+  return withSafeDb(async () => {
+    const rows = await prisma.service.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
+    });
+    return rows.length > 0 ? rows.map(mapService) : DEFAULT_SERVICES;
+  }, DEFAULT_SERVICES);
 }
 
-export async function getServiceBySlug(slug: string): Promise<ParsedService | null> {
-  const row = await prisma.service.findFirst({
-    where: { slug, status: "PUBLISHED" },
-  });
-  return row ? mapService(row) : null;
+export async function getServiceBySlug(
+  slug: string
+): Promise<ParsedService | null> {
+  return withSafeDb(
+    async () => {
+      const row = await prisma.service.findFirst({
+        where: { slug, status: "PUBLISHED" },
+      });
+      if (row) return mapService(row);
+      return DEFAULT_SERVICES.find((s) => s.slug === slug) || null;
+    },
+    DEFAULT_SERVICES.find((s) => s.slug === slug) || null
+  );
 }
 
-function mapSolution(row: NonNullable<Awaited<ReturnType<typeof prisma.solution.findFirst>>>): ParsedSolution {
+function mapSolution(
+  row: NonNullable<Awaited<ReturnType<typeof prisma.solution.findFirst>>>
+): ParsedSolution {
   return {
     id: row.id,
     name: row.name,
@@ -254,21 +251,33 @@ function mapSolution(row: NonNullable<Awaited<ReturnType<typeof prisma.solution.
 }
 
 export async function getPublishedSolutions(): Promise<ParsedSolution[]> {
-  const rows = await prisma.solution.findMany({
-    where: { status: "PUBLISHED" },
-    orderBy: [{ displayOrder: "asc" }],
-  });
-  return rows.map(mapSolution);
+  return withSafeDb(async () => {
+    const rows = await prisma.solution.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: [{ displayOrder: "asc" }],
+    });
+    return rows.length > 0 ? rows.map(mapSolution) : DEFAULT_SOLUTIONS;
+  }, DEFAULT_SOLUTIONS);
 }
 
-export async function getSolutionBySlug(slug: string): Promise<ParsedSolution | null> {
-  const row = await prisma.solution.findFirst({
-    where: { slug, status: "PUBLISHED" },
-  });
-  return row ? mapSolution(row) : null;
+export async function getSolutionBySlug(
+  slug: string
+): Promise<ParsedSolution | null> {
+  return withSafeDb(
+    async () => {
+      const row = await prisma.solution.findFirst({
+        where: { slug, status: "PUBLISHED" },
+      });
+      if (row) return mapSolution(row);
+      return DEFAULT_SOLUTIONS.find((s) => s.slug === slug) || null;
+    },
+    DEFAULT_SOLUTIONS.find((s) => s.slug === slug) || null
+  );
 }
 
-function mapProject(row: NonNullable<Awaited<ReturnType<typeof prisma.project.findFirst>>>): ParsedProject {
+function mapProject(
+  row: NonNullable<Awaited<ReturnType<typeof prisma.project.findFirst>>>
+): ParsedProject {
   const parsedBeforeAfter = parseJson<{
     beforeLabel?: string;
     beforeSummary?: string;
@@ -280,9 +289,11 @@ function mapProject(row: NonNullable<Awaited<ReturnType<typeof prisma.project.fi
     id: row.id,
     name: row.name,
     slug: row.slug,
-    classification: (row.classification as ParsedProject["classification"]) || "CONCEPT",
+    classification:
+      (row.classification as ParsedProject["classification"]) || "CONCEPT",
     industry: row.industry,
-    audienceSegment: (row.audienceSegment as ParsedProject["audienceSegment"]) || "ECOMMERCE",
+    audienceSegment:
+      (row.audienceSegment as ParsedProject["audienceSegment"]) || "ECOMMERCE",
     platform: row.platform,
     projectType: row.projectType,
     shortDescription: row.shortDescription,
@@ -313,143 +324,189 @@ function mapProject(row: NonNullable<Awaited<ReturnType<typeof prisma.project.fi
   };
 }
 
-export async function getPublishedProjects(featuredOnly = false): Promise<ParsedProject[]> {
-  const rows = await prisma.project.findMany({
-    where: {
-      status: "PUBLISHED",
-      ...(featuredOnly ? { featured: true } : {}),
-    },
-    orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }],
-  });
-  return rows.map(mapProject);
+export async function getPublishedProjects(
+  featuredOnly = false
+): Promise<ParsedProject[]> {
+  const fallback = featuredOnly
+    ? DEFAULT_PROJECTS.filter((p) => p.featured)
+    : DEFAULT_PROJECTS;
+
+  return withSafeDb(async () => {
+    const rows = await prisma.project.findMany({
+      where: {
+        status: "PUBLISHED",
+        ...(featuredOnly ? { featured: true } : {}),
+      },
+      orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }],
+    });
+    return rows.length > 0 ? rows.map(mapProject) : fallback;
+  }, fallback);
 }
 
-export async function getProjectBySlug(slug: string): Promise<ParsedProject | null> {
-  const row = await prisma.project.findFirst({
-    where: { slug, status: "PUBLISHED" },
-  });
-  return row ? mapProject(row) : null;
+export async function getProjectBySlug(
+  slug: string
+): Promise<ParsedProject | null> {
+  return withSafeDb(
+    async () => {
+      const row = await prisma.project.findFirst({
+        where: { slug, status: "PUBLISHED" },
+      });
+      if (row) return mapProject(row);
+      return DEFAULT_PROJECTS.find((p) => p.slug === slug) || null;
+    },
+    DEFAULT_PROJECTS.find((p) => p.slug === slug) || null
+  );
 }
 
 export async function getPublishedTestimonials(options?: {
   featuredOnly?: boolean;
   projectId?: string;
 }) {
-  const rows = await prisma.testimonial.findMany({
-    where: {
-      status: "PUBLISHED",
-      permissionConfirmed: true,
-      approvalStatus: "APPROVED",
-      ...(options?.featuredOnly ? { featured: true } : {}),
-      ...(options?.projectId ? { relatedProjectId: options.projectId } : {}),
-    },
-    include: {
-      relatedProject: {
-        select: { id: true, name: true, slug: true, classification: true },
+  return withSafeDb(async () => {
+    const rows = await prisma.testimonial.findMany({
+      where: {
+        status: "PUBLISHED",
+        permissionConfirmed: true,
+        approvalStatus: "APPROVED",
+        ...(options?.featuredOnly ? { featured: true } : {}),
+        ...(options?.projectId ? { relatedProjectId: options.projectId } : {}),
       },
-    },
-    orderBy: [{ featured: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
-  });
+      include: {
+        relatedProject: {
+          select: { id: true, name: true, slug: true, classification: true },
+        },
+      },
+      orderBy: [
+        { featured: "desc" },
+        { publishedAt: "desc" },
+        { createdAt: "desc" },
+      ],
+    });
 
-  return rows.map((row) => ({
-    ...row,
-    serviceCategories: parseStringArray(row.serviceCategories),
-  }));
+    return rows.map((row) => ({
+      ...row,
+      serviceCategories: parseStringArray(row.serviceCategories),
+    }));
+  }, []);
 }
 
 export async function getPublishedMetrics(options?: {
   category?: string;
   projectId?: string;
 }) {
-  return prisma.metric.findMany({
-    where: {
-      status: "PUBLISHED",
-      permissionConfirmed: true,
-      evidenceReference: { not: "" },
-      ...(options?.category ? { category: options.category } : {}),
-      ...(options?.projectId ? { projectId: options.projectId } : {}),
-    },
-    include: {
-      project: {
-        select: { id: true, name: true, slug: true, classification: true },
+  return withSafeDb(async () => {
+    return prisma.metric.findMany({
+      where: {
+        status: "PUBLISHED",
+        permissionConfirmed: true,
+        evidenceReference: { not: "" },
+        ...(options?.category ? { category: options.category } : {}),
+        ...(options?.projectId ? { projectId: options.projectId } : {}),
       },
-    },
-    orderBy: [{ createdAt: "desc" }],
-  });
+      include: {
+        project: {
+          select: { id: true, name: true, slug: true, classification: true },
+        },
+      },
+      orderBy: [{ createdAt: "desc" }],
+    });
+  }, []);
 }
 
 export async function getPublishedTeamMembers() {
-  const rows = await prisma.teamMember.findMany({
-    where: { status: "PUBLISHED" },
-    orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
-  });
-  return rows.map((row) => ({
-    ...row,
-    socialLinks: parseJson<{ linkedin?: string; x?: string; website?: string }>(
-      row.socialLinks,
-      {}
-    ),
-  }));
+  return withSafeDb(async () => {
+    const rows = await prisma.teamMember.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
+    });
+    return rows.map((row) => ({
+      ...row,
+      socialLinks: parseJson<{
+        linkedin?: string;
+        x?: string;
+        website?: string;
+      }>(row.socialLinks, {}),
+    }));
+  }, []);
 }
 
 export async function getPublishedArticles() {
-  const now = new Date();
-  const rows = await prisma.article.findMany({
-    where: {
-      OR: [
-        { status: "PUBLISHED" },
-        { status: "SCHEDULED", publishedAt: { lte: now } },
+  return withSafeDb(async () => {
+    const now = new Date();
+    const rows = await prisma.article.findMany({
+      where: {
+        OR: [
+          { status: "PUBLISHED" },
+          { status: "SCHEDULED", publishedAt: { lte: now } },
+        ],
+      },
+      orderBy: [
+        { featured: "desc" },
+        { publishedAt: "desc" },
+        { createdAt: "desc" },
       ],
-    },
-    orderBy: [{ featured: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
-  });
-  return rows.map((row) => ({
-    ...row,
-    relatedArticleSlugs: parseStringArray(row.relatedArticleSlugs),
-  }));
+    });
+    if (rows.length === 0) return DEFAULT_ARTICLES;
+    return rows.map((row) => ({
+      ...row,
+      relatedArticleSlugs: parseStringArray(row.relatedArticleSlugs),
+    }));
+  }, DEFAULT_ARTICLES);
 }
 
 export async function getArticleBySlug(slug: string) {
-  const now = new Date();
-  const row = await prisma.article.findFirst({
-    where: {
-      slug,
-      OR: [
-        { status: "PUBLISHED" },
-        { status: "SCHEDULED", publishedAt: { lte: now } },
-      ],
-    },
-  });
-  if (!row) return null;
-  return {
-    ...row,
-    relatedArticleSlugs: parseStringArray(row.relatedArticleSlugs),
-  };
+  const fallback = DEFAULT_ARTICLES.find((a) => a.slug === slug) || null;
+  return withSafeDb(async () => {
+    const now = new Date();
+    const row = await prisma.article.findFirst({
+      where: {
+        slug,
+        OR: [
+          { status: "PUBLISHED" },
+          { status: "SCHEDULED", publishedAt: { lte: now } },
+        ],
+      },
+    });
+    if (!row) return fallback;
+    return {
+      ...row,
+      relatedArticleSlugs: parseStringArray(row.relatedArticleSlugs),
+    };
+  }, fallback);
 }
 
 export async function getPublishedLeadMagnets() {
-  const rows = await prisma.leadMagnet.findMany({
-    where: { status: "PUBLISHED" },
-    orderBy: [{ createdAt: "asc" }],
-  });
-  return rows.map((row) => ({
-    ...row,
-    checklistItems: parseJson<Array<{ sectionTitle: string; items: string[] }>>(
-      row.checklistItems,
-      []
-    ),
-  }));
+  return withSafeDb(async () => {
+    const rows = await prisma.leadMagnet.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: [{ createdAt: "asc" }],
+    });
+    if (rows.length === 0) return DEFAULT_LEAD_MAGNETS;
+    return rows.map((row) => ({
+      ...row,
+      checklistItems: parseJson<
+        Array<{ sectionTitle: string; items: string[] }>
+      >(row.checklistItems, []),
+    }));
+  }, DEFAULT_LEAD_MAGNETS);
 }
 
 export async function getPublishedFaqs(placement?: string) {
-  const rows = await prisma.faqItem.findMany({
-    where: { status: "PUBLISHED" },
-    orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
-  });
-  const mapped = rows.map((row) => ({
-    ...row,
-    placements: parseStringArray(row.placements),
-  }));
-  if (!placement) return mapped;
-  return mapped.filter((faq) => faq.placements.includes(placement));
+  const fallback = placement
+    ? DEFAULT_FAQS.filter((f) => f.placements.includes(placement))
+    : DEFAULT_FAQS;
+
+  return withSafeDb(async () => {
+    const rows = await prisma.faqItem.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
+    });
+    if (rows.length === 0) return fallback;
+    const mapped = rows.map((row) => ({
+      ...row,
+      placements: parseStringArray(row.placements),
+    }));
+    if (!placement) return mapped;
+    return mapped.filter((faq) => faq.placements.includes(placement));
+  }, fallback);
 }

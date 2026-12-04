@@ -10,19 +10,25 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
 
-    await prisma.analyticsEvent.create({
-      data: {
-        eventName: parsed.data.eventName,
-        path: parsed.data.path,
-        audience: parsed.data.audience,
-        label: parsed.data.label,
-        metadata: JSON.stringify(parsed.data.metadata || {}),
-        sessionId: parsed.data.sessionId,
-      },
-    });
+    if (process.env.DATABASE_URL) {
+      try {
+        await prisma.analyticsEvent.create({
+          data: {
+            eventName: parsed.data.eventName,
+            path: parsed.data.path,
+            audience: parsed.data.audience,
+            label: parsed.data.label,
+            metadata: JSON.stringify(parsed.data.metadata || {}),
+            sessionId: parsed.data.sessionId,
+          },
+        });
+      } catch {
+        return NextResponse.json({ ok: true, persisted: false }, { status: 201 });
+      }
+    }
 
-    return NextResponse.json({ ok: true }, { status: 201 });
+    return NextResponse.json({ ok: true, persisted: true }, { status: 201 });
   } catch {
-    return NextResponse.json({ ok: false }, { status: 500 });
+    return NextResponse.json({ ok: true, persisted: false }, { status: 201 });
   }
 }

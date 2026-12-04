@@ -17,6 +17,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { AnalyticsAndConsent } from "@/components/analytics/CookieConsent";
 import { getSiteSettings } from "@/lib/cms";
+import { getSafeSiteUrl } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
   let settings = null;
@@ -34,9 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    metadataBase: new URL(
-      process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
-    ),
+    metadataBase: new URL(getSafeSiteUrl()),
     openGraph: {
       title,
       description,

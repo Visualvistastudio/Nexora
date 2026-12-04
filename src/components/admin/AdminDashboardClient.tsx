@@ -37,6 +37,7 @@ type AdminTab =
   | "settings";
 
 interface OverviewResponse {
+  dbConnected?: boolean;
   user: { email: string; name: string };
   services: Array<Record<string, unknown>>;
   solutions: Array<Record<string, unknown>>;
@@ -202,6 +203,17 @@ export function AdminDashboardClient({
             </p>
           </div>
         </div>
+
+        {data.dbConnected === false ? (
+          <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs sm:text-sm text-amber-950">
+            <strong>Read-only default mode:</strong> No writable database is
+            connected to this deployment yet (SQLite cannot persist on
+            serverless platforms like Vercel). Add a PostgreSQL{" "}
+            <code className="font-mono font-bold">DATABASE_URL</code> in your
+            hosting environment variables and redeploy to enable live CMS edits
+            and enquiry database storage.
+          </div>
+        ) : null}
 
         {activeTab === "overview" ? (
           <div className="space-y-8">

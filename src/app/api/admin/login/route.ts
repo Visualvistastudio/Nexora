@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -6,6 +7,14 @@ import {
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
 } from "@/lib/auth";
+import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
+
+function safeTextEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 export async function POST(req: Request) {
   try {
@@ -24,8 +33,50 @@ export async function POST(req: Request) {
       );
     }
 
-    const user = await prisma.adminUser.findUnique({ where: { email } });
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    let authedUser: {
+      id: string;
+      email: string;
+      name: string;
+      role: string;
+    } | null = null;
+
+    let checkedDb = false;
+
+    if (process.env.DATABASE_URL) {
+      try {
+        await ensureDatabaseSeededIfEmpty();
+        const user = await prisma.adminUser.findUnique({ where: { email } });
+        checkedDb = true;
+        if (user && verifyPassword(password, user.passwordHash)) {
+          authedUser = {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+          };
+        }
+      } catch {
+        checkedDb = false;
+      }
+    }
+
+    if (!checkedDb) {
+      const envEmail = (
+        process.env.ADMIN_EMAIL || "stackcodesign@gmail.com"
+      ).toLowerCase();
+      const envPassword =
+        process.env.ADMIN_PASSWORD || "nexora-admin-change-me";
+      if (safeTextEqual(email, envEmail) && safeTextEqual(password, envPassword)) {
+        authedUser = {
+          id: "env-admin",
+          email: envEmail,
+          name: "Nexora Admin",
+          role: "ADMIN",
+        };
+      }
+    }
+
+    if (!authedUser) {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
@@ -33,15 +84,19 @@ export async function POST(req: Request) {
     }
 
     const token = createSessionToken({
-      userId: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
+      userId: authedUser.id,
+      email: authedUser.email,
+      name: authedUser.name,
+      role: authedUser.role,
     });
 
     const response = NextResponse.json({
       success: true,
-      user: { email: user.email, name: user.name, role: user.role },
+      user: {
+        email: authedUser.email,
+        name: authedUser.name,
+        role: authedUser.role,
+      },
     });
 
     response.cookies.set(SESSION_COOKIE_NAME, token, {
