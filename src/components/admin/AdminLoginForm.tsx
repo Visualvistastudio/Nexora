@@ -39,10 +39,10 @@ export function AdminLoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-[#24132F] text-white flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[#000000] text-white flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-3xl border border-white/15 bg-white/[0.04] p-8 sm:p-10">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-full bg-[#D5F36A] text-[#24132F] flex items-center justify-center">
+          <div className="w-10 h-10 rounded-full bg-[#D5F36A] text-[#000000] flex items-center justify-center">
             <Lock className="w-5 h-5" />
           </div>
           <div>
@@ -102,7 +102,7 @@ export function AdminLoginForm() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 rounded-full bg-[#D5F36A] text-[#24132F] font-bold text-sm flex items-center justify-center gap-2 hover:bg-white transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full py-3.5 rounded-full bg-[#D5F36A] text-[#000000] font-bold text-sm flex items-center justify-center gap-2 hover:bg-white transition-colors cursor-pointer disabled:opacity-60"
           >
             {loading ? (
               <>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
+import { handleAdminMutationError } from "@/lib/api-errors";
 
 export async function GET() {
   const session = await getAdminSession();
@@ -8,10 +9,15 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const settings = await prisma.siteSettings.findUnique({
-    where: { id: "global" },
-  });
-  return NextResponse.json({ settings });
+  try {
+    const settings = await prisma.siteSettings.findUnique({
+      where: { id: "global" },
+    });
+    return NextResponse.json({ settings });
+  } catch (error) {
+    console.error("Settings load error:", error);
+    return handleAdminMutationError(error, "Failed to load site settings.");
+  }
 }
 
 export async function PATCH(req: Request) {
@@ -67,11 +73,16 @@ export async function PATCH(req: Request) {
     data.timelineOptions = JSON.stringify(body.timelineOptions);
   }
 
-  const updated = await prisma.siteSettings.upsert({
-    where: { id: "global" },
-    update: data,
-    create: { id: "global", ...data },
-  });
+  try {
+    const updated = await prisma.siteSettings.upsert({
+      where: { id: "global" },
+      update: data,
+      create: { id: "global", ...data },
+    });
 
-  return NextResponse.json({ settings: updated });
+    return NextResponse.json({ settings: updated });
+  } catch (error) {
+    console.error("Settings update error:", error);
+    return handleAdminMutationError(error, "Failed to update site settings.");
+  }
 }

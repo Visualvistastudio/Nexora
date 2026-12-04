@@ -5,7 +5,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
   return tokens.map((token, idx) => {
     if (token.startsWith("**") && token.endsWith("**")) {
       return (
-        <strong key={idx} className="font-bold text-[#24132F]">
+        <strong key={idx} className="font-bold text-[#000000]">
           {token.slice(2, -2)}
         </strong>
       );
@@ -68,7 +68,7 @@ export function MarkdownContent({ content }: { content: string }) {
       elements.push(
         <h3
           key={index}
-          className="mt-8 mb-3 font-display text-xl sm:text-2xl font-bold text-[#24132F]"
+          className="mt-8 mb-3 font-display text-xl sm:text-2xl font-bold text-[#000000]"
         >
           {line.slice(4)}
         </h3>
@@ -81,7 +81,7 @@ export function MarkdownContent({ content }: { content: string }) {
       elements.push(
         <h2
           key={index}
-          className="mt-10 mb-4 font-display text-2xl sm:text-3xl font-bold text-[#24132F]"
+          className="mt-10 mb-4 font-display text-2xl sm:text-3xl font-bold text-[#000000]"
         >
           {line.slice(3)}
         </h2>

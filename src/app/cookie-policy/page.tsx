@@ -15,12 +15,12 @@ export const metadata: Metadata = {
 export default async function CookiePolicyPage() {
   const settings = await getSiteSettings();
   const sections = settings.cookiePolicyContent
-    .split("\n\n")
+    .split(/\r?\n\r?\n/)
     .filter((s) => s.trim().length > 0);
 
   return (
     <>
-      <section className="bg-[#24132F] text-white py-16 border-b border-white/10">
+      <section className="bg-[#000000] text-white py-16 border-b border-white/10">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#D5F36A]">
             Cookies &amp; Consent

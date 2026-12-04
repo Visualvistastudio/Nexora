@@ -76,12 +76,12 @@ function buildEmailContent(payload: EnquiryEmailPayload, destination: string) {
 
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:680px;margin:0 auto;background:#F7F5EF;padding:28px;color:#252525;">
-      <div style="background:#24132F;color:#FFFFFF;padding:24px;border-radius:12px;">
+      <div style="background:#000000;color:#FFFFFF;padding:24px;border-radius:12px;">
         <p style="margin:0 0 6px;font-size:12px;letter-spacing:0.12em;color:#D5F36A;text-transform:uppercase;">New Project Enquiry • ${escapeHtml(payload.referenceCode)}</p>
         <h1 style="margin:0;font-size:24px;line-height:1.25;">${escapeHtml(payload.company)} (${escapeHtml(payload.businessType)})</h1>
       </div>
       <div style="background:#FFFFFF;margin-top:20px;padding:24px;border:1px solid #25252522;border-radius:12px;">
-        <h2 style="margin-top:0;font-size:16px;color:#24132F;">Contact &amp; Business Overview</h2>
+        <h2 style="margin-top:0;font-size:16px;color:#000000;">Contact &amp; Business Overview</h2>
         <table style="width:100%;border-collapse:collapse;font-size:14px;">
           <tr><td style="padding:6px 10px;border:1px solid #e5e2dc;font-weight:600;">Full Name</td><td style="padding:6px 10px;border:1px solid #e5e2dc;">${escapeHtml(payload.fullName)}</td></tr>
           <tr><td style="padding:6px 10px;border:1px solid #e5e2dc;font-weight:600;">Email</td><td style="padding:6px 10px;border:1px solid #e5e2dc;"><a href="mailto:${escapeHtml(payload.email)}">${escapeHtml(payload.email)}</a></td></tr>
@@ -96,9 +96,9 @@ function buildEmailContent(payload: EnquiryEmailPayload, destination: string) {
           <tr><td style="padding:6px 10px;border:1px solid #e5e2dc;font-weight:600;">Timeline</td><td style="padding:6px 10px;border:1px solid #e5e2dc;">${escapeHtml(payload.preferredTimeline || "Not specified")}</td></tr>
           ${conditionalEntries}
         </table>
-        <h3 style="margin:20px 0 8px;font-size:15px;color:#24132F;">Project Description</h3>
+        <h3 style="margin:20px 0 8px;font-size:15px;color:#000000;">Project Description</h3>
         <p style="margin:0;white-space:pre-line;font-size:14px;line-height:1.6;">${escapeHtml(payload.projectDescription)}</p>
-        <h3 style="margin:16px 0 8px;font-size:15px;color:#24132F;">Desired Business Outcome</h3>
+        <h3 style="margin:16px 0 8px;font-size:15px;color:#000000;">Desired Business Outcome</h3>
         <p style="margin:0;white-space:pre-line;font-size:14px;line-height:1.6;">${escapeHtml(payload.desiredOutcome)}</p>
       </div>
     </div>

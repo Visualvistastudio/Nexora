@@ -28,11 +28,11 @@ export function AgencyButton({
   audience = "",
 }: PrimaryButtonProps) {
   const styles = {
-    lime: "bg-[#D5F36A] text-[#24132F] border border-[#D5F36A] hover:bg-white hover:border-white",
+    lime: "bg-[#D5F36A] text-[#000000] border border-[#D5F36A] hover:bg-white hover:border-white",
     aubergine:
-      "bg-[#24132F] text-[#D5F36A] border border-[#24132F] hover:bg-[#321b41]",
+      "bg-[#000000] text-[#D5F36A] border border-[#000000] hover:bg-[#1A1A1A]",
     "outline-dark":
-      "bg-transparent text-[#252525] border border-[#252525]/30 hover:border-[#24132F] hover:bg-[#24132F] hover:text-[#D5F36A]",
+      "bg-transparent text-[#252525] border border-[#252525]/30 hover:border-[#000000] hover:bg-[#000000] hover:text-[#D5F36A]",
     "outline-light":
       "bg-transparent text-white border border-white/30 hover:border-[#D5F36A] hover:text-[#D5F36A]",
   }[variant];
@@ -99,7 +99,7 @@ export function SectionHeader({
             "inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.14em] border",
             isDark
               ? "border-[#D5F36A]/45 text-[#D5F36A] bg-[#D5F36A]/10"
-              : "border-[#24132F]/20 text-[#24132F] bg-[#24132F]/5"
+              : "border-[#000000]/20 text-[#000000] bg-[#000000]/5"
           )}
         >
           {eyebrow}
@@ -108,7 +108,7 @@ export function SectionHeader({
           <span
             className={cn(
               "font-accent text-xl leading-none",
-              isDark ? "text-[#E7A17B]" : "text-[#24132F]/75"
+              isDark ? "text-[#E7A17B]" : "text-[#000000]/75"
             )}
           >
             {annotation}
@@ -118,7 +118,7 @@ export function SectionHeader({
       <h2
         className={cn(
           "font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.08]",
-          isDark ? "text-white" : "text-[#24132F]"
+          isDark ? "text-white" : "text-[#000000]"
         )}
       >
         {title}
@@ -149,19 +149,19 @@ export function ClassificationBadge({
       label: "Concept Project",
       style: dark
         ? "bg-[#E7A17B]/20 text-[#E7A17B] border-[#E7A17B]/40"
-        : "bg-[#E7A17B]/20 text-[#24132F] border-[#E7A17B]",
+        : "bg-[#E7A17B]/20 text-[#000000] border-[#E7A17B]",
     },
     INTERNAL: {
       label: "Internal Agency Project",
       style: dark
         ? "bg-white/10 text-white border-white/25"
-        : "bg-[#24132F]/10 text-[#24132F] border-[#24132F]/25",
+        : "bg-[#000000]/10 text-[#000000] border-[#000000]/25",
     },
     CLIENT: {
       label: "Client Project",
       style: dark
         ? "bg-[#D5F36A]/20 text-[#D5F36A] border-[#D5F36A]/45"
-        : "bg-[#D5F36A] text-[#24132F] border-[#24132F]/20",
+        : "bg-[#D5F36A] text-[#000000] border-[#000000]/20",
     },
   };
   const badge = map[classification] || map.CONCEPT;

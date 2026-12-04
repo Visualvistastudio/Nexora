@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Download, Search, Trash2, CheckCircle2 } from "lucide-react";
+import { AlertCircle, Download, Search, Trash2, CheckCircle2 } from "lucide-react";
 import { ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS } from "@/lib/constants";
 import { parseJson, parseStringArray } from "@/lib/json";
 import { cn } from "@/lib/cn";
@@ -46,6 +46,7 @@ export function AdminEnquiriesPanel({
   );
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
   const allServices = useMemo(() => {
     const set = new Set<string>();
@@ -90,16 +91,22 @@ export function AdminEnquiriesPanel({
   ) => {
     setSaving(true);
     setFeedback("");
+    setErrorMsg("");
     try {
       const res = await fetch("/api/admin/enquiries", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, ...patch }),
       });
-      if (res.ok) {
-        await onRefresh();
-        setFeedback("Enquiry updated.");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.error || "Could not update enquiry.");
+        return;
       }
+      await onRefresh();
+      setFeedback("Enquiry updated.");
+    } catch {
+      setErrorMsg("Network error while updating enquiry.");
     } finally {
       setSaving(false);
     }
@@ -107,14 +114,33 @@ export function AdminEnquiriesPanel({
 
   const deleteEnquiry = async (id: string) => {
     if (!confirm("Delete this enquiry permanently?")) return;
-    await fetch(`/api/admin/enquiries?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    await onRefresh();
+    setErrorMsg("");
+    try {
+      const res = await fetch(
+        `/api/admin/enquiries?id=${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.error || "Could not delete enquiry.");
+        return;
+      }
+      await onRefresh();
+    } catch {
+      setErrorMsg("Network error while deleting enquiry.");
+    }
   };
 
   return (
     <div className="space-y-6">
+      {errorMsg ? (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      ) : null}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
@@ -154,7 +180,7 @@ export function AdminEnquiriesPanel({
 
         <a
           href={`/api/admin/enquiries/export?status=${statusFilter}`}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold w-fit"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold w-fit"
         >
           <Download className="w-4 h-4" />
           <span>Export CSV</span>
@@ -176,8 +202,8 @@ export function AdminEnquiriesPanel({
                 className={cn(
                   "w-full text-left rounded-2xl border p-4 transition-colors cursor-pointer",
                   selected?.id === item.id
-                    ? "bg-[#24132F] text-white border-[#24132F]"
-                    : "bg-white text-[#252525] border-[#252525]/15 hover:border-[#24132F]"
+                    ? "bg-[#000000] text-white border-[#000000]"
+                    : "bg-white text-[#252525] border-[#252525]/15 hover:border-[#000000]"
                 )}
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
@@ -186,7 +212,7 @@ export function AdminEnquiriesPanel({
                       "text-[11px] font-bold uppercase tracking-wider",
                       selected?.id === item.id
                         ? "text-[#D5F36A]"
-                        : "text-[#24132F]/65"
+                        : "text-[#000000]/65"
                     )}
                   >
                     {item.referenceCode}
@@ -196,7 +222,7 @@ export function AdminEnquiriesPanel({
                       "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase",
                       selected?.id === item.id
                         ? "bg-white/15 text-white"
-                        : "bg-[#F7F5EF] text-[#24132F]"
+                        : "bg-[#F7F5EF] text-[#000000]"
                     )}
                   >
                     {ENQUIRY_STATUS_LABELS[item.status] || item.status}
@@ -221,18 +247,18 @@ export function AdminEnquiriesPanel({
             <div className="lg:col-span-7 rounded-2xl border border-[#252525]/15 bg-white p-6 space-y-6">
               <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#252525]/10">
                 <div>
-                  <span className="text-xs font-bold text-[#24132F]/65">
+                  <span className="text-xs font-bold text-[#000000]/65">
                     {selected.referenceCode} •{" "}
                     {new Date(selected.createdAt).toLocaleString()}
                   </span>
-                  <h3 className="font-display text-2xl font-bold text-[#24132F]">
+                  <h3 className="font-display text-2xl font-bold text-[#000000]">
                     {selected.company}
                   </h3>
                   <p className="text-sm text-[#252525]/80">
                     {selected.fullName} —{" "}
                     <a
                       href={`mailto:${selected.email}`}
-                      className="underline text-[#24132F]"
+                      className="underline text-[#000000]"
                     >
                       {selected.email}
                     </a>
@@ -268,10 +294,10 @@ export function AdminEnquiriesPanel({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div className="p-3.5 rounded-xl bg-[#F7F5EF]">
-                  <p className="text-[11px] font-bold uppercase text-[#24132F]/60">
+                  <p className="text-[11px] font-bold uppercase text-[#000000]/60">
                     Business &amp; Stage
                   </p>
-                  <p className="font-semibold text-[#24132F] mt-1">
+                  <p className="font-semibold text-[#000000] mt-1">
                     {selected.businessType} • {selected.businessStage || "—"}
                   </p>
                   <p className="text-xs text-[#252525]/70 mt-0.5">
@@ -279,10 +305,10 @@ export function AdminEnquiriesPanel({
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl bg-[#F7F5EF]">
-                  <p className="text-[11px] font-bold uppercase text-[#24132F]/60">
+                  <p className="text-[11px] font-bold uppercase text-[#000000]/60">
                     Budget &amp; Timeline
                   </p>
-                  <p className="font-semibold text-[#24132F] mt-1">
+                  <p className="font-semibold text-[#000000] mt-1">
                     {selected.budgetRange || "—"}
                   </p>
                   <p className="text-xs text-[#252525]/70 mt-0.5">
@@ -292,17 +318,17 @@ export function AdminEnquiriesPanel({
               </div>
 
               <div>
-                <p className="text-xs font-bold uppercase text-[#24132F]/60 mb-1.5">
+                <p className="text-xs font-bold uppercase text-[#000000]/60 mb-1.5">
                   Challenge &amp; Services Requested
                 </p>
-                <p className="text-sm font-semibold text-[#24132F] mb-2">
+                <p className="text-sm font-semibold text-[#000000] mb-2">
                   Primary Challenge: {selected.mainChallenge}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {parseStringArray(selected.servicesRequested).map((s) => (
                     <span
                       key={s}
-                      className="px-2.5 py-1 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-semibold"
+                      className="px-2.5 py-1 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-semibold"
                     >
                       {s}
                     </span>
@@ -311,7 +337,7 @@ export function AdminEnquiriesPanel({
               </div>
 
               <div>
-                <p className="text-xs font-bold uppercase text-[#24132F]/60 mb-1">
+                <p className="text-xs font-bold uppercase text-[#000000]/60 mb-1">
                   Project Description
                 </p>
                 <p className="text-sm text-[#252525]/85 whitespace-pre-line bg-[#F7F5EF] p-4 rounded-xl">
@@ -320,7 +346,7 @@ export function AdminEnquiriesPanel({
               </div>
 
               <div>
-                <p className="text-xs font-bold uppercase text-[#24132F]/60 mb-1">
+                <p className="text-xs font-bold uppercase text-[#000000]/60 mb-1">
                   Desired Outcome
                 </p>
                 <p className="text-sm text-[#252525]/85">
@@ -332,7 +358,7 @@ export function AdminEnquiriesPanel({
                 parseJson<Record<string, string>>(selected.conditionalDetails, {})
               ).length > 0 ? (
                 <div>
-                  <p className="text-xs font-bold uppercase text-[#24132F]/60 mb-2">
+                  <p className="text-xs font-bold uppercase text-[#000000]/60 mb-2">
                     Conditional Pathway Details
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -345,7 +371,7 @@ export function AdminEnquiriesPanel({
                       .filter(([, v]) => Boolean(v))
                       .map(([k, v]) => (
                         <div key={k} className="p-2.5 rounded-lg bg-[#F7F5EF]">
-                          <span className="font-bold text-[#24132F]">{k}: </span>
+                          <span className="font-bold text-[#000000]">{k}: </span>
                           <span>{v}</span>
                         </div>
                       ))}
@@ -354,7 +380,7 @@ export function AdminEnquiriesPanel({
               ) : null}
 
               <div className="p-3.5 rounded-xl border border-[#252525]/15 text-xs">
-                <span className="font-bold text-[#24132F]">
+                <span className="font-bold text-[#000000]">
                   Email Notification Status:{" "}
                 </span>
                 <span>{selected.emailDeliveryStatus}</span>
@@ -366,7 +392,7 @@ export function AdminEnquiriesPanel({
               </div>
 
               <div className="space-y-2 pt-2 border-t border-[#252525]/10">
-                <label className="block text-xs font-bold uppercase text-[#24132F]/70">
+                <label className="block text-xs font-bold uppercase text-[#000000]/70">
                   Internal Notes
                 </label>
                 <textarea
@@ -396,7 +422,7 @@ export function AdminEnquiriesPanel({
                     onClick={() =>
                       updateEnquiry(selected.id, { internalNotes: notesDraft })
                     }
-                    className="px-5 py-2 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold cursor-pointer"
+                    className="px-5 py-2 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold cursor-pointer"
                   >
                     Save Notes
                   </button>

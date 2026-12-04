@@ -13,6 +13,7 @@ import {
   metricSchema,
 } from "@/lib/validation";
 import { slugify } from "@/lib/json";
+import { handleAdminMutationError, parseOptionalDate } from "@/lib/api-errors";
 
 async function requireAuth() {
   const session = await getAdminSession();
@@ -236,11 +237,10 @@ export async function POST(
             summary: d.summary,
             content: d.content,
             readTimeMinutes: d.readTimeMinutes,
-            publishedAt: d.publishedAt
-              ? new Date(d.publishedAt)
-              : d.status === "PUBLISHED"
-              ? new Date()
-              : null,
+            publishedAt: parseOptionalDate(
+              d.publishedAt,
+              d.status === "PUBLISHED" ? new Date() : null
+            ),
             seoTitle: d.seoTitle,
             seoDescription: d.seoDescription,
             relatedArticleSlugs: JSON.stringify(d.relatedArticleSlugs),
@@ -336,9 +336,9 @@ export async function POST(
     }
   } catch (error) {
     console.error(`CMS create error (${resource}):`, error);
-    return NextResponse.json(
-      { error: "Failed to create entry. Ensure unique slug fields are not duplicated." },
-      { status: 500 }
+    return handleAdminMutationError(
+      error,
+      "Failed to create entry. Ensure unique slug fields are not duplicated."
     );
   }
 }
@@ -555,11 +555,10 @@ export async function PATCH(
             summary: d.summary,
             content: d.content,
             readTimeMinutes: d.readTimeMinutes,
-            publishedAt: d.publishedAt
-              ? new Date(d.publishedAt)
-              : d.status === "PUBLISHED"
-              ? new Date()
-              : null,
+            publishedAt: parseOptionalDate(
+              d.publishedAt,
+              d.status === "PUBLISHED" ? new Date() : null
+            ),
             seoTitle: d.seoTitle,
             seoDescription: d.seoDescription,
             relatedArticleSlugs: JSON.stringify(d.relatedArticleSlugs),
@@ -655,7 +654,7 @@ export async function PATCH(
     }
   } catch (error) {
     console.error(`CMS update error (${resource}):`, error);
-    return NextResponse.json({ error: "Failed to update entry." }, { status: 500 });
+    return handleAdminMutationError(error, "Failed to update entry.");
   }
 }
 
@@ -709,6 +708,6 @@ export async function DELETE(
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error(`CMS delete error (${resource}):`, error);
-    return NextResponse.json({ error: "Failed to delete entry." }, { status: 500 });
+    return handleAdminMutationError(error, "Failed to delete entry.");
   }
 }

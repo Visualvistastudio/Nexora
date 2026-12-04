@@ -12,10 +12,10 @@ export default function GlobalError({
   return (
     <section className="min-h-[60vh] bg-[#F7F5EF] flex items-center justify-center px-4 py-20">
       <div className="max-w-lg rounded-3xl border border-[#252525]/15 bg-white p-8 text-center space-y-4">
-        <span className="inline-block px-3 py-1 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold uppercase">
+        <span className="inline-block px-3 py-1 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold uppercase">
           Temporary Issue
         </span>
-        <h2 className="font-display text-2xl font-bold text-[#24132F]">
+        <h2 className="font-display text-2xl font-bold text-[#000000]">
           Something unexpected occurred while loading this page.
         </h2>
         <p className="text-sm text-[#252525]/75">
@@ -25,13 +25,13 @@ export default function GlobalError({
           <button
             type="button"
             onClick={() => reset()}
-            className="px-5 py-2.5 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold cursor-pointer"
+            className="px-5 py-2.5 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold cursor-pointer"
           >
             Try Again
           </button>
           <Link
             href="/"
-            className="px-5 py-2.5 rounded-full border border-[#252525]/25 text-xs font-semibold text-[#24132F]"
+            className="px-5 py-2.5 rounded-full border border-[#252525]/25 text-xs font-semibold text-[#000000]"
           >
             Home
           </Link>

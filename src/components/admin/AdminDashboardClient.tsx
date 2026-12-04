@@ -164,7 +164,7 @@ export function AdminDashboardClient({
   return (
     <div className="min-h-screen bg-[#F7F5EF] text-[#252525] flex flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="lg:w-68 bg-[#24132F] text-white shrink-0 border-r border-white/10 flex flex-col justify-between">
+      <aside className="lg:w-68 bg-[#000000] text-white shrink-0 border-r border-white/10 flex flex-col justify-between">
         <div>
           <div className="p-6 border-b border-white/10">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#D5F36A]">
@@ -190,7 +190,7 @@ export function AdminDashboardClient({
                   className={cn(
                     "w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer",
                     active
-                      ? "bg-[#D5F36A] text-[#24132F]"
+                      ? "bg-[#D5F36A] text-[#000000]"
                       : "text-white/80 hover:bg-white/[0.06] hover:text-white"
                   )}
                 >
@@ -203,8 +203,8 @@ export function AdminDashboardClient({
                       className={cn(
                         "px-2 py-0.5 rounded-full text-[10px] font-bold",
                         active
-                          ? "bg-[#24132F] text-[#D5F36A]"
-                          : "bg-[#E7A17B] text-[#24132F]"
+                          ? "bg-[#000000] text-[#D5F36A]"
+                          : "bg-[#E7A17B] text-[#000000]"
                       )}
                     >
                       {newEnquiryCount}
@@ -239,7 +239,7 @@ export function AdminDashboardClient({
       <div className="flex-1 p-6 sm:p-8 lg:p-10 max-w-6xl">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-3xl font-bold text-[#24132F]">
+            <h2 className="font-display text-3xl font-bold text-[#000000]">
               {TABS.find((t) => t.id === activeTab)?.label}
             </h2>
             <p className="text-xs sm:text-sm text-[#252525]/70 mt-1">
@@ -277,10 +277,10 @@ export function AdminDashboardClient({
                   key={stat.label}
                   className="rounded-2xl border border-[#252525]/15 bg-white p-5"
                 >
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#24132F]/60">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#000000]/60">
                     {stat.label}
                   </p>
-                  <p className="font-display text-3xl font-bold text-[#24132F] mt-2">
+                  <p className="font-display text-3xl font-bold text-[#000000] mt-2">
                     {stat.val}
                   </p>
                 </div>
@@ -290,14 +290,14 @@ export function AdminDashboardClient({
             <div className="rounded-2xl border border-[#252525]/15 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <MailCheck className="w-5 h-5 text-[#24132F]" />
-                  <h3 className="font-display text-lg font-bold text-[#24132F]">
+                  <MailCheck className="w-5 h-5 text-[#000000]" />
+                  <h3 className="font-display text-lg font-bold text-[#000000]">
                     SMTP &amp; Email Delivery Diagnostics
                   </h3>
                 </div>
                 <p className="text-xs sm:text-sm text-[#252525]/75">
                   Active transport:{" "}
-                  <strong className="text-[#24132F]">
+                  <strong className="text-[#000000]">
                     {emailStatus?.activeTransport === "SMTP"
                       ? `SMTP (${emailStatus.smtpHost}:${emailStatus.smtpPort} via ${emailStatus.smtpUser})`
                       : emailStatus?.activeTransport === "RESEND"
@@ -305,7 +305,7 @@ export function AdminDashboardClient({
                       : "Not configured (set SMTP_PASS or RESEND_API_KEY)"}
                   </strong>{" "}
                   → Recipient:{" "}
-                  <strong className="text-[#24132F]">
+                  <strong className="text-[#000000]">
                     {emailStatus?.destinationEmail || "stackcodesign@gmail.com"}
                   </strong>
                 </p>
@@ -324,7 +324,7 @@ export function AdminDashboardClient({
                 type="button"
                 disabled={testingEmail}
                 onClick={sendTestEmail}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{testingEmail ? "Sending..." : "Send Test Email"}</span>
@@ -333,7 +333,7 @@ export function AdminDashboardClient({
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="rounded-2xl border border-[#252525]/15 bg-white p-6">
-                <h3 className="font-display text-lg font-bold text-[#24132F] mb-4">
+                <h3 className="font-display text-lg font-bold text-[#000000] mb-4">
                   Conversion &amp; Interaction Event Counts
                 </h3>
                 {Object.keys(data.analytics.summary).length === 0 ? (
@@ -349,10 +349,10 @@ export function AdminDashboardClient({
                           key={name}
                           className="flex items-center justify-between text-sm py-2 border-b border-[#252525]/10 last:border-0"
                         >
-                          <span className="font-mono text-xs text-[#24132F]">
+                          <span className="font-mono text-xs text-[#000000]">
                             {name}
                           </span>
-                          <span className="font-bold text-[#24132F]">
+                          <span className="font-bold text-[#000000]">
                             {count}
                           </span>
                         </div>
@@ -363,7 +363,7 @@ export function AdminDashboardClient({
               </div>
 
               <div className="rounded-2xl border border-[#252525]/15 bg-white p-6">
-                <h3 className="font-display text-lg font-bold text-[#24132F] mb-4">
+                <h3 className="font-display text-lg font-bold text-[#000000] mb-4">
                   Latest Enquiries
                 </h3>
                 {data.enquiries.length === 0 ? (
@@ -378,7 +378,7 @@ export function AdminDashboardClient({
                         className="p-3.5 rounded-xl bg-[#F7F5EF] flex items-center justify-between gap-3"
                       >
                         <div>
-                          <p className="font-bold text-sm text-[#24132F]">
+                          <p className="font-bold text-sm text-[#000000]">
                             {enq.company} — {enq.fullName}
                           </p>
                           <p className="text-xs text-[#252525]/70">
@@ -388,7 +388,7 @@ export function AdminDashboardClient({
                         <button
                           type="button"
                           onClick={() => setActiveTab("enquiries")}
-                          className="text-xs font-bold text-[#24132F] underline cursor-pointer"
+                          className="text-xs font-bold text-[#000000] underline cursor-pointer"
                         >
                           Open
                         </button>

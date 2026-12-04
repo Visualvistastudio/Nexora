@@ -37,8 +37,8 @@ export function FaqAccordion({
                   ? "border-[#D5F36A] bg-white/[0.05]"
                   : "border-white/15 bg-white/[0.02] hover:border-white/35"
                 : isOpen
-                ? "border-[#24132F] bg-white"
-                : "border-[#252525]/15 bg-white/80 hover:border-[#24132F]/50"
+                ? "border-[#000000] bg-white"
+                : "border-[#252525]/15 bg-white/80 hover:border-[#000000]/50"
             )}
           >
             <button
@@ -52,7 +52,7 @@ export function FaqAccordion({
                   <span
                     className={cn(
                       "block text-[11px] font-bold uppercase tracking-[0.14em] mb-1",
-                      isDark ? "text-[#E7A17B]" : "text-[#24132F]/60"
+                      isDark ? "text-[#E7A17B]" : "text-[#000000]/60"
                     )}
                   >
                     {item.category}
@@ -61,7 +61,7 @@ export function FaqAccordion({
                 <span
                   className={cn(
                     "font-display text-base sm:text-lg font-bold",
-                    isDark ? "text-white" : "text-[#24132F]"
+                    isDark ? "text-white" : "text-[#000000]"
                   )}
                 >
                   {item.question}
@@ -72,10 +72,10 @@ export function FaqAccordion({
                   "w-8 h-8 rounded-full border flex items-center justify-center shrink-0 transition-colors",
                   isDark
                     ? isOpen
-                      ? "bg-[#D5F36A] border-[#D5F36A] text-[#24132F]"
+                      ? "bg-[#D5F36A] border-[#D5F36A] text-[#000000]"
                       : "border-white/25 text-white"
                     : isOpen
-                    ? "bg-[#24132F] border-[#24132F] text-[#D5F36A]"
+                    ? "bg-[#000000] border-[#000000] text-[#D5F36A]"
                     : "border-[#252525]/25 text-[#252525]"
                 )}
               >

@@ -70,7 +70,7 @@ export default async function CaseStudyPage({
   return (
     <>
       {/* 1. Project Hero */}
-      <section className="bg-[#24132F] text-white pt-12 pb-20 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-12 pb-20 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Link
             href="/work"
@@ -169,7 +169,7 @@ export default async function CaseStudyPage({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12">
           <div className="lg:col-span-8 space-y-10">
             <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] mb-3">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#000000] mb-3">
                 Project Overview
               </h2>
               <p className="text-base text-[#252525]/80 leading-relaxed">
@@ -178,7 +178,7 @@ export default async function CaseStudyPage({
             </div>
 
             <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] mb-3">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#000000] mb-3">
                 Business Challenge
               </h2>
               <p className="text-base text-[#252525]/80 leading-relaxed">
@@ -188,7 +188,7 @@ export default async function CaseStudyPage({
 
             {project.objectives.length > 0 ? (
               <div>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] mb-4">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#000000] mb-4">
                   Project Objectives
                 </h2>
                 <ul className="space-y-2.5">
@@ -197,7 +197,7 @@ export default async function CaseStudyPage({
                       key={obj}
                       className="flex items-start gap-2.5 text-base text-[#252525]/85"
                     >
-                      <CheckCircle2 className="w-4 h-4 text-[#24132F] mt-1 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-[#000000] mt-1 shrink-0" />
                       <span>{obj}</span>
                     </li>
                   ))}
@@ -206,7 +206,7 @@ export default async function CaseStudyPage({
             ) : null}
 
             <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] mb-3">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#000000] mb-3">
                 Strategy
               </h2>
               <p className="text-base text-[#252525]/80 leading-relaxed">
@@ -216,7 +216,7 @@ export default async function CaseStudyPage({
 
             {project.implementation ? (
               <div>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] mb-3">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#000000] mb-3">
                   Design &amp; Implementation
                 </h2>
                 <p className="text-base text-[#252525]/80 leading-relaxed">
@@ -228,7 +228,7 @@ export default async function CaseStudyPage({
 
           <aside className="lg:col-span-4 space-y-6">
             <div className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-6">
-              <h3 className="font-display text-lg font-bold text-[#24132F] mb-4">
+              <h3 className="font-display text-lg font-bold text-[#000000] mb-4">
                 Deliverables
               </h3>
               <ul className="space-y-2.5">
@@ -237,7 +237,7 @@ export default async function CaseStudyPage({
                     key={del}
                     className="flex items-start gap-2 text-sm text-[#252525]/85"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#24132F] mt-2 shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#000000] mt-2 shrink-0" />
                     <span>{del}</span>
                   </li>
                 ))}
@@ -246,7 +246,7 @@ export default async function CaseStudyPage({
 
             {relatedServices.length > 0 ? (
               <div className="rounded-2xl border border-[#252525]/15 bg-white p-6">
-                <h3 className="font-display text-lg font-bold text-[#24132F] mb-4">
+                <h3 className="font-display text-lg font-bold text-[#000000] mb-4">
                   Related Services
                 </h3>
                 <div className="space-y-2">
@@ -254,7 +254,7 @@ export default async function CaseStudyPage({
                     <Link
                       key={s.id}
                       href={`/services/${s.slug}`}
-                      className="flex items-center justify-between p-3 rounded-xl bg-[#F7F5EF] hover:border-[#24132F] border border-transparent text-sm font-semibold text-[#24132F]"
+                      className="flex items-center justify-between p-3 rounded-xl bg-[#F7F5EF] hover:border-[#000000] border border-transparent text-sm font-semibold text-[#000000]"
                     >
                       <span>{s.name}</span>
                       <ArrowUpRight className="w-4 h-4" />
@@ -273,7 +273,7 @@ export default async function CaseStudyPage({
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
             {project.gallery.length > 0 ? (
               <div>
-                <h2 className="font-display text-3xl font-bold text-[#24132F] mb-6">
+                <h2 className="font-display text-3xl font-bold text-[#000000] mb-6">
                   Visual &amp; Architectural Gallery
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -302,7 +302,7 @@ export default async function CaseStudyPage({
 
             {project.beforeAfter ? (
               <div>
-                <h2 className="font-display text-3xl font-bold text-[#24132F] mb-6">
+                <h2 className="font-display text-3xl font-bold text-[#000000] mb-6">
                   Architectural Before &amp; After
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -314,8 +314,8 @@ export default async function CaseStudyPage({
                       {project.beforeAfter.beforeSummary}
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-[#24132F] bg-[#24132F] text-white p-7">
-                    <span className="inline-block px-3 py-1 rounded-full bg-[#D5F36A] text-xs font-bold uppercase tracking-wider text-[#24132F] mb-3">
+                  <div className="rounded-2xl border border-[#000000] bg-[#000000] text-white p-7">
+                    <span className="inline-block px-3 py-1 rounded-full bg-[#D5F36A] text-xs font-bold uppercase tracking-wider text-[#000000] mb-3">
                       {project.beforeAfter.afterLabel}
                     </span>
                     <p className="text-base text-white/85 leading-relaxed">
@@ -333,14 +333,14 @@ export default async function CaseStudyPage({
       <SectionEntrance surface="white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div>
-            <h2 className="font-display text-3xl font-bold text-[#24132F] mb-4">
+            <h2 className="font-display text-3xl font-bold text-[#000000] mb-4">
               Outcomes &amp; Architectural Notes
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               {project.outcomes.map((o) => (
                 <div
                   key={o}
-                  className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-5 text-sm text-[#24132F] font-medium"
+                  className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-5 text-sm text-[#000000] font-medium"
                 >
                   {o}
                 </div>
@@ -353,7 +353,7 @@ export default async function CaseStudyPage({
               {projectMetrics.map((m) => (
                 <div
                   key={m.id}
-                  className="rounded-2xl bg-[#24132F] text-white p-6"
+                  className="rounded-2xl bg-[#000000] text-white p-6"
                 >
                   <p className="font-display text-3xl font-bold text-[#D5F36A]">
                     <AnimatedMetric value={m.value} unit={m.unit} />
@@ -368,13 +368,13 @@ export default async function CaseStudyPage({
           ) : null}
 
           {projectTestimonials.length > 0 ? (
-            <div className="rounded-2xl border border-[#24132F] bg-[#F7F5EF] p-7">
+            <div className="rounded-2xl border border-[#000000] bg-[#F7F5EF] p-7">
               {projectTestimonials.map((t) => (
                 <blockquote key={t.id}>
-                  <p className="text-lg text-[#24132F] font-medium">
+                  <p className="text-lg text-[#000000] font-medium">
                     &ldquo;{t.quoteText}&rdquo;
                   </p>
-                  <footer className="mt-3 text-sm font-bold text-[#24132F]">
+                  <footer className="mt-3 text-sm font-bold text-[#000000]">
                     {t.customerName} — {t.company}
                   </footer>
                 </blockquote>
@@ -387,7 +387,7 @@ export default async function CaseStudyPage({
       {/* 16 & 17. Related Projects & CTA */}
       <SectionEntrance surface="ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="font-display text-3xl font-bold text-[#24132F] mb-6">
+          <h2 className="font-display text-3xl font-bold text-[#000000] mb-6">
             Explore More Work
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
@@ -399,7 +399,7 @@ export default async function CaseStudyPage({
               >
                 <div>
                   <ClassificationBadge classification={rp.classification} />
-                  <h3 className="mt-2 font-display text-xl font-bold text-[#24132F]">
+                  <h3 className="mt-2 font-display text-xl font-bold text-[#000000]">
                     {rp.name}
                   </h3>
                   <p className="text-xs text-[#252525]/70 mt-1">
@@ -408,7 +408,7 @@ export default async function CaseStudyPage({
                 </div>
                 <Link
                   href={`/work/${rp.slug}`}
-                  className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold shrink-0"
+                  className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold shrink-0"
                 >
                   <span>View</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />

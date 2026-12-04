@@ -59,6 +59,45 @@ const SERVICE_OPTIONS = [
   "Other",
 ];
 
+const SERVICE_MATCH_RULES: Array<{ keywords: string[]; targets: string[] }> = [
+  { keywords: ["shopify"], targets: ["Shopify"] },
+  { keywords: ["wordpress"], targets: ["WordPress"] },
+  { keywords: ["website design", "web design"], targets: ["Website design"] },
+  { keywords: ["landing page"], targets: ["Landing pages"] },
+  { keywords: ["klaviyo"], targets: ["Klaviyo", "Email marketing"] },
+  { keywords: ["email marketing"], targets: ["Email marketing"] },
+  { keywords: ["social media"], targets: ["Social media marketing"] },
+  { keywords: ["meta ad", "meta advertising"], targets: ["Meta Ads"] },
+  { keywords: ["google ad", "google advertising"], targets: ["Google Ads"] },
+  { keywords: ["digital marketing"], targets: ["Meta Ads", "Google Ads", "Social media marketing"] },
+  { keywords: ["seo", "search engine"], targets: ["SEO"] },
+  { keywords: ["cro", "conversion rate"], targets: ["CRO"] },
+];
+
+function matchInitialServices(
+  initialService?: string,
+  initialAudience?: string
+): string[] {
+  if (initialService) {
+    const lower = initialService.toLowerCase();
+    const matched = new Set<string>();
+    for (const rule of SERVICE_MATCH_RULES) {
+      if (rule.keywords.some((kw) => lower.includes(kw))) {
+        rule.targets.forEach((t) => matched.add(t));
+      }
+    }
+    if (matched.size > 0) return Array.from(matched);
+    const direct = SERVICE_OPTIONS.filter((opt) =>
+      lower.includes(opt.toLowerCase())
+    );
+    if (direct.length > 0) return direct;
+  }
+
+  if (initialAudience === "ecommerce") return ["Shopify"];
+  if (initialAudience === "business") return ["Website design"];
+  return [];
+}
+
 export function ProjectEnquiryWizard({
   budgetOptions,
   timelineOptions,
@@ -74,15 +113,7 @@ export function ProjectEnquiryWizard({
       ? "Service business"
       : "E-commerce";
 
-  const defaultServices = initialService
-    ? SERVICE_OPTIONS.filter((opt) =>
-        initialService.toLowerCase().includes(opt.toLowerCase())
-      )
-    : initialAudience === "ecommerce"
-    ? ["Shopify"]
-    : initialAudience === "business"
-    ? ["Website design"]
-    : [];
+  const defaultServices = matchInitialServices(initialService, initialAudience);
 
   const [step, setStep] = useState(1);
   const [hasStarted, setHasStarted] = useState(false);
@@ -346,22 +377,22 @@ export function ProjectEnquiryWizard({
       <motion.div
         initial={prefersReduced ? false : { opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-3xl border border-[#24132F]/20 bg-white p-8 sm:p-12 text-center space-y-6"
+        className="rounded-3xl border border-[#000000]/20 bg-white p-8 sm:p-12 text-center space-y-6"
       >
-        <div className="w-16 h-16 rounded-full bg-[#D5F36A] text-[#24132F] flex items-center justify-center mx-auto">
+        <div className="w-16 h-16 rounded-full bg-[#D5F36A] text-[#000000] flex items-center justify-center mx-auto">
           <MailCheck className="w-8 h-8" />
         </div>
         <div>
-          <span className="inline-block px-3.5 py-1 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold uppercase tracking-wider mb-3">
+          <span className="inline-block px-3.5 py-1 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold uppercase tracking-wider mb-3">
             Reference: {submittedResult.referenceCode}
           </span>
-          <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#24132F]">
+          <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#000000]">
             Project enquiry received.
           </h2>
           <p className="mt-3 text-base text-[#252525]/80 max-w-xl mx-auto leading-relaxed">
             Thank you, {fullName}. Your brief for <strong>{company}</strong>{" "}
             has been recorded and routed to our team at{" "}
-            <strong className="text-[#24132F]">
+            <strong className="text-[#000000]">
               {submittedResult.destinationEmail}
             </strong>
             .
@@ -376,7 +407,7 @@ export function ProjectEnquiryWizard({
           ) : null}
         </div>
         <div className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-5 max-w-lg mx-auto text-left text-sm space-y-2">
-          <p className="font-bold text-[#24132F]">What happens next?</p>
+          <p className="font-bold text-[#000000]">What happens next?</p>
           <p className="text-[#252525]/80">
             1. We review your current website or storefront and stated goals.
           </p>
@@ -388,13 +419,13 @@ export function ProjectEnquiryWizard({
         <div className="pt-2 flex flex-wrap justify-center gap-4">
           <Link
             href="/work"
-            className="px-6 py-3 rounded-full bg-[#24132F] text-[#D5F36A] text-sm font-bold"
+            className="px-6 py-3 rounded-full bg-[#000000] text-[#D5F36A] text-sm font-bold"
           >
             Explore Our Work
           </Link>
           <Link
             href="/insights"
-            className="px-6 py-3 rounded-full border border-[#252525]/25 text-sm font-semibold text-[#24132F]"
+            className="px-6 py-3 rounded-full border border-[#252525]/25 text-sm font-semibold text-[#000000]"
           >
             Read Growth Insights
           </Link>
@@ -425,7 +456,7 @@ export function ProjectEnquiryWizard({
 
       {/* Stepper Header */}
       <div className="mb-8 pb-6 border-b border-[#252525]/15">
-        <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#24132F]/65 mb-3">
+        <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#000000]/65 mb-3">
           <span>
             Step {step} of {STEPS.length}
           </span>
@@ -448,16 +479,16 @@ export function ProjectEnquiryWizard({
                 className={cn(
                   "h-2 rounded-full transition-colors",
                   s.number < step
-                    ? "bg-[#D5F36A] border border-[#24132F]/30"
+                    ? "bg-[#D5F36A] border border-[#000000]/30"
                     : s.number === step
-                    ? "bg-[#24132F]"
+                    ? "bg-[#000000]"
                     : "bg-[#252525]/10"
                 )}
               />
               <span
                 className={cn(
                   "hidden sm:block mt-1.5 text-[11px] font-semibold",
-                  s.number === step ? "text-[#24132F]" : "text-[#252525]/55"
+                  s.number === step ? "text-[#000000]" : "text-[#252525]/55"
                 )}
               >
                 {s.number}. {s.title}
@@ -490,7 +521,7 @@ export function ProjectEnquiryWizard({
           {step === 1 ? (
             <div className="space-y-5">
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#24132F]">
+                <h2 className="font-display text-2xl font-bold text-[#000000]">
                   Contact Information
                 </h2>
                 <p className="text-sm text-[#252525]/70 mt-1">
@@ -501,7 +532,7 @@ export function ProjectEnquiryWizard({
                 <div>
                   <label
                     htmlFor="fullName"
-                    className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                    className="block text-sm font-semibold text-[#000000] mb-1.5"
                   >
                     Full name *
                   </label>
@@ -515,7 +546,7 @@ export function ProjectEnquiryWizard({
                       setFullName(e.target.value);
                     }}
                     placeholder="Alex Morgan"
-                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#24132F] focus:outline-none"
+                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#000000] focus:outline-none"
                   />
                   {errors.fullName ? (
                     <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>
@@ -525,7 +556,7 @@ export function ProjectEnquiryWizard({
                 <div>
                   <label
                     htmlFor="email"
-                    className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                    className="block text-sm font-semibold text-[#000000] mb-1.5"
                   >
                     Business email *
                   </label>
@@ -539,7 +570,7 @@ export function ProjectEnquiryWizard({
                       setEmail(e.target.value);
                     }}
                     placeholder="alex@company.com"
-                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#24132F] focus:outline-none"
+                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#000000] focus:outline-none"
                   />
                   {errors.email ? (
                     <p className="mt-1 text-xs text-red-600">{errors.email}</p>
@@ -549,7 +580,7 @@ export function ProjectEnquiryWizard({
                 <div>
                   <label
                     htmlFor="company"
-                    className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                    className="block text-sm font-semibold text-[#000000] mb-1.5"
                   >
                     Company / brand name *
                   </label>
@@ -563,7 +594,7 @@ export function ProjectEnquiryWizard({
                       setCompany(e.target.value);
                     }}
                     placeholder="Brand or company name"
-                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#24132F] focus:outline-none"
+                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#000000] focus:outline-none"
                   />
                   {errors.company ? (
                     <p className="mt-1 text-xs text-red-600">{errors.company}</p>
@@ -573,7 +604,7 @@ export function ProjectEnquiryWizard({
                 <div>
                   <label
                     htmlFor="websiteUrl"
-                    className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                    className="block text-sm font-semibold text-[#000000] mb-1.5"
                   >
                     Website URL (if active)
                   </label>
@@ -583,7 +614,7 @@ export function ProjectEnquiryWizard({
                     value={websiteUrl}
                     onChange={(e) => setWebsiteUrl(e.target.value)}
                     placeholder="https://yourbrand.com"
-                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#24132F] focus:outline-none"
+                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#000000] focus:outline-none"
                   />
                   {errors.websiteUrl ? (
                     <p className="mt-1 text-xs text-red-600">
@@ -595,7 +626,7 @@ export function ProjectEnquiryWizard({
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="phone"
-                    className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                    className="block text-sm font-semibold text-[#000000] mb-1.5"
                   >
                     Phone number (optional)
                   </label>
@@ -605,7 +636,7 @@ export function ProjectEnquiryWizard({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+44 / +1 ..."
-                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#24132F] focus:outline-none"
+                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#000000] focus:outline-none"
                   />
                 </div>
               </div>
@@ -616,7 +647,7 @@ export function ProjectEnquiryWizard({
           {step === 2 ? (
             <div className="space-y-6">
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#24132F]">
+                <h2 className="font-display text-2xl font-bold text-[#000000]">
                   Business Profile
                 </h2>
                 <p className="text-sm text-[#252525]/70 mt-1">
@@ -625,7 +656,7 @@ export function ProjectEnquiryWizard({
               </div>
 
               <div>
-                <span className="block text-sm font-semibold text-[#24132F] mb-2">
+                <span className="block text-sm font-semibold text-[#000000] mb-2">
                   Business type *
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -644,8 +675,8 @@ export function ProjectEnquiryWizard({
                       className={cn(
                         "py-3 px-4 rounded-xl border text-sm font-semibold transition-colors cursor-pointer",
                         businessType === bt
-                          ? "bg-[#24132F] text-[#D5F36A] border-[#24132F]"
-                          : "bg-[#F7F5EF] text-[#252525] border-[#252525]/15 hover:border-[#24132F]"
+                          ? "bg-[#000000] text-[#D5F36A] border-[#000000]"
+                          : "bg-[#F7F5EF] text-[#252525] border-[#252525]/15 hover:border-[#000000]"
                       )}
                     >
                       {bt}
@@ -658,7 +689,7 @@ export function ProjectEnquiryWizard({
                 <div>
                   <label
                     htmlFor="businessStage"
-                    className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                    className="block text-sm font-semibold text-[#000000] mb-1.5"
                   >
                     Business stage
                   </label>
@@ -666,7 +697,7 @@ export function ProjectEnquiryWizard({
                     id="businessStage"
                     value={businessStage}
                     onChange={(e) => setBusinessStage(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm bg-white focus:border-[#24132F] focus:outline-none"
+                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm bg-white focus:border-[#000000] focus:outline-none"
                   >
                     <option value="">Select stage</option>
                     <option value="Pre-launch / Preparing to launch">
@@ -683,7 +714,7 @@ export function ProjectEnquiryWizard({
                 <div>
                   <label
                     htmlFor="industry"
-                    className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                    className="block text-sm font-semibold text-[#000000] mb-1.5"
                   >
                     Industry / sector
                   </label>
@@ -697,20 +728,20 @@ export function ProjectEnquiryWizard({
                         ? "e.g. Beauty & Skincare, Fashion, Wellness"
                         : "e.g. Consulting, SaaS, Legal, Healthcare"
                     }
-                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#24132F] focus:outline-none"
+                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#000000] focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Conditional Fields (PRD 17.3) */}
               {businessType === "E-commerce" ? (
-                <div className="rounded-2xl border border-[#24132F]/20 bg-[#F7F5EF] p-5 space-y-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#24132F]">
+                <div className="rounded-2xl border border-[#000000]/20 bg-[#F7F5EF] p-5 space-y-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#000000]">
                     E-commerce Storefront Context
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-[#24132F] mb-1">
+                      <label className="block text-xs font-semibold text-[#000000] mb-1">
                         Existing e-commerce platform
                       </label>
                       <select
@@ -728,7 +759,7 @@ export function ProjectEnquiryWizard({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#24132F] mb-1">
+                      <label className="block text-xs font-semibold text-[#000000] mb-1">
                         Store URL (if different)
                       </label>
                       <input
@@ -740,7 +771,7 @@ export function ProjectEnquiryWizard({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#24132F] mb-1">
+                      <label className="block text-xs font-semibold text-[#000000] mb-1">
                         Product category
                       </label>
                       <input
@@ -752,7 +783,7 @@ export function ProjectEnquiryWizard({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#24132F] mb-1">
+                      <label className="block text-xs font-semibold text-[#000000] mb-1">
                         Approximate product range
                       </label>
                       <select
@@ -768,7 +799,7 @@ export function ProjectEnquiryWizard({
                       </select>
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold text-[#24132F] mb-1">
+                      <label className="block text-xs font-semibold text-[#000000] mb-1">
                         Main e-commerce bottleneck
                       </label>
                       <input
@@ -782,13 +813,13 @@ export function ProjectEnquiryWizard({
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-[#24132F]/20 bg-[#F7F5EF] p-5 space-y-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#24132F]">
+                <div className="rounded-2xl border border-[#000000]/20 bg-[#F7F5EF] p-5 space-y-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#000000]">
                     Business Growth Context
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-[#24132F] mb-1">
+                      <label className="block text-xs font-semibold text-[#000000] mb-1">
                         Current website status
                       </label>
                       <select
@@ -806,7 +837,7 @@ export function ProjectEnquiryWizard({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#24132F] mb-1">
+                      <label className="block text-xs font-semibold text-[#000000] mb-1">
                         Service / organisation category
                       </label>
                       <input
@@ -818,7 +849,7 @@ export function ProjectEnquiryWizard({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#24132F] mb-1">
+                      <label className="block text-xs font-semibold text-[#000000] mb-1">
                         Current lead-generation approach
                       </label>
                       <input
@@ -830,7 +861,7 @@ export function ProjectEnquiryWizard({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#24132F] mb-1">
+                      <label className="block text-xs font-semibold text-[#000000] mb-1">
                         Primary growth bottleneck
                       </label>
                       <input
@@ -851,7 +882,7 @@ export function ProjectEnquiryWizard({
           {step === 3 ? (
             <div className="space-y-5">
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#24132F]">
+                <h2 className="font-display text-2xl font-bold text-[#000000]">
                   Primary Challenge
                 </h2>
                 <p className="text-sm text-[#252525]/70 mt-1">
@@ -870,8 +901,8 @@ export function ProjectEnquiryWizard({
                     className={cn(
                       "p-4 rounded-xl border text-left text-sm font-semibold transition-colors cursor-pointer",
                       mainChallenge === opt
-                        ? "bg-[#24132F] text-[#D5F36A] border-[#24132F]"
-                        : "bg-[#F7F5EF] text-[#252525] border-[#252525]/15 hover:border-[#24132F]"
+                        ? "bg-[#000000] text-[#D5F36A] border-[#000000]"
+                        : "bg-[#F7F5EF] text-[#252525] border-[#252525]/15 hover:border-[#000000]"
                     )}
                   >
                     {opt}
@@ -888,7 +919,7 @@ export function ProjectEnquiryWizard({
           {step === 4 ? (
             <div className="space-y-5">
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#24132F]">
+                <h2 className="font-display text-2xl font-bold text-[#000000]">
                   Services Required
                 </h2>
                 <p className="text-sm text-[#252525]/70 mt-1">
@@ -906,8 +937,8 @@ export function ProjectEnquiryWizard({
                       className={cn(
                         "p-3.5 rounded-xl border text-left text-sm font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer",
                         selected
-                          ? "bg-[#24132F] text-[#D5F36A] border-[#24132F]"
-                          : "bg-[#F7F5EF] text-[#252525] border-[#252525]/15 hover:border-[#24132F]"
+                          ? "bg-[#000000] text-[#D5F36A] border-[#000000]"
+                          : "bg-[#F7F5EF] text-[#252525] border-[#252525]/15 hover:border-[#000000]"
                       )}
                     >
                       <span>{svc}</span>
@@ -930,7 +961,7 @@ export function ProjectEnquiryWizard({
           {step === 5 ? (
             <div className="space-y-5">
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#24132F]">
+                <h2 className="font-display text-2xl font-bold text-[#000000]">
                   Project Scope &amp; Expectations
                 </h2>
                 <p className="text-sm text-[#252525]/70 mt-1">
@@ -941,7 +972,7 @@ export function ProjectEnquiryWizard({
               <div>
                 <label
                   htmlFor="projectDescription"
-                  className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                  className="block text-sm font-semibold text-[#000000] mb-1.5"
                 >
                   Project description *
                 </label>
@@ -952,7 +983,7 @@ export function ProjectEnquiryWizard({
                   value={projectDescription}
                   onChange={(e) => setProjectDescription(e.target.value)}
                   placeholder="Share context on your current website or store, what is working or stalling, and what you are looking to build..."
-                  className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#24132F] focus:outline-none"
+                  className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#000000] focus:outline-none"
                 />
                 {errors.projectDescription ? (
                   <p className="mt-1 text-xs text-red-600">
@@ -964,7 +995,7 @@ export function ProjectEnquiryWizard({
               <div>
                 <label
                   htmlFor="desiredOutcome"
-                  className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                  className="block text-sm font-semibold text-[#000000] mb-1.5"
                 >
                   Desired business outcome *
                 </label>
@@ -975,7 +1006,7 @@ export function ProjectEnquiryWizard({
                   value={desiredOutcome}
                   onChange={(e) => setDesiredOutcome(e.target.value)}
                   placeholder="e.g. Launch a cohesive Shopify store with core Klaviyo flows, or increase qualified consultation enquiries..."
-                  className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#24132F] focus:outline-none"
+                  className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm focus:border-[#000000] focus:outline-none"
                 />
                 {errors.desiredOutcome ? (
                   <p className="mt-1 text-xs text-red-600">
@@ -988,7 +1019,7 @@ export function ProjectEnquiryWizard({
                 <div>
                   <label
                     htmlFor="budgetRange"
-                    className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                    className="block text-sm font-semibold text-[#000000] mb-1.5"
                   >
                     Engagement scope / budget guide
                   </label>
@@ -996,7 +1027,7 @@ export function ProjectEnquiryWizard({
                     id="budgetRange"
                     value={budgetRange}
                     onChange={(e) => setBudgetRange(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm bg-white focus:border-[#24132F] focus:outline-none"
+                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm bg-white focus:border-[#000000] focus:outline-none"
                   >
                     {budgetOptions.map((opt) => (
                       <option key={opt} value={opt}>
@@ -1009,7 +1040,7 @@ export function ProjectEnquiryWizard({
                 <div>
                   <label
                     htmlFor="preferredTimeline"
-                    className="block text-sm font-semibold text-[#24132F] mb-1.5"
+                    className="block text-sm font-semibold text-[#000000] mb-1.5"
                   >
                     Preferred timeline
                   </label>
@@ -1017,7 +1048,7 @@ export function ProjectEnquiryWizard({
                     id="preferredTimeline"
                     value={preferredTimeline}
                     onChange={(e) => setPreferredTimeline(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm bg-white focus:border-[#24132F] focus:outline-none"
+                    className="w-full px-4 py-3 rounded-xl border border-[#252525]/25 text-sm bg-white focus:border-[#000000] focus:outline-none"
                   >
                     {timelineOptions.map((opt) => (
                       <option key={opt} value={opt}>
@@ -1034,7 +1065,7 @@ export function ProjectEnquiryWizard({
           {step === 6 ? (
             <div className="space-y-6">
               <div>
-                <h2 className="font-display text-2xl font-bold text-[#24132F]">
+                <h2 className="font-display text-2xl font-bold text-[#000000]">
                   Review Your Project Brief
                 </h2>
                 <p className="text-sm text-[#252525]/70 mt-1">
@@ -1046,10 +1077,10 @@ export function ProjectEnquiryWizard({
               <div className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-5 space-y-4 text-sm">
                 <div className="flex items-start justify-between gap-4 border-b border-[#252525]/10 pb-3">
                   <div>
-                    <p className="text-xs font-bold uppercase text-[#24132F]/60">
+                    <p className="text-xs font-bold uppercase text-[#000000]/60">
                       Contact
                     </p>
-                    <p className="font-semibold text-[#24132F]">
+                    <p className="font-semibold text-[#000000]">
                       {fullName} ({email}) — {company}
                     </p>
                     {websiteUrl ? (
@@ -1059,7 +1090,7 @@ export function ProjectEnquiryWizard({
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#24132F] underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#000000] underline cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Edit</span>
@@ -1068,10 +1099,10 @@ export function ProjectEnquiryWizard({
 
                 <div className="flex items-start justify-between gap-4 border-b border-[#252525]/10 pb-3">
                   <div>
-                    <p className="text-xs font-bold uppercase text-[#24132F]/60">
+                    <p className="text-xs font-bold uppercase text-[#000000]/60">
                       Business &amp; Challenge
                     </p>
-                    <p className="font-semibold text-[#24132F]">
+                    <p className="font-semibold text-[#000000]">
                       {businessType}
                       {industry ? ` • ${industry}` : ""} — {mainChallenge}
                     </p>
@@ -1079,7 +1110,7 @@ export function ProjectEnquiryWizard({
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#24132F] underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#000000] underline cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Edit</span>
@@ -1088,17 +1119,17 @@ export function ProjectEnquiryWizard({
 
                 <div className="flex items-start justify-between gap-4 border-b border-[#252525]/10 pb-3">
                   <div>
-                    <p className="text-xs font-bold uppercase text-[#24132F]/60">
+                    <p className="text-xs font-bold uppercase text-[#000000]/60">
                       Selected Services
                     </p>
-                    <p className="font-semibold text-[#24132F]">
+                    <p className="font-semibold text-[#000000]">
                       {servicesRequested.join(", ")}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setStep(4)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#24132F] underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#000000] underline cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Edit</span>
@@ -1107,18 +1138,18 @@ export function ProjectEnquiryWizard({
 
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1">
-                    <p className="text-xs font-bold uppercase text-[#24132F]/60">
+                    <p className="text-xs font-bold uppercase text-[#000000]/60">
                       Scope &amp; Outcome
                     </p>
                     <p className="text-[#252525]/85">{projectDescription}</p>
-                    <p className="text-xs text-[#24132F]/80 font-medium">
+                    <p className="text-xs text-[#000000]/80 font-medium">
                       Scope: {budgetRange} • Timeline: {preferredTimeline}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setStep(5)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#24132F] underline shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#000000] underline shrink-0 cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Edit</span>
@@ -1131,14 +1162,14 @@ export function ProjectEnquiryWizard({
                   type="checkbox"
                   checked={privacyConsent}
                   onChange={(e) => setPrivacyConsent(e.target.checked)}
-                  className="mt-1 w-4 h-4 rounded accent-[#24132F]"
+                  className="mt-1 w-4 h-4 rounded accent-[#000000]"
                 />
                 <span>
                   I consent to Nexora collecting and reviewing these enquiry
                   details in accordance with the{" "}
                   <Link
                     href="/privacy-policy"
-                    className="underline font-semibold text-[#24132F]"
+                    className="underline font-semibold text-[#000000]"
                   >
                     Privacy Policy
                   </Link>
@@ -1159,7 +1190,7 @@ export function ProjectEnquiryWizard({
           <button
             type="button"
             onClick={handleBack}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-[#252525]/25 text-sm font-semibold text-[#24132F] hover:border-[#24132F] cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-[#252525]/25 text-sm font-semibold text-[#000000] hover:border-[#000000] cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back</span>
@@ -1172,7 +1203,7 @@ export function ProjectEnquiryWizard({
           <button
             type="button"
             onClick={handleNext}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#24132F] text-[#D5F36A] text-sm font-bold hover:bg-[#351d45] cursor-pointer"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#000000] text-[#D5F36A] text-sm font-bold hover:bg-[#1A1A1A] cursor-pointer"
           >
             <span>Continue</span>
             <ArrowRight className="w-4 h-4" />
@@ -1181,7 +1212,7 @@ export function ProjectEnquiryWizard({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#D5F36A] text-[#24132F] border border-[#24132F]/20 text-sm font-bold hover:bg-[#24132F] hover:text-[#D5F36A] transition-colors disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#D5F36A] text-[#000000] border border-[#000000]/20 text-sm font-bold hover:bg-[#000000] hover:text-[#D5F36A] transition-colors disabled:opacity-60 cursor-pointer"
           >
             {isSubmitting ? (
               <>

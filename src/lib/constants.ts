@@ -3,7 +3,7 @@ export const BRAND = {
   tagline: "Digital Growth & Creative Agency",
   defaultEmail: "stackcodesign@gmail.com",
   colors: {
-    aubergine: "#24132F",
+    aubergine: "#000000",
     lime: "#D5F36A",
     ivory: "#F7F5EF",
     charcoal: "#252525",

@@ -193,18 +193,18 @@ export function InteractiveBorder({
 
   const surfaceStyles = {
     light:
-      "bg-white border border-[#252525]/15 text-[#252525] hover:border-[#24132F]",
+      "bg-white border border-[#252525]/15 text-[#252525] hover:border-[#000000]",
     ivory:
-      "bg-[#F7F5EF] border border-[#252525]/15 text-[#252525] hover:border-[#24132F]",
+      "bg-[#F7F5EF] border border-[#252525]/15 text-[#252525] hover:border-[#000000]",
     aubergine:
-      "bg-[#24132F] border border-white/15 text-white hover:border-[#D5F36A]",
+      "bg-[#000000] border border-white/15 text-white hover:border-[#D5F36A]",
   }[surface];
 
   const accentHover =
     highlightColor === "coral" && surface === "aubergine"
       ? "hover:border-[#E7A17B]"
       : highlightColor === "lime" && surface !== "aubergine"
-      ? "hover:shadow-[0_0_0_1px_#24132F]"
+      ? "hover:shadow-[0_0_0_1px_#000000]"
       : "";
 
   return (
@@ -296,7 +296,7 @@ export function SectionEntrance({
   const bg = {
     white: "bg-white text-[#252525] surface-light",
     ivory: "bg-[#F7F5EF] text-[#252525] surface-ivory",
-    aubergine: "bg-[#24132F] text-white",
+    aubergine: "bg-[#000000] text-white",
   }[surface];
 
   return (
@@ -337,7 +337,7 @@ export function ProcessTimeline({
                 "relative h-full rounded-2xl border p-6 transition-colors duration-300",
                 isDark
                   ? "bg-white/[0.03] border-white/15 hover:border-[#D5F36A]"
-                  : "bg-white border-[#252525]/15 hover:border-[#24132F]"
+                  : "bg-white border-[#252525]/15 hover:border-[#000000]"
               )}
             >
               <div className="flex items-center justify-between mb-6">
@@ -345,8 +345,8 @@ export function ProcessTimeline({
                   className={cn(
                     "inline-flex items-center justify-center w-10 h-10 rounded-full font-display text-sm font-bold border",
                     isDark
-                      ? "bg-[#24132F] border-[#D5F36A] text-[#D5F36A]"
-                      : "bg-[#24132F] border-[#24132F] text-[#D5F36A]"
+                      ? "bg-[#000000] border-[#D5F36A] text-[#D5F36A]"
+                      : "bg-[#000000] border-[#000000] text-[#D5F36A]"
                   )}
                 >
                   {item.step}
@@ -354,7 +354,7 @@ export function ProcessTimeline({
                 <span
                   className={cn(
                     "font-accent text-lg",
-                    isDark ? "text-[#E7A17B]" : "text-[#24132F]/70"
+                    isDark ? "text-[#E7A17B]" : "text-[#000000]/70"
                   )}
                 >
                   Stage {item.step}

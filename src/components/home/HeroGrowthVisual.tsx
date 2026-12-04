@@ -76,7 +76,7 @@ export function HeroGrowthVisual() {
                 ease: [0.22, 1, 0.36, 1],
               }}
               whileHover={prefersReduced ? undefined : { y: -3 }}
-              className="rounded-2xl border border-white/15 bg-[#24132F]/80 p-4 hover:border-[#D5F36A]/70 transition-colors"
+              className="rounded-2xl border border-white/15 bg-[#000000]/80 p-4 hover:border-[#D5F36A]/70 transition-colors"
             >
               <div className="flex items-center justify-between mb-3">
                 <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-white/60">
@@ -105,7 +105,7 @@ export function HeroGrowthVisual() {
         className="mt-5 rounded-2xl border border-[#D5F36A]/40 bg-[#D5F36A]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#D5F36A] text-[#24132F] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-full bg-[#D5F36A] text-[#000000] flex items-center justify-center shrink-0">
             <Globe className="w-4 h-4" />
           </div>
           <div>

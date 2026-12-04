@@ -45,6 +45,7 @@ export function AdminContentManager({
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -176,6 +177,7 @@ export function AdminContentManager({
           summary: "",
           content: "",
           readTimeMinutes: 5,
+          publishedAt: "",
           seoTitle: "",
           seoDescription: "",
           relatedArticleSlugsText: "",
@@ -246,6 +248,9 @@ export function AdminContentManager({
       copy.x = social.x || "";
     } else if (resource === "articles") {
       copy.relatedArticleSlugsText = listToLines(raw.relatedArticleSlugs);
+      copy.publishedAt = raw.publishedAt
+        ? String(raw.publishedAt).slice(0, 10)
+        : "";
     } else if (resource === "lead-magnets") {
       copy.checklistJson = JSON.stringify(
         parseJson(String(raw.checklistItems || "[]"), []),
@@ -349,6 +354,10 @@ export function AdminContentManager({
           ...e,
           slug: String(e.slug || slugify(String(e.title || ""))),
           readTimeMinutes: Number(e.readTimeMinutes || 5),
+          publishedAt:
+            typeof e.publishedAt === "string" && e.publishedAt.trim().length > 0
+              ? e.publishedAt.trim()
+              : null,
           relatedArticleSlugs: linesToList(
             String(e.relatedArticleSlugsText || "")
           ),
@@ -378,6 +387,7 @@ export function AdminContentManager({
     if (!editing || saving) return;
     setSaving(true);
     setError("");
+    setActionError("");
     try {
       const payload = buildPayload();
       const res = await fetch(`/api/admin/content/${resource}`, {
@@ -385,7 +395,7 @@ export function AdminContentManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || "Could not save item.");
         setSaving(false);
@@ -402,14 +412,33 @@ export function AdminContentManager({
 
   const handleDelete = async (id: string) => {
     if (!confirm("Delete this CMS item permanently?")) return;
-    await fetch(`/api/admin/content/${resource}?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    await onRefresh();
+    setActionError("");
+    try {
+      const res = await fetch(
+        `/api/admin/content/${resource}?id=${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setActionError(data.error || "Could not delete entry.");
+        return;
+      }
+      await onRefresh();
+    } catch {
+      setActionError("Network error while deleting entry.");
+    }
   };
 
   return (
     <div className="space-y-6">
+      {actionError ? (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      ) : null}
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-[#252525]/70">
           {items.length} item(s) in {resource}
@@ -417,7 +446,7 @@ export function AdminContentManager({
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Add Entry</span>
@@ -451,31 +480,31 @@ export function AdminContentManager({
                     className={cn(
                       "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider",
                       status === "PUBLISHED"
-                        ? "bg-[#D5F36A] text-[#24132F]"
+                        ? "bg-[#D5F36A] text-[#000000]"
                         : "bg-[#252525]/10 text-[#252525]/70"
                     )}
                   >
                     {status}
                   </span>
                   {item.classification ? (
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#E7A17B]/25 text-[#24132F] text-[10px] font-bold uppercase">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#E7A17B]/25 text-[#000000] text-[10px] font-bold uppercase">
                       {String(item.classification)}
                     </span>
                   ) : null}
                   {resource === "testimonials" ? (
-                    <span className="text-[10px] font-semibold text-[#24132F]/70">
+                    <span className="text-[10px] font-semibold text-[#000000]/70">
                       {item.permissionConfirmed ? "Permission ✓" : "Permission pending"}
                     </span>
                   ) : null}
                   {resource === "metrics" ? (
-                    <span className="text-[10px] font-semibold text-[#24132F]/70">
+                    <span className="text-[10px] font-semibold text-[#000000]/70">
                       {item.permissionConfirmed && item.evidenceReference
                         ? "Verified ✓"
                         : "Needs evidence & permission"}
                     </span>
                   ) : null}
                 </div>
-                <h4 className="font-display font-bold text-base text-[#24132F] truncate">
+                <h4 className="font-display font-bold text-base text-[#000000] truncate">
                   {title}
                 </h4>
                 {subtitle ? (
@@ -490,9 +519,9 @@ export function AdminContentManager({
                   type="button"
                   onClick={() => openEdit(item)}
                   aria-label={`Edit ${title}`}
-                  className="p-2 rounded-xl border border-[#252525]/15 hover:border-[#24132F] cursor-pointer"
+                  className="p-2 rounded-xl border border-[#252525]/15 hover:border-[#000000] cursor-pointer"
                 >
-                  <Edit3 className="w-4 h-4 text-[#24132F]" />
+                  <Edit3 className="w-4 h-4 text-[#000000]" />
                 </button>
                 <button
                   type="button"
@@ -513,13 +542,13 @@ export function AdminContentManager({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-[#24132F]/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#000000]/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <form
             onSubmit={handleSave}
             className="bg-white rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden border border-[#252525]/20 shadow-2xl"
           >
-            <div className="p-5 bg-[#24132F] text-white flex items-center justify-between">
+            <div className="p-5 bg-[#000000] text-white flex items-center justify-between">
               <h3 className="font-display text-lg font-bold capitalize">
                 {isNew ? `New ${resource}` : `Edit ${resource}`}
               </h3>
@@ -1032,7 +1061,7 @@ export function AdminContentManager({
 
               {resource === "testimonials" ? (
                 <>
-                  <div className="p-3.5 rounded-xl bg-[#F7F5EF] border border-[#24132F]/20 text-xs text-[#24132F]">
+                  <div className="p-3.5 rounded-xl bg-[#F7F5EF] border border-[#000000]/20 text-xs text-[#000000]">
                     <strong>Governance Rule:</strong> Testimonials cannot be set
                     to PUBLISHED unless Permission Confirmed is checked and
                     Approval Status is APPROVED.
@@ -1147,6 +1176,74 @@ export function AdminContentManager({
                       </select>
                     </div>
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        Audience Segment
+                      </label>
+                      <select
+                        value={String(editing.audienceSegment || "ECOMMERCE")}
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            audienceSegment: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20 bg-white"
+                      >
+                        <option value="ECOMMERCE">ECOMMERCE</option>
+                        <option value="BUSINESS">BUSINESS</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        Video Testimonial URL (Optional)
+                      </label>
+                      <input
+                        value={String(editing.videoUrl || "")}
+                        onChange={(e) =>
+                          setEditing({ ...editing, videoUrl: e.target.value })
+                        }
+                        placeholder="https://..."
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        Service Categories (One per line)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={String(editing.serviceCategoriesText || "")}
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            serviceCategoriesText: e.target.value,
+                          })
+                        }
+                        placeholder="Shopify Development"
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        Video Transcript (Optional)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={String(editing.videoTranscript || "")}
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            videoTranscript: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                  </div>
                   <div className="flex flex-wrap gap-5">
                     <label className="flex items-center gap-2 font-semibold">
                       <input
@@ -1177,7 +1274,7 @@ export function AdminContentManager({
 
               {resource === "metrics" ? (
                 <>
-                  <div className="p-3.5 rounded-xl bg-[#F7F5EF] border border-[#24132F]/20 text-xs text-[#24132F]">
+                  <div className="p-3.5 rounded-xl bg-[#F7F5EF] border border-[#000000]/20 text-xs text-[#000000]">
                     <strong>Governance Rule:</strong> Metrics cannot publish
                     without a documented baseline, evidence reference, and
                     client permission confirmation.
@@ -1285,6 +1382,25 @@ export function AdminContentManager({
                         className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
                       />
                     </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">
+                      Related Project (Optional)
+                    </label>
+                    <select
+                      value={String(editing.projectId || "")}
+                      onChange={(e) =>
+                        setEditing({ ...editing, projectId: e.target.value })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-[#252525]/20 bg-white"
+                    >
+                      <option value="">None</option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <label className="flex items-center gap-2 font-semibold">
                     <input
@@ -1475,6 +1591,38 @@ export function AdminContentManager({
                       className="w-full px-3 py-2 rounded-xl border border-[#252525]/20 font-mono text-xs"
                     />
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        Publish Date (Optional / Scheduled)
+                      </label>
+                      <input
+                        type="date"
+                        value={
+                          editing.publishedAt
+                            ? String(editing.publishedAt).slice(0, 10)
+                            : ""
+                        }
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            publishedAt: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                    <label className="flex items-center gap-2 font-semibold pt-5">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editing.featured)}
+                        onChange={(e) =>
+                          setEditing({ ...editing, featured: e.target.checked })
+                        }
+                      />
+                      <span>Featured Article</span>
+                    </label>
+                  </div>
                 </>
               ) : null}
 
@@ -1604,6 +1752,22 @@ export function AdminContentManager({
                       />
                     </div>
                   </div>
+                  <div>
+                    <label className="block font-semibold mb-1">
+                      Display Order
+                    </label>
+                    <input
+                      type="number"
+                      value={Number(editing.displayOrder ?? 0)}
+                      onChange={(e) =>
+                        setEditing({
+                          ...editing,
+                          displayOrder: Number(e.target.value),
+                        })
+                      }
+                      className="w-full sm:w-40 px-3 py-2 rounded-xl border border-[#252525]/20"
+                    />
+                  </div>
                 </>
               ) : null}
 
@@ -1669,7 +1833,7 @@ export function AdminContentManager({
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>{saving ? "Saving..." : "Save Entry"}</span>

@@ -104,11 +104,11 @@ export function SuccessMetricTicker({
                 className="flex items-center shrink-0"
               >
                 <div className="px-6 sm:px-9 flex items-center gap-4">
-                  <span className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#24132F] whitespace-nowrap">
+                  <span className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#000000] whitespace-nowrap">
                     {item.number}
                   </span>
                   <div className="leading-tight">
-                    <p className="font-display text-sm sm:text-base font-bold text-[#24132F] whitespace-nowrap">
+                    <p className="font-display text-sm sm:text-base font-bold text-[#000000] whitespace-nowrap">
                       {item.label}
                     </p>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#252525]/60 whitespace-nowrap mt-0.5">
@@ -118,7 +118,7 @@ export function SuccessMetricTicker({
                 </div>
                 <span
                   aria-hidden="true"
-                  className="w-2.5 h-2.5 rotate-45 bg-[#D5F36A] border border-[#24132F] shrink-0"
+                  className="w-2.5 h-2.5 rotate-45 bg-[#D5F36A] border border-[#000000] shrink-0"
                 />
               </div>
             ))}
@@ -135,11 +135,11 @@ export function SuccessMetricTicker({
                 className="flex items-center shrink-0"
               >
                 <div className="px-6 sm:px-9 flex items-center gap-4">
-                  <span className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#24132F] whitespace-nowrap">
+                  <span className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#000000] whitespace-nowrap">
                     {item.number}
                   </span>
                   <div className="leading-tight">
-                    <p className="font-display text-sm sm:text-base font-bold text-[#24132F] whitespace-nowrap">
+                    <p className="font-display text-sm sm:text-base font-bold text-[#000000] whitespace-nowrap">
                       {item.label}
                     </p>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#252525]/60 whitespace-nowrap mt-0.5">
@@ -147,7 +147,7 @@ export function SuccessMetricTicker({
                     </p>
                   </div>
                 </div>
-                <span className="w-2.5 h-2.5 rotate-45 bg-[#D5F36A] border border-[#24132F] shrink-0" />
+                <span className="w-2.5 h-2.5 rotate-45 bg-[#D5F36A] border border-[#000000] shrink-0" />
               </div>
             ))}
           </div>

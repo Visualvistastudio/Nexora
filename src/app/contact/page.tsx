@@ -25,7 +25,7 @@ export default async function ContactPage({
 
   return (
     <>
-      <section className="bg-[#24132F] text-white pt-14 pb-18 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-14 pb-18 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <HeadingReveal immediate>
@@ -67,10 +67,10 @@ export default async function ContactPage({
 
           <aside className="lg:col-span-4 space-y-5">
             <div className="rounded-2xl border border-[#252525]/15 bg-white p-6 space-y-3">
-              <div className="w-10 h-10 rounded-full bg-[#24132F] text-[#D5F36A] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-full bg-[#000000] text-[#D5F36A] flex items-center justify-center">
                 <Mail className="w-5 h-5" />
               </div>
-              <h2 className="font-display text-lg font-bold text-[#24132F]">
+              <h2 className="font-display text-lg font-bold text-[#000000]">
                 Direct Email
               </h2>
               <p className="text-sm text-[#252525]/75">
@@ -78,7 +78,7 @@ export default async function ContactPage({
               </p>
               <a
                 href={`mailto:${settings.contactEmail}`}
-                className="inline-block font-semibold text-sm text-[#24132F] underline"
+                className="inline-block font-semibold text-sm text-[#000000] underline"
               >
                 {settings.contactEmail}
               </a>
@@ -95,8 +95,8 @@ export default async function ContactPage({
             </div>
 
             <div className="rounded-2xl border border-[#252525]/15 bg-white p-6 space-y-3">
-              <Clock className="w-5 h-5 text-[#24132F]" />
-              <h2 className="font-display text-lg font-bold text-[#24132F]">
+              <Clock className="w-5 h-5 text-[#000000]" />
+              <h2 className="font-display text-lg font-bold text-[#000000]">
                 Clear Discovery Process
               </h2>
               <p className="text-sm text-[#252525]/75 leading-relaxed">
@@ -106,7 +106,7 @@ export default async function ContactPage({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#252525]/15 bg-[#24132F] text-white p-6 space-y-2.5">
+            <div className="rounded-2xl border border-[#252525]/15 bg-[#000000] text-white p-6 space-y-2.5">
               <ShieldCheck className="w-5 h-5 text-[#D5F36A]" />
               <h2 className="font-display text-lg font-bold">
                 No Pressure, Configurable Scope

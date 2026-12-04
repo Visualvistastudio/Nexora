@@ -83,7 +83,7 @@ export function SolutionTemplate({
   return (
     <>
       {/* 1. Hero */}
-      <section className="bg-[#24132F] text-white pt-16 pb-20 md:pt-24 md:pb-28 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-16 pb-20 md:pt-24 md:pb-28 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7">
             <HeadingReveal immediate>
@@ -140,7 +140,7 @@ export function SolutionTemplate({
                 {solution.packages.map((pkg) => (
                   <div
                     key={pkg.name}
-                    className="rounded-xl border border-white/15 bg-[#24132F]/70 p-4"
+                    className="rounded-xl border border-white/15 bg-[#000000]/70 p-4"
                   >
                     <p className="font-display font-bold text-sm text-[#D5F36A]">
                       {pkg.name}
@@ -170,7 +170,7 @@ export function SolutionTemplate({
             {solution.mainChallenges.map((item) => (
               <StaggerItem key={item.title}>
                 <InteractiveBorder surface="light" className="h-full p-7">
-                  <h3 className="font-display text-xl font-bold text-[#24132F] mb-3">
+                  <h3 className="font-display text-xl font-bold text-[#000000] mb-3">
                     {item.title}
                   </h3>
                   <p className="text-sm leading-relaxed text-[#252525]/75">
@@ -195,7 +195,7 @@ export function SolutionTemplate({
             {solution.methodology.map((m) => (
               <StaggerItem key={m.title}>
                 <InteractiveBorder surface="ivory" className="h-full p-7">
-                  <h3 className="font-display text-xl font-bold text-[#24132F] mb-3">
+                  <h3 className="font-display text-xl font-bold text-[#000000] mb-3">
                     {m.title}
                   </h3>
                   <p className="text-sm leading-relaxed text-[#252525]/80">
@@ -269,13 +269,13 @@ export function SolutionTemplate({
                   className="h-full p-7 flex flex-col justify-between"
                 >
                   <div>
-                    <h3 className="font-display text-2xl font-bold text-[#24132F] mb-2">
+                    <h3 className="font-display text-2xl font-bold text-[#000000] mb-2">
                       {pkg.name}
                     </h3>
                     <p className="text-sm text-[#252525]/75 mb-6">
                       {pkg.summary}
                     </p>
-                    <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#24132F]/60 mb-3">
+                    <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#000000]/60 mb-3">
                       Potential Components
                     </p>
                     <ul className="space-y-2.5 mb-8">
@@ -284,7 +284,7 @@ export function SolutionTemplate({
                           key={comp}
                           className="flex items-start gap-2 text-sm text-[#252525]/85"
                         >
-                          <CheckCircle2 className="w-4 h-4 text-[#24132F] mt-0.5 shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 text-[#000000] mt-0.5 shrink-0" />
                           <span>{comp}</span>
                         </li>
                       ))}
@@ -330,7 +330,7 @@ export function SolutionTemplate({
                         {p.industry}
                       </span>
                     </div>
-                    <h3 className="font-display text-xl font-bold text-[#24132F] mb-2">
+                    <h3 className="font-display text-xl font-bold text-[#000000] mb-2">
                       {p.name}
                     </h3>
                     <p className="text-sm text-[#252525]/75">
@@ -341,7 +341,7 @@ export function SolutionTemplate({
                 <div className="px-6 pb-6">
                   <Link
                     href={`/work/${p.slug}`}
-                    className="inline-flex items-center gap-1.5 text-sm font-bold text-[#24132F] hover:underline"
+                    className="inline-flex items-center gap-1.5 text-sm font-bold text-[#000000] hover:underline"
                   >
                     <span>View Case Study</span>
                     <ArrowUpRight className="w-4 h-4" />
@@ -358,8 +358,8 @@ export function SolutionTemplate({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
           <div className="rounded-3xl border border-[#252525]/15 bg-[#F7F5EF] p-8">
             <div className="flex items-center gap-2 mb-4">
-              <ShieldCheck className="w-5 h-5 text-[#24132F]" />
-              <h3 className="font-display text-2xl font-bold text-[#24132F]">
+              <ShieldCheck className="w-5 h-5 text-[#000000]" />
+              <h3 className="font-display text-2xl font-bold text-[#000000]">
                 Verified Metrics &amp; Measurement
               </h3>
             </div>
@@ -367,7 +367,7 @@ export function SolutionTemplate({
               <div className="space-y-4">
                 {metrics.map((m) => (
                   <div key={m.id} className="p-4 rounded-xl bg-white border border-[#252525]/10">
-                    <p className="font-display text-2xl font-bold text-[#24132F]">
+                    <p className="font-display text-2xl font-bold text-[#000000]">
                       <AnimatedMetric value={m.value} unit={m.unit} /> — {m.name}
                     </p>
                     <p className="text-xs text-[#252525]/70 mt-1">
@@ -385,7 +385,7 @@ export function SolutionTemplate({
             )}
           </div>
 
-          <div className="rounded-3xl border border-[#252525]/15 bg-[#24132F] text-white p-8">
+          <div className="rounded-3xl border border-[#252525]/15 bg-[#000000] text-white p-8">
             <h3 className="font-display text-2xl font-bold text-[#D5F36A] mb-4">
               Deliverables &amp; Value Stack
             </h3>
@@ -418,7 +418,7 @@ export function SolutionTemplate({
       <SectionEntrance surface="white">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
           <div className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-8">
-            <h3 className="font-display text-2xl font-bold text-[#24132F] mb-4">
+            <h3 className="font-display text-2xl font-bold text-[#000000] mb-4">
               Client Testimonials
             </h3>
             {testimonials.length > 0 ? (
@@ -426,7 +426,7 @@ export function SolutionTemplate({
                 {testimonials.map((t) => (
                   <blockquote key={t.id} className="p-5 rounded-xl bg-white border border-[#252525]/10">
                     <p className="text-sm text-[#252525]/85">&ldquo;{t.quoteText}&rdquo;</p>
-                    <footer className="mt-3 text-xs font-bold text-[#24132F]">
+                    <footer className="mt-3 text-xs font-bold text-[#000000]">
                       {t.customerName} — {t.company}
                     </footer>
                   </blockquote>
@@ -436,7 +436,7 @@ export function SolutionTemplate({
               <p className="text-sm text-[#252525]/75">
                 Approved client reviews for {solution.name} will publish here
                 once confirmed with client attribution and consent.{" "}
-                <Link href="/testimonials" className="underline font-bold text-[#24132F]">
+                <Link href="/testimonials" className="underline font-bold text-[#000000]">
                   Read our testimonial policy
                 </Link>
                 .

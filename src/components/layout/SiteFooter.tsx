@@ -10,7 +10,7 @@ export function SiteFooter({ settings }: { settings: ParsedSiteSettings }) {
   );
 
   return (
-    <footer className="bg-[#24132F] text-white border-t border-white/15">
+    <footer className="bg-[#000000] text-white border-t border-white/15">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-20">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
           {/* Brand Column */}
@@ -160,7 +160,7 @@ export function SiteFooter({ settings }: { settings: ParsedSiteSettings }) {
               </p>
               <Link
                 href="/start-a-project"
-                className="inline-flex items-center justify-center gap-2 w-full py-3 px-5 rounded-full bg-[#D5F36A] text-[#24132F] text-sm font-bold hover:bg-white transition-colors"
+                className="inline-flex items-center justify-center gap-2 w-full py-3 px-5 rounded-full bg-[#D5F36A] text-[#000000] text-sm font-bold hover:bg-white transition-colors"
               >
                 <span>Start a Project</span>
                 <ArrowUpRight className="w-4 h-4" />

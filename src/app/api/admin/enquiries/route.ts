@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { ENQUIRY_STATUSES } from "@/lib/constants";
+import { handleAdminMutationError } from "@/lib/api-errors";
 
 export async function PATCH(req: Request) {
   const session = await getAdminSession();
@@ -30,12 +31,17 @@ export async function PATCH(req: Request) {
     updateData.internalNotes = body.internalNotes;
   }
 
-  const updated = await prisma.enquiry.update({
-    where: { id: body.id },
-    data: updateData,
-  });
+  try {
+    const updated = await prisma.enquiry.update({
+      where: { id: body.id },
+      data: updateData,
+    });
 
-  return NextResponse.json({ enquiry: updated });
+    return NextResponse.json({ enquiry: updated });
+  } catch (error) {
+    console.error("Enquiry update error:", error);
+    return handleAdminMutationError(error, "Failed to update enquiry.");
+  }
 }
 
 export async function DELETE(req: Request) {
@@ -50,6 +56,11 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "Missing enquiry id." }, { status: 400 });
   }
 
-  await prisma.enquiry.delete({ where: { id } });
-  return NextResponse.json({ success: true });
+  try {
+    await prisma.enquiry.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Enquiry delete error:", error);
+    return handleAdminMutationError(error, "Failed to delete enquiry.");
+  }
 }

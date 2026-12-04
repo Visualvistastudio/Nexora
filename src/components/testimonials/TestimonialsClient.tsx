@@ -100,8 +100,8 @@ export function TestimonialsBrowser({
               className={cn(
                 "px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border transition-colors cursor-pointer",
                 activeFilter === filter
-                  ? "bg-[#24132F] text-[#D5F36A] border-[#24132F]"
-                  : "bg-white text-[#252525] border-[#252525]/20 hover:border-[#24132F]"
+                  ? "bg-[#000000] text-[#D5F36A] border-[#000000]"
+                  : "bg-white text-[#252525] border-[#252525]/20 hover:border-[#000000]"
               )}
             >
               {filter}
@@ -118,9 +118,9 @@ export function TestimonialsBrowser({
           >
             <div>
               <div className="flex items-center justify-between gap-3 mb-4">
-                <MessageSquareQuote className="w-6 h-6 text-[#24132F]/40" />
+                <MessageSquareQuote className="w-6 h-6 text-[#000000]/40" />
                 {t.industry ? (
-                  <span className="px-3 py-1 rounded-full bg-[#F7F5EF] border border-[#252525]/10 text-xs font-semibold text-[#24132F]">
+                  <span className="px-3 py-1 rounded-full bg-[#F7F5EF] border border-[#252525]/10 text-xs font-semibold text-[#000000]">
                     {t.industry}
                   </span>
                 ) : null}
@@ -140,7 +140,7 @@ export function TestimonialsBrowser({
                   />
                 ) : null}
                 <div>
-                  <p className="font-display font-bold text-[#24132F]">
+                  <p className="font-display font-bold text-[#000000]">
                     {t.customerName}
                   </p>
                   <p className="text-xs text-[#252525]/70">
@@ -152,7 +152,7 @@ export function TestimonialsBrowser({
               {t.relatedProject ? (
                 <Link
                   href={`/work/${t.relatedProject.slug}`}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#24132F] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#000000] hover:underline"
                 >
                   <span>{t.relatedProject.name}</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -165,7 +165,7 @@ export function TestimonialsBrowser({
 
       {videoTestimonials.length > 0 ? (
         <div className="pt-8 border-t border-[#252525]/15">
-          <h3 className="font-display text-2xl font-bold text-[#24132F] mb-6">
+          <h3 className="font-display text-2xl font-bold text-[#000000] mb-6">
             Video Testimonials
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -174,7 +174,7 @@ export function TestimonialsBrowser({
                 key={vt.id}
                 className="rounded-2xl border border-[#252525]/15 bg-white overflow-hidden"
               >
-                <div className="bg-[#24132F] aspect-video relative">
+                <div className="bg-[#000000] aspect-video relative">
                   <video
                     src={vt.videoUrl}
                     controls
@@ -190,7 +190,7 @@ export function TestimonialsBrowser({
                 </div>
                 <div className="p-6">
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <p className="font-display font-bold text-[#24132F] flex items-center gap-2">
+                    <p className="font-display font-bold text-[#000000] flex items-center gap-2">
                       <Play className="w-4 h-4 text-[#E7A17B]" />
                       <span>
                         {vt.customerName} — {vt.company}
@@ -204,7 +204,7 @@ export function TestimonialsBrowser({
                             openTranscriptId === vt.id ? null : vt.id
                           )
                         }
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#24132F] underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#000000] underline cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5" />
                         <span>

@@ -53,7 +53,7 @@ export default async function TestimonialsPage() {
   return (
     <>
       {/* Hero (PRD 14.2) */}
-      <section className="bg-[#24132F] text-white pt-16 pb-20 md:pt-24 md:pb-24 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-16 pb-20 md:pt-24 md:pb-24 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
           <HeadingReveal immediate>
             <span className="inline-flex px-3.5 py-1.5 rounded-full border border-[#D5F36A]/45 bg-[#D5F36A]/10 text-[#D5F36A] text-xs font-bold uppercase tracking-[0.16em]">
@@ -80,14 +80,14 @@ export default async function TestimonialsPage() {
             <div className="space-y-14">
               {featured.length > 0 ? (
                 <div>
-                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] mb-6">
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#000000] mb-6">
                     Featured Client Reviews
                   </h2>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {featured.map((t) => (
                       <div
                         key={t.id}
-                        className="rounded-3xl bg-[#24132F] text-white p-8 border border-white/15"
+                        className="rounded-3xl bg-[#000000] text-white p-8 border border-white/15"
                       >
                         <p className="text-lg sm:text-xl leading-relaxed text-white/90 mb-6">
                           &ldquo;{t.quoteText}&rdquo;
@@ -115,7 +115,7 @@ export default async function TestimonialsPage() {
               ) : null}
 
               <div>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] mb-6">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#000000] mb-6">
                   All Approved Reviews
                 </h2>
                 <TestimonialsBrowser testimonials={testimonials} />
@@ -123,13 +123,13 @@ export default async function TestimonialsPage() {
             </div>
           ) : (
             <div className="space-y-10">
-              <div className="rounded-3xl border border-[#24132F]/20 bg-white p-8 sm:p-10">
+              <div className="rounded-3xl border border-[#000000]/20 bg-white p-8 sm:p-10">
                 <div className="flex items-start gap-4">
-                  <div className="w-11 h-11 rounded-full bg-[#24132F] text-[#D5F36A] flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-full bg-[#000000] text-[#D5F36A] flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                   <div className="space-y-3 max-w-3xl">
-                    <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F]">
+                    <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#000000]">
                       Published strictly after client approval &amp; verification.
                     </h2>
                     <p className="text-base text-[#252525]/80 leading-relaxed">
@@ -150,8 +150,8 @@ export default async function TestimonialsPage() {
                       className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-5"
                     >
                       <div className="flex items-center gap-2 mb-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#24132F]" />
-                        <h3 className="font-display font-bold text-base text-[#24132F]">
+                        <CheckCircle2 className="w-4 h-4 text-[#000000]" />
+                        <h3 className="font-display font-bold text-base text-[#000000]">
                           {cat.name}
                         </h3>
                       </div>
@@ -170,7 +170,7 @@ export default async function TestimonialsPage() {
       {/* Related Projects (PRD 14.6) */}
       <SectionEntrance surface="white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="font-display text-3xl font-bold text-[#24132F] mb-8">
+          <h2 className="font-display text-3xl font-bold text-[#000000] mb-8">
             Explore Our Work Showcase
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -190,7 +190,7 @@ export default async function TestimonialsPage() {
                   </ImageReveal>
                   <div className="p-5">
                     <ClassificationBadge classification={p.classification} />
-                    <h3 className="mt-2.5 font-display text-lg font-bold text-[#24132F]">
+                    <h3 className="mt-2.5 font-display text-lg font-bold text-[#000000]">
                       {p.name}
                     </h3>
                     <p className="text-xs text-[#252525]/70 mt-1">
@@ -201,7 +201,7 @@ export default async function TestimonialsPage() {
                 <div className="px-5 pb-5">
                   <Link
                     href={`/work/${p.slug}`}
-                    className="inline-flex items-center gap-1 text-sm font-bold text-[#24132F] hover:underline"
+                    className="inline-flex items-center gap-1 text-sm font-bold text-[#000000] hover:underline"
                   >
                     <span>View Case Study</span>
                     <ArrowUpRight className="w-4 h-4" />

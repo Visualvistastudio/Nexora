@@ -51,7 +51,7 @@ export function AnalyticsAndConsent({ gaId }: { gaId?: string }) {
         <div
           role="dialog"
           aria-label="Cookie preferences"
-          className="fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-50 rounded-2xl bg-[#24132F] text-white border border-white/20 p-5 shadow-2xl"
+          className="fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-50 rounded-2xl bg-[#000000] text-white border border-white/20 p-5 shadow-2xl"
         >
           <p className="font-display text-sm font-bold tracking-wide text-[#D5F36A] mb-1.5">
             Privacy &amp; Analytics
@@ -72,7 +72,7 @@ export function AnalyticsAndConsent({ gaId }: { gaId?: string }) {
             <button
               type="button"
               onClick={() => choose("all")}
-              className="px-4 py-2 rounded-full bg-[#D5F36A] text-[#24132F] text-xs font-bold hover:bg-white transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[#D5F36A] text-[#000000] text-xs font-bold hover:bg-white transition-colors cursor-pointer"
             >
               Accept All
             </button>

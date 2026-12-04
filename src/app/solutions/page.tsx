@@ -18,7 +18,7 @@ export default async function SolutionsIndexPage() {
 
   return (
     <>
-      <section className="bg-[#24132F] text-white py-20 border-b border-white/10">
+      <section className="bg-[#000000] text-white py-20 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
           <HeadingReveal immediate>
             <span className="inline-flex px-3.5 py-1.5 rounded-full border border-[#D5F36A]/45 bg-[#D5F36A]/10 text-[#D5F36A] text-xs font-bold uppercase tracking-[0.16em]">
@@ -45,16 +45,16 @@ export default async function SolutionsIndexPage() {
               <InteractiveBorder key={sol.id} surface="light" className="p-8 sm:p-10 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-6">
-                    <span className="px-3 py-1 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold uppercase tracking-wider">
+                    <span className="px-3 py-1 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold uppercase tracking-wider">
                       {sol.badge}
                     </span>
                     {isEcommerce ? (
-                      <ShoppingBag className="w-6 h-6 text-[#24132F]" />
+                      <ShoppingBag className="w-6 h-6 text-[#000000]" />
                     ) : (
-                      <Building2 className="w-6 h-6 text-[#24132F]" />
+                      <Building2 className="w-6 h-6 text-[#000000]" />
                     )}
                   </div>
-                  <h2 className="font-display text-3xl font-bold text-[#24132F] mb-3">
+                  <h2 className="font-display text-3xl font-bold text-[#000000] mb-3">
                     {sol.name}
                   </h2>
                   <p className="text-base text-[#252525]/80 mb-6">
@@ -62,7 +62,7 @@ export default async function SolutionsIndexPage() {
                   </p>
                   <div className="space-y-2 mb-8">
                     {sol.packages.map((p) => (
-                      <div key={p.name} className="px-4 py-3 rounded-xl bg-[#F7F5EF] border border-[#252525]/10 text-sm font-semibold text-[#24132F]">
+                      <div key={p.name} className="px-4 py-3 rounded-xl bg-[#F7F5EF] border border-[#252525]/10 text-sm font-semibold text-[#000000]">
                         {p.name}
                       </div>
                     ))}
@@ -70,7 +70,7 @@ export default async function SolutionsIndexPage() {
                 </div>
                 <Link
                   href={`/solutions/${sol.slug}`}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-[#24132F] text-[#D5F36A] font-bold text-sm hover:bg-[#351d45] transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-[#000000] text-[#D5F36A] font-bold text-sm hover:bg-[#1A1A1A] transition-colors"
                 >
                   <span>Explore {sol.name}</span>
                   <ArrowUpRight className="w-4 h-4" />

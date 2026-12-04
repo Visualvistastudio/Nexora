@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Save } from "lucide-react";
+import { AlertCircle, CheckCircle2, Save } from "lucide-react";
 import { parseJson, parseStringArray } from "@/lib/json";
 
 interface SettingsRow {
@@ -74,11 +74,13 @@ export function AdminSettingsPanel({
 
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setSavedMsg("");
+    setErrorMsg("");
     try {
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
@@ -120,10 +122,15 @@ export function AdminSettingsPanel({
           cookiePolicyContent: form.cookiePolicyContent,
         }),
       });
-      if (res.ok) {
-        await onRefresh();
-        setSavedMsg("Global settings updated across the website.");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.error || "Could not save global settings.");
+        return;
       }
+      await onRefresh();
+      setSavedMsg("Global settings updated across the website.");
+    } catch {
+      setErrorMsg("Network error while saving settings.");
     } finally {
       setSaving(false);
     }
@@ -132,7 +139,7 @@ export function AdminSettingsPanel({
   return (
     <form onSubmit={handleSave} className="space-y-8">
       <div className="rounded-2xl border border-[#252525]/15 bg-white p-6 space-y-5">
-        <h3 className="font-display text-xl font-bold text-[#24132F]">
+        <h3 className="font-display text-xl font-bold text-[#000000]">
           Brand, Hero &amp; Contact Routing
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
@@ -247,7 +254,7 @@ export function AdminSettingsPanel({
       </div>
 
       <div className="rounded-2xl border border-[#252525]/15 bg-white p-6 space-y-5">
-        <h3 className="font-display text-xl font-bold text-[#24132F]">
+        <h3 className="font-display text-xl font-bold text-[#000000]">
           Configurable Enquiry Options, Announcement &amp; Socials
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
@@ -336,7 +343,7 @@ export function AdminSettingsPanel({
       </div>
 
       <div className="rounded-2xl border border-[#252525]/15 bg-white p-6 space-y-4 text-sm">
-        <h3 className="font-display text-xl font-bold text-[#24132F]">
+        <h3 className="font-display text-xl font-bold text-[#000000]">
           About Story, SEO Defaults &amp; Legal Documents
         </h3>
         <div>
@@ -411,18 +418,23 @@ export function AdminSettingsPanel({
       </div>
 
       <div className="flex items-center justify-between gap-4">
-        <span className="text-sm font-medium text-emerald-700 flex items-center gap-1.5">
-          {savedMsg ? (
-            <>
-              <CheckCircle2 className="w-4 h-4" />
+        <div className="text-sm font-medium flex items-center gap-1.5">
+          {errorMsg ? (
+            <span className="text-red-700 flex items-center gap-1.5">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </span>
+          ) : savedMsg ? (
+            <span className="text-emerald-700 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{savedMsg}</span>
-            </>
+            </span>
           ) : null}
-        </span>
+        </div>
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#24132F] text-[#D5F36A] text-sm font-bold cursor-pointer"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#000000] text-[#D5F36A] text-sm font-bold cursor-pointer"
         >
           <Save className="w-4 h-4" />
           <span>{saving ? "Saving..." : "Save Global Settings"}</span>

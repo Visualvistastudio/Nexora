@@ -26,7 +26,7 @@ export default async function InsightsPage() {
 
   return (
     <>
-      <section className="bg-[#24132F] text-white pt-16 pb-20 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-16 pb-20 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
           <HeadingReveal immediate>
             <span className="inline-flex px-3.5 py-1.5 rounded-full border border-[#D5F36A]/45 bg-[#D5F36A]/10 text-[#D5F36A] text-xs font-bold uppercase tracking-[0.16em]">
@@ -60,10 +60,10 @@ export default async function InsightsPage() {
                 </div>
               ) : null}
               <div className="lg:col-span-6 p-8 sm:p-10 flex flex-col justify-center">
-                <span className="inline-block px-3 py-1 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold uppercase tracking-wider w-fit mb-4">
+                <span className="inline-block px-3 py-1 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold uppercase tracking-wider w-fit mb-4">
                   Featured • {featuredArticle.category}
                 </span>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] mb-3">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#000000] mb-3">
                   {featuredArticle.title}
                 </h2>
                 <p className="text-sm sm:text-base text-[#252525]/80 leading-relaxed mb-6">
@@ -71,7 +71,7 @@ export default async function InsightsPage() {
                 </p>
                 <Link
                   href={`/insights/${featuredArticle.slug}`}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#24132F] text-[#D5F36A] text-sm font-bold w-fit hover:bg-[#351d45]"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#000000] text-[#D5F36A] text-sm font-bold w-fit hover:bg-[#1A1A1A]"
                 >
                   <span>Read Featured Article</span>
                   <ArrowUpRight className="w-4 h-4" />
@@ -84,7 +84,7 @@ export default async function InsightsPage() {
 
       <SectionEntrance surface="ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="font-display text-3xl font-bold text-[#24132F] mb-8">
+          <h2 className="font-display text-3xl font-bold text-[#000000] mb-8">
             All Articles
           </h2>
           <InsightsBrowser articles={articles} />
@@ -94,7 +94,7 @@ export default async function InsightsPage() {
       {leadMagnets.length > 0 ? (
         <SectionEntrance surface="white" id="resources">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h2 className="font-display text-3xl font-bold text-[#24132F] mb-3">
+            <h2 className="font-display text-3xl font-bold text-[#000000] mb-3">
               Downloadable Audits, Checklists &amp; Blueprints
             </h2>
             <p className="text-base text-[#252525]/75 mb-8 max-w-2xl">

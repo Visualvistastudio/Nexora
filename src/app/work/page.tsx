@@ -18,7 +18,7 @@ export default async function WorkPage() {
 
   return (
     <>
-      <section className="bg-[#24132F] text-white pt-16 pb-20 md:pt-24 md:pb-24 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-16 pb-20 md:pt-24 md:pb-24 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
           <HeadingReveal immediate>
             <span className="inline-flex px-3.5 py-1.5 rounded-full border border-[#D5F36A]/45 bg-[#D5F36A]/10 text-[#D5F36A] text-xs font-bold uppercase tracking-[0.16em]">

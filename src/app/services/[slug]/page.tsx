@@ -88,7 +88,7 @@ export default async function IndividualServicePage({
   return (
     <>
       {/* 1. Split Hero */}
-      <section className="bg-[#24132F] text-white pt-14 pb-20 md:pt-20 md:pb-24 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-14 pb-20 md:pt-20 md:pb-24 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-7">
@@ -167,10 +167,10 @@ export default async function IndividualServicePage({
       <SectionEntrance surface="white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
           <div className="lg:col-span-7 space-y-4">
-            <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#24132F]/65">
+            <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#000000]/65">
               Overview
             </span>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#24132F]">
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#000000]">
               What this service delivers for your business.
             </h2>
             <p className="text-base sm:text-lg text-[#252525]/80 leading-relaxed">
@@ -180,7 +180,7 @@ export default async function IndividualServicePage({
 
           <div className="lg:col-span-5">
             <div className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-7">
-              <h3 className="font-display text-lg font-bold text-[#24132F] mb-4">
+              <h3 className="font-display text-lg font-bold text-[#000000] mb-4">
                 Built Specifically For
               </h3>
               <ul className="space-y-2.5">
@@ -189,7 +189,7 @@ export default async function IndividualServicePage({
                     key={aud}
                     className="flex items-start gap-2.5 text-sm text-[#252525]/85"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-[#24132F] mt-0.5 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#000000] mt-0.5 shrink-0" />
                     <span>{aud}</span>
                   </li>
                 ))}
@@ -212,7 +212,7 @@ export default async function IndividualServicePage({
               <StaggerItem key={prob}>
                 <InteractiveBorder surface="light" className="p-6 flex items-start gap-3.5">
                   <AlertCircle className="w-5 h-5 text-[#E7A17B] shrink-0 mt-0.5" />
-                  <p className="text-base font-medium text-[#24132F]">{prob}</p>
+                  <p className="text-base font-medium text-[#000000]">{prob}</p>
                 </InteractiveBorder>
               </StaggerItem>
             ))}
@@ -232,10 +232,10 @@ export default async function IndividualServicePage({
             {service.methodology.map((step, i) => (
               <StaggerItem key={step.title}>
                 <InteractiveBorder surface="ivory" className="h-full p-7">
-                  <span className="inline-block px-3 py-1 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold mb-4">
+                  <span className="inline-block px-3 py-1 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold mb-4">
                     0{i + 1}
                   </span>
-                  <h3 className="font-display text-xl font-bold text-[#24132F] mb-2.5">
+                  <h3 className="font-display text-xl font-bold text-[#000000] mb-2.5">
                     {step.title}
                   </h3>
                   <p className="text-sm text-[#252525]/75 leading-relaxed">
@@ -323,7 +323,7 @@ export default async function IndividualServicePage({
                     </ImageReveal>
                     <div className="p-6">
                       <ClassificationBadge classification={p.classification} />
-                      <h3 className="mt-3 font-display text-xl font-bold text-[#24132F]">
+                      <h3 className="mt-3 font-display text-xl font-bold text-[#000000]">
                         {p.name}
                       </h3>
                       <p className="mt-2 text-sm text-[#252525]/75">
@@ -334,7 +334,7 @@ export default async function IndividualServicePage({
                   <div className="px-6 pb-6">
                     <Link
                       href={`/work/${p.slug}`}
-                      className="inline-flex items-center gap-1.5 text-sm font-bold text-[#24132F] hover:underline"
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-[#000000] hover:underline"
                     >
                       <span>View Case Study</span>
                       <ArrowUpRight className="w-4 h-4" />
@@ -351,7 +351,7 @@ export default async function IndividualServicePage({
       <SectionEntrance surface="white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
           <div className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-7">
-            <h3 className="font-display text-xl font-bold text-[#24132F] mb-3">
+            <h3 className="font-display text-xl font-bold text-[#000000] mb-3">
               Verified Client Testimonials
             </h3>
             {relevantTestimonials.length > 0 ? (
@@ -359,7 +359,7 @@ export default async function IndividualServicePage({
                 {relevantTestimonials.map((t) => (
                   <blockquote key={t.id} className="text-sm text-[#252525]/85">
                     &ldquo;{t.quoteText}&rdquo;
-                    <footer className="mt-1 font-bold text-[#24132F]">
+                    <footer className="mt-1 font-bold text-[#000000]">
                       — {t.customerName}, {t.company}
                     </footer>
                   </blockquote>
@@ -369,7 +369,7 @@ export default async function IndividualServicePage({
               <p className="text-sm text-[#252525]/75">
                 Client reviews for {service.name} are published only after
                 engagement completion and explicit permission confirmation.{" "}
-                <Link href="/testimonials" className="font-bold underline text-[#24132F]">
+                <Link href="/testimonials" className="font-bold underline text-[#000000]">
                   View review standards
                 </Link>
                 .
@@ -379,8 +379,8 @@ export default async function IndividualServicePage({
 
           <div className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-7">
             <div className="flex items-center gap-2 mb-3">
-              <ShieldCheck className="w-5 h-5 text-[#24132F]" />
-              <h3 className="font-display text-xl font-bold text-[#24132F]">
+              <ShieldCheck className="w-5 h-5 text-[#000000]" />
+              <h3 className="font-display text-xl font-bold text-[#000000]">
                 Verified Performance Metrics
               </h3>
             </div>
@@ -388,7 +388,7 @@ export default async function IndividualServicePage({
               <div className="space-y-4">
                 {metrics.slice(0, 2).map((m) => (
                   <div key={m.id}>
-                    <p className="font-display text-2xl font-bold text-[#24132F]">
+                    <p className="font-display text-2xl font-bold text-[#000000]">
                       <AnimatedMetric value={m.value} unit={m.unit} /> — {m.name}
                     </p>
                     <p className="text-xs text-[#252525]/70">
@@ -438,7 +438,7 @@ export default async function IndividualServicePage({
 
           {siblingServices.length > 0 ? (
             <div className="mt-14 pt-10 border-t border-[#252525]/15">
-              <h3 className="font-display text-xl font-bold text-[#24132F] mb-5">
+              <h3 className="font-display text-xl font-bold text-[#000000] mb-5">
                 Related Capabilities in {dept.name}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -446,9 +446,9 @@ export default async function IndividualServicePage({
                   <Link
                     key={s.id}
                     href={`/services/${s.slug}`}
-                    className="p-4 rounded-xl border border-[#252525]/15 bg-[#F7F5EF] hover:border-[#24132F] transition-colors flex items-center justify-between gap-2"
+                    className="p-4 rounded-xl border border-[#252525]/15 bg-[#F7F5EF] hover:border-[#000000] transition-colors flex items-center justify-between gap-2"
                   >
-                    <span className="font-display font-bold text-sm text-[#24132F]">
+                    <span className="font-display font-bold text-sm text-[#000000]">
                       {s.name}
                     </span>
                     <ArrowUpRight className="w-4 h-4 shrink-0" />

@@ -79,7 +79,7 @@ export default async function ServicesOverviewPage() {
   return (
     <>
       {/* 1. Hero */}
-      <section className="bg-[#24132F] text-white pt-16 pb-20 md:pt-24 md:pb-28 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-16 pb-20 md:pt-24 md:pb-28 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-4xl">
             <HeadingReveal immediate>
@@ -120,10 +120,10 @@ export default async function ServicesOverviewPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-5">
-              <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#24132F]/65">
+              <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#000000]/65">
                 How We Organise Capability
               </span>
-              <h2 className="mt-3 font-display text-3xl sm:text-4xl font-bold text-[#24132F]">
+              <h2 className="mt-3 font-display text-3xl sm:text-4xl font-bold text-[#000000]">
                 Focused departments, unified delivery.
               </h2>
             </div>
@@ -140,12 +140,12 @@ export default async function ServicesOverviewPage() {
                     <a
                       key={key}
                       href={`#dept-${key.toLowerCase()}`}
-                      className="flex items-center justify-between p-4 rounded-xl border border-[#252525]/15 bg-[#F7F5EF] hover:border-[#24132F] transition-colors"
+                      className="flex items-center justify-between p-4 rounded-xl border border-[#252525]/15 bg-[#F7F5EF] hover:border-[#000000] transition-colors"
                     >
-                      <span className="font-display font-bold text-sm text-[#24132F]">
+                      <span className="font-display font-bold text-sm text-[#000000]">
                         {dept.number}. {dept.name}
                       </span>
-                      <ArrowUpRight className="w-4 h-4 text-[#24132F]" />
+                      <ArrowUpRight className="w-4 h-4 text-[#000000]" />
                     </a>
                   );
                 })}
@@ -171,10 +171,10 @@ export default async function ServicesOverviewPage() {
               <ScrollReveal>
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-12 items-end">
                   <div className="lg:col-span-7">
-                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-[0.14em] bg-[#24132F] text-[#D5F36A] mb-4">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-[0.14em] bg-[#000000] text-[#D5F36A] mb-4">
                       Department {dept.number}
                     </span>
-                    <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#24132F]">
+                    <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#000000]">
                       {dept.name}
                     </h2>
                     <p className="mt-3 text-base sm:text-lg text-[#252525]/75">
@@ -183,13 +183,13 @@ export default async function ServicesOverviewPage() {
                   </div>
                   <div className="lg:col-span-5">
                     <div className="rounded-2xl border border-[#252525]/15 bg-white/80 p-5">
-                      <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#24132F]/65 mb-2.5">
+                      <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#000000]/65 mb-2.5">
                         Primary Business Value
                       </p>
                       <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs sm:text-sm text-[#252525]/85">
                         {dept.businessValue.map((val) => (
                           <li key={val} className="flex items-start gap-2">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#24132F] mt-0.5 shrink-0" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#000000] mt-0.5 shrink-0" />
                             <span>{val}</span>
                           </li>
                         ))}
@@ -207,7 +207,7 @@ export default async function ServicesOverviewPage() {
                       className="h-full p-7 flex flex-col justify-between"
                     >
                       <div>
-                        <h3 className="font-display text-2xl font-bold text-[#24132F] mb-3">
+                        <h3 className="font-display text-2xl font-bold text-[#000000] mb-3">
                           {svc.name}
                         </h3>
                         <p className="text-sm leading-relaxed text-[#252525]/80 mb-5">
@@ -215,10 +215,10 @@ export default async function ServicesOverviewPage() {
                         </p>
                         {svc.benefits.length > 0 ? (
                           <div className="mb-4">
-                            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#24132F]/60 mb-1.5">
+                            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#000000]/60 mb-1.5">
                               Business Benefit
                             </p>
-                            <p className="text-sm text-[#24132F] font-medium">
+                            <p className="text-sm text-[#000000] font-medium">
                               {svc.benefits[0]}
                             </p>
                           </div>
@@ -240,7 +240,7 @@ export default async function ServicesOverviewPage() {
                       <div className="pt-4 border-t border-[#252525]/10 flex items-center justify-between">
                         <Link
                           href={`/services/${svc.slug}`}
-                          className="inline-flex items-center gap-1.5 text-sm font-bold text-[#24132F] hover:underline"
+                          className="inline-flex items-center gap-1.5 text-sm font-bold text-[#000000] hover:underline"
                         >
                           <span>Explore {svc.name}</span>
                           <ArrowUpRight className="w-4 h-4" />
@@ -332,7 +332,7 @@ export default async function ServicesOverviewPage() {
                         {p.platform}
                       </span>
                     </div>
-                    <h3 className="font-display text-xl font-bold text-[#24132F] mb-2">
+                    <h3 className="font-display text-xl font-bold text-[#000000] mb-2">
                       {p.name}
                     </h3>
                     <p className="text-sm text-[#252525]/75">
@@ -343,7 +343,7 @@ export default async function ServicesOverviewPage() {
                 <div className="px-6 pb-6">
                   <Link
                     href={`/work/${p.slug}`}
-                    className="inline-flex items-center gap-1.5 text-sm font-bold text-[#24132F] hover:underline"
+                    className="inline-flex items-center gap-1.5 text-sm font-bold text-[#000000] hover:underline"
                   >
                     <span>View Case Study</span>
                     <ArrowUpRight className="w-4 h-4" />
@@ -373,7 +373,7 @@ export default async function ServicesOverviewPage() {
                   <p className="text-base text-[#252525] mb-4">
                     &ldquo;{t.quoteText}&rdquo;
                   </p>
-                  <p className="font-display font-bold text-sm text-[#24132F]">
+                  <p className="font-display font-bold text-sm text-[#000000]">
                     {t.customerName} — {t.company}
                   </p>
                 </div>

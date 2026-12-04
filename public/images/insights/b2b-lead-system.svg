@@ -1,19 +1,19 @@
 <svg width="1200" height="750" viewBox="0 0 1200 750" fill="none" xmlns="http://www.w3.org/2000/svg">
   <rect width="1200" height="750" fill="#FFFFFF"/>
   <rect x="64" y="64" width="1072" height="622" rx="24" stroke="#252525" stroke-opacity="0.16"/>
-  <rect x="120" y="120" width="230" height="36" rx="18" fill="#F7F5EF" stroke="#24132F"/>
-  <text x="235" y="143" text-anchor="middle" fill="#24132F" font-family="Arial, sans-serif" font-size="12" letter-spacing="2" font-weight="700">B2B GROWTH SYSTEMS</text>
+  <rect x="120" y="120" width="230" height="36" rx="18" fill="#F7F5EF" stroke="#000000"/>
+  <text x="235" y="143" text-anchor="middle" fill="#000000" font-family="Arial, sans-serif" font-size="12" letter-spacing="2" font-weight="700">B2B GROWTH SYSTEMS</text>
   <rect x="120" y="210" width="960" height="410" rx="20" fill="#F7F5EF" stroke="#252525" stroke-opacity="0.14"/>
   <rect x="170" y="260" width="260" height="310" rx="16" fill="#FFFFFF" stroke="#252525" stroke-opacity="0.2"/>
-  <rect x="470" y="260" width="260" height="310" rx="16" fill="#24132F"/>
-  <rect x="770" y="260" width="260" height="310" rx="16" fill="#D5F36A" stroke="#24132F"/>
-  <text x="200" y="310" fill="#24132F" font-family="Arial, sans-serif" font-size="14" font-weight="700">01 / DEMAND</text>
+  <rect x="470" y="260" width="260" height="310" rx="16" fill="#000000"/>
+  <rect x="770" y="260" width="260" height="310" rx="16" fill="#D5F36A" stroke="#000000"/>
+  <text x="200" y="310" fill="#000000" font-family="Arial, sans-serif" font-size="14" font-weight="700">01 / DEMAND</text>
   <text x="500" y="310" fill="#D5F36A" font-family="Arial, sans-serif" font-size="14" font-weight="700">02 / DESTINATION</text>
-  <text x="800" y="310" fill="#24132F" font-family="Arial, sans-serif" font-size="14" font-weight="700">03 / QUALIFICATION</text>
+  <text x="800" y="310" fill="#000000" font-family="Arial, sans-serif" font-size="14" font-weight="700">03 / QUALIFICATION</text>
   <rect x="200" y="346" width="200" height="14" rx="7" fill="#252525" fill-opacity="0.14"/>
   <rect x="200" y="376" width="160" height="14" rx="7" fill="#252525" fill-opacity="0.1"/>
   <rect x="500" y="346" width="200" height="14" rx="7" fill="#F7F5EF" fill-opacity="0.3"/>
   <rect x="500" y="376" width="160" height="14" rx="7" fill="#F7F5EF" fill-opacity="0.2"/>
-  <rect x="800" y="346" width="200" height="14" rx="7" fill="#24132F" fill-opacity="0.24"/>
-  <rect x="800" y="376" width="160" height="14" rx="7" fill="#24132F" fill-opacity="0.16"/>
+  <rect x="800" y="346" width="200" height="14" rx="7" fill="#000000" fill-opacity="0.24"/>
+  <rect x="800" y="376" width="160" height="14" rx="7" fill="#000000" fill-opacity="0.16"/>
 </svg>

@@ -3,7 +3,7 @@ import { AgencyButton } from "@/components/ui/SitePrimitives";
 
 export default function NotFoundPage() {
   return (
-    <section className="bg-[#24132F] text-white min-h-[70vh] flex items-center justify-center px-4 py-20">
+    <section className="bg-[#000000] text-white min-h-[70vh] flex items-center justify-center px-4 py-20">
       <div className="max-w-xl text-center space-y-5">
         <span className="inline-block px-3.5 py-1 rounded-full border border-[#D5F36A]/45 bg-[#D5F36A]/10 text-[#D5F36A] text-xs font-bold uppercase tracking-widest">
           404 • Page Not Found

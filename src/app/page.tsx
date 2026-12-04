@@ -206,7 +206,7 @@ export default async function HomePage() {
   return (
     <>
       {/* 1. AUBERGINE HERO (PRD 8.2) */}
-      <section className="bg-[#24132F] text-white pt-14 pb-20 md:pt-20 md:pb-28 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-14 pb-20 md:pt-20 md:pb-28 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
             <div className="lg:col-span-7 text-left">
@@ -282,10 +282,10 @@ export default async function HomePage() {
             {PROBLEMS.map((problem) => (
               <StaggerItem key={problem.number}>
                 <InteractiveBorder surface="light" className="h-full p-6 sm:p-7">
-                  <span className="inline-block font-display text-xs font-bold tracking-[0.14em] text-[#E7A17B] bg-[#24132F] px-3 py-1 rounded-full mb-4">
+                  <span className="inline-block font-display text-xs font-bold tracking-[0.14em] text-[#E7A17B] bg-[#000000] px-3 py-1 rounded-full mb-4">
                     PROBLEM {problem.number}
                   </span>
-                  <h3 className="font-display text-xl font-bold text-[#24132F] mb-3">
+                  <h3 className="font-display text-xl font-bold text-[#000000] mb-3">
                     {problem.title}
                   </h3>
                   <p className="text-sm leading-relaxed text-[#252525]/75">
@@ -320,12 +320,12 @@ export default async function HomePage() {
                 >
                   <div>
                     <div className="flex items-center justify-between mb-5">
-                      <span className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#24132F]/60">
+                      <span className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#000000]/60">
                         0{i + 1}
                       </span>
-                      <Layers className="w-4 h-4 text-[#24132F]" />
+                      <Layers className="w-4 h-4 text-[#000000]" />
                     </div>
-                    <h3 className="font-display text-xl font-bold text-[#24132F] mb-2.5">
+                    <h3 className="font-display text-xl font-bold text-[#000000] mb-2.5">
                       {pillar.step}
                     </h3>
                     <p className="text-sm leading-relaxed text-[#252525]/75">
@@ -364,7 +364,7 @@ export default async function HomePage() {
                     <span className="px-3.5 py-1 rounded-full border border-[#D5F36A]/50 text-[#D5F36A] text-xs font-bold uppercase tracking-[0.14em]">
                       Market A • Online Retail
                     </span>
-                    <div className="w-11 h-11 rounded-full bg-[#D5F36A] text-[#24132F] flex items-center justify-center">
+                    <div className="w-11 h-11 rounded-full bg-[#D5F36A] text-[#000000] flex items-center justify-center">
                       <ShoppingBag className="w-5 h-5" />
                     </div>
                   </div>
@@ -414,7 +414,7 @@ export default async function HomePage() {
                     <span className="px-3.5 py-1 rounded-full border border-[#E7A17B]/50 text-[#E7A17B] text-xs font-bold uppercase tracking-[0.14em]">
                       Market B • Services &amp; B2B
                     </span>
-                    <div className="w-11 h-11 rounded-full bg-[#E7A17B] text-[#24132F] flex items-center justify-center">
+                    <div className="w-11 h-11 rounded-full bg-[#E7A17B] text-[#000000] flex items-center justify-center">
                       <Building2 className="w-5 h-5" />
                     </div>
                   </div>
@@ -477,10 +477,10 @@ export default async function HomePage() {
                   className="h-full p-7 flex flex-col justify-between"
                 >
                   <div>
-                    <span className="inline-block px-3 py-1 rounded-full bg-[#24132F] text-[#D5F36A] text-[11px] font-bold uppercase tracking-[0.12em] mb-4">
+                    <span className="inline-block px-3 py-1 rounded-full bg-[#000000] text-[#D5F36A] text-[11px] font-bold uppercase tracking-[0.12em] mb-4">
                       {pkg.audience}
                     </span>
-                    <h3 className="font-display text-xl font-bold text-[#24132F] mb-2">
+                    <h3 className="font-display text-xl font-bold text-[#000000] mb-2">
                       {pkg.name.replace(/^[A-C]\.\s*/, "")}
                     </h3>
                     <p className="text-sm leading-relaxed text-[#252525]/75 mb-5">
@@ -492,7 +492,7 @@ export default async function HomePage() {
                           key={comp}
                           className="flex items-start gap-2 text-xs sm:text-sm text-[#252525]/85"
                         >
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#24132F] mt-1.5 shrink-0" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#000000] mt-1.5 shrink-0" />
                           <span>{comp}</span>
                         </li>
                       ))}
@@ -502,13 +502,13 @@ export default async function HomePage() {
                   <div className="flex items-center justify-between pt-3 border-t border-[#252525]/10">
                     <Link
                       href={pkg.solutionHref}
-                      className="text-xs font-bold uppercase tracking-wider text-[#24132F] hover:underline"
+                      className="text-xs font-bold uppercase tracking-wider text-[#000000] hover:underline"
                     >
                       Explore Solution
                     </Link>
                     <Link
                       href={pkg.enquiryHref}
-                      className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold hover:bg-[#351d45] transition-colors"
+                      className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold hover:bg-[#1A1A1A] transition-colors"
                     >
                       <span>Configure</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -526,10 +526,10 @@ export default async function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.14em] border border-[#24132F]/20 text-[#24132F] bg-[#24132F]/5 mb-4">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.14em] border border-[#000000]/20 text-[#000000] bg-[#000000]/5 mb-4">
                 Featured Work
               </span>
-              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#24132F]">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#000000]">
                 Architectural concepts &amp; digital builds.
               </h2>
               <p className="mt-4 text-base md:text-lg text-[#252525]/75">
@@ -552,7 +552,7 @@ export default async function HomePage() {
                 >
                   <div>
                     <Link href={`/work/${project.slug}`} className="block">
-                      <ImageReveal className="aspect-[16/10] bg-[#24132F]/5 border-b border-[#252525]/10">
+                      <ImageReveal className="aspect-[16/10] bg-[#000000]/5 border-b border-[#252525]/10">
                         <img
                           src={project.coverImage}
                           alt={`${project.name} — ${project.classification} showcase`}
@@ -567,7 +567,7 @@ export default async function HomePage() {
                           {project.industry}
                         </span>
                       </div>
-                      <h3 className="font-display text-2xl font-bold text-[#24132F] mb-2">
+                      <h3 className="font-display text-2xl font-bold text-[#000000] mb-2">
                         <Link
                           href={`/work/${project.slug}`}
                           className="hover:underline"
@@ -575,7 +575,7 @@ export default async function HomePage() {
                           {project.name}
                         </Link>
                       </h3>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-[#24132F]/60 mb-3">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#000000]/60 mb-3">
                         {project.projectType} • {project.platform}
                       </p>
                       <p className="text-sm leading-relaxed text-[#252525]/80 mb-5">
@@ -589,7 +589,7 @@ export default async function HomePage() {
                     </span>
                     <Link
                       href={`/work/${project.slug}`}
-                      className="inline-flex items-center gap-1.5 text-sm font-bold text-[#24132F] hover:underline"
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-[#000000] hover:underline"
                     >
                       <span>View Case Study</span>
                       <ArrowUpRight className="w-4 h-4" />
@@ -735,10 +735,10 @@ export default async function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.14em] border border-[#24132F]/20 text-[#24132F] bg-[#24132F]/5 mb-4">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.14em] border border-[#000000]/20 text-[#000000] bg-[#000000]/5 mb-4">
                 Client Trust
               </span>
-              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#24132F]">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#000000]">
                 What our clients say.
               </h2>
             </div>
@@ -756,13 +756,13 @@ export default async function HomePage() {
                     className="h-full p-7 flex flex-col justify-between"
                   >
                     <div>
-                      <MessageSquareQuote className="w-6 h-6 text-[#24132F]/40 mb-4" />
+                      <MessageSquareQuote className="w-6 h-6 text-[#000000]/40 mb-4" />
                       <p className="text-base leading-relaxed text-[#252525] mb-6">
                         &ldquo;{t.quoteText}&rdquo;
                       </p>
                     </div>
                     <div className="pt-4 border-t border-[#252525]/10">
-                      <p className="font-display font-bold text-[#24132F]">
+                      <p className="font-display font-bold text-[#000000]">
                         {t.customerName}
                       </p>
                       <p className="text-xs text-[#252525]/70">
@@ -778,7 +778,7 @@ export default async function HomePage() {
                         {t.relatedProject ? (
                           <Link
                             href={`/work/${t.relatedProject.slug}`}
-                            className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#24132F] text-[#D5F36A]"
+                            className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#000000] text-[#D5F36A]"
                           >
                             {t.relatedProject.name}
                           </Link>
@@ -792,11 +792,11 @@ export default async function HomePage() {
           ) : (
             <div className="rounded-3xl border border-[#252525]/15 bg-[#F7F5EF] p-8 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-8 space-y-3">
-                <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#24132F]">
+                <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#000000]">
                   <ShieldCheck className="w-4 h-4" />
                   <span>Verified Review Standard</span>
                 </span>
-                <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F]">
+                <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#000000]">
                   Real client reviews only — published strictly with client approval.
                 </h3>
                 <p className="text-sm sm:text-base leading-relaxed text-[#252525]/75">
@@ -833,7 +833,7 @@ export default async function HomePage() {
             {DIFFERENTIATORS.map((item) => (
               <StaggerItem key={item.title}>
                 <InteractiveBorder surface="light" className="h-full p-6 sm:p-7">
-                  <h3 className="font-display text-xl font-bold text-[#24132F] mb-2.5">
+                  <h3 className="font-display text-xl font-bold text-[#000000] mb-2.5">
                     {item.title}
                   </h3>
                   <p className="text-sm leading-relaxed text-[#252525]/75">
@@ -867,10 +867,10 @@ export default async function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="rounded-3xl border border-[#252525]/15 bg-white p-8 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-8">
-              <span className="inline-block text-xs font-bold uppercase tracking-[0.14em] text-[#24132F]/65 mb-3">
+              <span className="inline-block text-xs font-bold uppercase tracking-[0.14em] text-[#000000]/65 mb-3">
                 About {settings.agencyName}
               </span>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#24132F] leading-tight">
+              <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#000000] leading-tight">
                 Good businesses deserve better digital experiences.
               </h2>
               <p className="mt-4 text-base leading-relaxed text-[#252525]/80 max-w-2xl">
@@ -894,10 +894,10 @@ export default async function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.14em] border border-[#24132F]/20 text-[#24132F] bg-[#24132F]/5 mb-4">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-[0.14em] border border-[#000000]/20 text-[#000000] bg-[#000000]/5 mb-4">
                 Insights &amp; Resources
               </span>
-              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#24132F]">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#000000]">
                 Practical thinking &amp; ready-to-use growth frameworks.
               </h2>
             </div>
@@ -926,11 +926,11 @@ export default async function HomePage() {
                       </Link>
                     ) : null}
                     <div className="p-6">
-                      <div className="flex items-center justify-between text-xs font-semibold text-[#24132F]/65 mb-2.5">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#000000]/65 mb-2.5">
                         <span>{article.category}</span>
                         <span>{article.readTimeMinutes} min read</span>
                       </div>
-                      <h3 className="font-display text-xl font-bold text-[#24132F] mb-2.5">
+                      <h3 className="font-display text-xl font-bold text-[#000000] mb-2.5">
                         <Link
                           href={`/insights/${article.slug}`}
                           className="hover:underline"
@@ -946,7 +946,7 @@ export default async function HomePage() {
                   <div className="px-6 pb-6">
                     <Link
                       href={`/insights/${article.slug}`}
-                      className="inline-flex items-center gap-1 text-sm font-bold text-[#24132F] hover:underline"
+                      className="inline-flex items-center gap-1 text-sm font-bold text-[#000000] hover:underline"
                     >
                       <span>Read Article</span>
                       <ArrowUpRight className="w-4 h-4" />
@@ -959,7 +959,7 @@ export default async function HomePage() {
 
           {leadMagnets.length > 0 ? (
             <div>
-              <h3 className="font-display text-2xl font-bold text-[#24132F] mb-6">
+              <h3 className="font-display text-2xl font-bold text-[#000000] mb-6">
                 Free Practical Frameworks &amp; Audits
               </h3>
               <StaggerGroup className="grid grid-cols-1 md:grid-cols-3 gap-6">

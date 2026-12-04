@@ -47,8 +47,8 @@ export function NexoraLogo({ light = false }: { light?: boolean }) {
         className={cn(
           "w-8 h-8 rounded-lg flex items-center justify-center border transition-colors",
           light
-            ? "bg-[#D5F36A] border-[#D5F36A] text-[#24132F]"
-            : "bg-[#24132F] border-[#24132F] text-[#D5F36A]"
+            ? "bg-[#D5F36A] border-[#D5F36A] text-[#000000]"
+            : "bg-[#000000] border-[#000000] text-[#D5F36A]"
         )}
       >
         <svg
@@ -71,7 +71,7 @@ export function NexoraLogo({ light = false }: { light?: boolean }) {
       <span
         className={cn(
           "font-display text-xl font-bold tracking-tight",
-          light ? "text-white" : "text-[#24132F]"
+          light ? "text-white" : "text-[#000000]"
         )}
       >
         Nexora
@@ -119,7 +119,7 @@ export function SiteHeader({
   return (
     <header className="sticky top-0 z-40 w-full">
       {announcementEnabled && announcementText ? (
-        <div className="bg-[#D5F36A] text-[#24132F] border-b border-[#24132F]/15 px-4 py-2 text-center text-xs font-semibold">
+        <div className="bg-[#D5F36A] text-[#000000] border-b border-[#000000]/15 px-4 py-2 text-center text-xs font-semibold">
           {announcementHref ? (
             <Link href={announcementHref} className="hover:underline">
               {announcementText}
@@ -134,8 +134,8 @@ export function SiteHeader({
         className={cn(
           "transition-all duration-300 border-b",
           scrolled
-            ? "bg-[#24132F]/95 backdrop-blur-md border-white/15"
-            : "bg-[#24132F] border-white/10"
+            ? "bg-[#000000]/95 backdrop-blur-md border-white/15"
+            : "bg-[#000000] border-white/10"
         )}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
@@ -204,7 +204,7 @@ export function SiteHeader({
                           transition={{ duration: 0.18 }}
                           className="absolute left-0 top-full pt-2 w-80 z-50"
                         >
-                          <div className="rounded-2xl bg-[#24132F] border border-white/20 p-2 shadow-2xl">
+                          <div className="rounded-2xl bg-[#000000] border border-white/20 p-2 shadow-2xl">
                             {item.children.map((sub) => (
                               <Link
                                 key={sub.href}
@@ -261,7 +261,7 @@ export function SiteHeader({
                   label: "header_cta",
                 })
               }
-              className="hidden sm:inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#D5F36A] text-[#24132F] text-sm font-bold hover:bg-white transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#D5F36A] text-[#000000] text-sm font-bold hover:bg-white transition-colors"
             >
               <span>Start a Project</span>
               <ArrowUpRight className="w-4 h-4" />
@@ -292,7 +292,7 @@ export function SiteHeader({
             animate={{ opacity: 1, height: "auto" }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
             transition={{ duration: 0.25 }}
-            className="lg:hidden bg-[#24132F] border-b border-white/15 overflow-hidden"
+            className="lg:hidden bg-[#000000] border-b border-white/15 overflow-hidden"
           >
             <nav
               aria-label="Mobile Navigation"
@@ -363,7 +363,7 @@ export function SiteHeader({
                       label: "mobile_drawer_cta",
                     })
                   }
-                  className="flex items-center justify-center gap-2 w-full py-3.5 rounded-full bg-[#D5F36A] text-[#24132F] font-bold text-sm"
+                  className="flex items-center justify-center gap-2 w-full py-3.5 rounded-full bg-[#D5F36A] text-[#000000] font-bold text-sm"
                 >
                   <span>Start a Project</span>
                   <ArrowUpRight className="w-4 h-4" />

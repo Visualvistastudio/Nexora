@@ -141,13 +141,13 @@ export default async function AboutPage() {
   ]);
 
   const storyParagraphs = settings.aboutStoryContent
-    .split("\n\n")
+    .split(/\r?\n\r?\n/)
     .filter((p) => p.trim().length > 0 && !p.startsWith("[Founder note:"));
 
   return (
     <>
       {/* 1 & 2. Split Hero */}
-      <section className="bg-[#24132F] text-white pt-16 pb-20 md:pt-24 md:pb-28 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-16 pb-20 md:pt-24 md:pb-28 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7">
             <HeadingReveal immediate>
@@ -198,10 +198,10 @@ export default async function AboutPage() {
       <SectionEntrance surface="white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
           <div className="lg:col-span-5">
-            <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#24132F]/65">
+            <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#000000]/65">
               Our Story &amp; Purpose
             </span>
-            <h2 className="mt-3 font-display text-3xl sm:text-4xl font-bold text-[#24132F] leading-tight">
+            <h2 className="mt-3 font-display text-3xl sm:text-4xl font-bold text-[#000000] leading-tight">
               Built around a simple belief: digital should move businesses forward.
             </h2>
           </div>
@@ -232,10 +232,10 @@ export default async function AboutPage() {
       <SectionEntrance surface="ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 gap-8">
           <InteractiveBorder surface="light" className="p-8 sm:p-10">
-            <span className="inline-block px-3 py-1 rounded-full bg-[#24132F] text-[#D5F36A] text-xs font-bold uppercase tracking-wider mb-5">
+            <span className="inline-block px-3 py-1 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold uppercase tracking-wider mb-5">
               Our Mission
             </span>
-            <p className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] leading-snug">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-[#000000] leading-snug">
               To help businesses build stronger digital experiences and growth
               systems through thoughtful strategy, effective design, reliable
               technology, and purposeful marketing.
@@ -243,10 +243,10 @@ export default async function AboutPage() {
           </InteractiveBorder>
 
           <InteractiveBorder surface="light" className="p-8 sm:p-10">
-            <span className="inline-block px-3 py-1 rounded-full bg-[#E7A17B]/30 text-[#24132F] text-xs font-bold uppercase tracking-wider mb-5">
+            <span className="inline-block px-3 py-1 rounded-full bg-[#E7A17B]/30 text-[#000000] text-xs font-bold uppercase tracking-wider mb-5">
               Our Vision
             </span>
-            <p className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] leading-snug">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-[#000000] leading-snug">
               To become a trusted digital growth partner for ambitious
               businesses.
             </p>
@@ -266,10 +266,10 @@ export default async function AboutPage() {
             {CORE_VALUES.map((val, i) => (
               <StaggerItem key={val.name}>
                 <InteractiveBorder surface="ivory" className="h-full p-7">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#24132F]/55">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#000000]/55">
                     0{i + 1}
                   </span>
-                  <h3 className="mt-2 font-display text-xl font-bold text-[#24132F] mb-2">
+                  <h3 className="mt-2 font-display text-xl font-bold text-[#000000] mb-2">
                     {val.name}
                   </h3>
                   <p className="text-sm text-[#252525]/75 leading-relaxed">
@@ -404,13 +404,13 @@ export default async function AboutPage() {
                         />
                       </div>
                     ) : null}
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#24132F]/60">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#000000]/60">
                       {member.category}
                     </span>
-                    <h3 className="font-display text-xl font-bold text-[#24132F] mt-1">
+                    <h3 className="font-display text-xl font-bold text-[#000000] mt-1">
                       {member.name}
                     </h3>
-                    <p className="text-xs font-semibold text-[#E7A17B] bg-[#24132F] inline-block px-2.5 py-0.5 rounded-full mt-1.5 mb-3">
+                    <p className="text-xs font-semibold text-[#E7A17B] bg-[#000000] inline-block px-2.5 py-0.5 rounded-full mt-1.5 mb-3">
                       {member.jobTitle}
                     </p>
                     <p className="text-sm text-[#252525]/80 leading-relaxed">
@@ -427,8 +427,8 @@ export default async function AboutPage() {
                   key={d.role}
                   className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-6"
                 >
-                  <Users className="w-5 h-5 text-[#24132F] mb-3" />
-                  <h3 className="font-display text-lg font-bold text-[#24132F] mb-2">
+                  <Users className="w-5 h-5 text-[#000000] mb-3" />
+                  <h3 className="font-display text-lg font-bold text-[#000000] mb-2">
                     {d.role}
                   </h3>
                   <p className="text-xs sm:text-sm text-[#252525]/75 leading-relaxed">
@@ -445,10 +445,10 @@ export default async function AboutPage() {
       <SectionEntrance surface="ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-5">
-            <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#24132F]/65">
+            <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#000000]/65">
               Why Work With Us
             </span>
-            <h2 className="mt-3 font-display text-3xl sm:text-4xl font-bold text-[#24132F]">
+            <h2 className="mt-3 font-display text-3xl sm:text-4xl font-bold text-[#000000]">
               Focused on durable digital capability.
             </h2>
           </div>
@@ -458,8 +458,8 @@ export default async function AboutPage() {
                 key={reason}
                 className="flex items-start gap-3 rounded-xl border border-[#252525]/15 bg-white p-4"
               >
-                <CheckCircle2 className="w-4 h-4 text-[#24132F] shrink-0 mt-1" />
-                <span className="text-sm font-medium text-[#24132F]">
+                <CheckCircle2 className="w-4 h-4 text-[#000000] shrink-0 mt-1" />
+                <span className="text-sm font-medium text-[#000000]">
                   {reason}
                 </span>
               </div>
@@ -494,7 +494,7 @@ export default async function AboutPage() {
                     </ImageReveal>
                     <div className="p-5">
                       <ClassificationBadge classification={p.classification} />
-                      <h3 className="mt-3 font-display text-lg font-bold text-[#24132F]">
+                      <h3 className="mt-3 font-display text-lg font-bold text-[#000000]">
                         {p.name}
                       </h3>
                     </div>
@@ -502,7 +502,7 @@ export default async function AboutPage() {
                   <div className="px-5 pb-5">
                     <Link
                       href={`/work/${p.slug}`}
-                      className="inline-flex items-center gap-1 text-sm font-bold text-[#24132F] hover:underline"
+                      className="inline-flex items-center gap-1 text-sm font-bold text-[#000000] hover:underline"
                     >
                       <span>View Case Study</span>
                       <ArrowUpRight className="w-4 h-4" />
@@ -515,7 +515,7 @@ export default async function AboutPage() {
 
           <div className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <ShieldCheck className="w-5 h-5 text-[#24132F] mt-0.5 shrink-0" />
+              <ShieldCheck className="w-5 h-5 text-[#000000] mt-0.5 shrink-0" />
               <p className="text-sm text-[#252525]/80 max-w-2xl">
                 {testimonials.length > 0
                   ? `${testimonials.length} verified client testimonial(s) currently published.`

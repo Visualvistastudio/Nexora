@@ -56,7 +56,7 @@ export default async function ArticlePage({
 
   return (
     <>
-      <section className="bg-[#24132F] text-white pt-12 pb-16 border-b border-white/10">
+      <section className="bg-[#000000] text-white pt-12 pb-16 border-b border-white/10">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <Link
             href="/insights"
@@ -112,7 +112,7 @@ export default async function ArticlePage({
           <MarkdownContent content={article.content} />
 
           {/* Article CTA */}
-          <div className="mt-14 rounded-3xl bg-[#24132F] text-white p-8 sm:p-10 border border-[#24132F]">
+          <div className="mt-14 rounded-3xl bg-[#000000] text-white p-8 sm:p-10 border border-[#000000]">
             <h2 className="font-display text-2xl sm:text-3xl font-bold mb-3">
               {article.ctaTitle || "Ready to apply these principles?"}
             </h2>
@@ -132,7 +132,7 @@ export default async function ArticlePage({
       {related.length > 0 ? (
         <SectionEntrance surface="ivory">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#24132F] mb-6">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#000000] mb-6">
               Related Insights
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -140,18 +140,18 @@ export default async function ArticlePage({
                 <Link
                   key={r.id}
                   href={`/insights/${r.slug}`}
-                  className="rounded-2xl border border-[#252525]/15 bg-white p-6 hover:border-[#24132F] transition-colors flex flex-col justify-between"
+                  className="rounded-2xl border border-[#252525]/15 bg-white p-6 hover:border-[#000000] transition-colors flex flex-col justify-between"
                 >
                   <div>
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#24132F]/60">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#000000]/60">
                       {r.category}
                     </span>
-                    <h3 className="mt-2 font-display text-xl font-bold text-[#24132F]">
+                    <h3 className="mt-2 font-display text-xl font-bold text-[#000000]">
                       {r.title}
                     </h3>
                     <p className="mt-2 text-sm text-[#252525]/75">{r.summary}</p>
                   </div>
-                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-[#24132F]">
+                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-[#000000]">
                     <span>Read Article</span>
                     <ArrowUpRight className="w-4 h-4" />
                   </span>
