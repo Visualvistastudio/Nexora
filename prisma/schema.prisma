@@ -329,6 +329,46 @@ model BuilderRevision {
   @@index([entityType, entityId, versionNumber])
 }
 
+model BuilderTemplate {
+  id                  String    @id @default(cuid())
+  name                String
+  slug                String    @unique
+  type                String    // HEADER | FOOTER | SINGLE_POST | ARCHIVE | ERROR_404 | BANNER
+  isDefault           Boolean   @default(false)
+  priority            Int       @default(10)
+  conditionsJson      String    @default("[]") // JSON ThemeCondition[]
+  draftConfigJson     String    @default("{}") // JSON HeaderConfig | FooterConfig | StudioDocument
+  publishedConfigJson String    @default("{}")
+  status              String    @default("PUBLISHED") // DRAFT | PUBLISHED
+  publishedAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+model NavMenu {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  location  String   @default("CUSTOM") // HEADER | FOOTER_COL_1 | FOOTER_COL_2 | FOOTER_LEGAL | CUSTOM
+  itemsJson String   @default("[]") // JSON NavMenuItem[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BuilderComponent {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  category         String   @default("Cards") // Cards | Sections | Buttons | Custom
+  description      String   @default("")
+  masterNodeJson   String   // JSON StudioNode
+  exposedPropsJson String   @default("[]") // JSON ComponentExposedProp[]
+  variantsJson     String   @default("[]") // JSON ComponentVariant[]
+  status           String   @default("PUBLISHED") // DRAFT | PUBLISHED
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
 model CmsPlugin {
   id          String   @id @default(cuid())
   slug        String   @unique
