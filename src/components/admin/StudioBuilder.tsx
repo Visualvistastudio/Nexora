@@ -179,6 +179,7 @@ export function StudioBuilder({
   const [error, setError] = useState("");
 
   const prevPageIdRef = useRef<string>(page.id);
+  const canvasScrollRef = useRef<HTMLElement | null>(null);
 
   // Reset local editor state only when switching to a different page
   useEffect(() => {
@@ -259,6 +260,29 @@ export function StudioBuilder({
     [doc.root, selectedNodeId]
   );
 
+  const scrollNodeIntoCanvasView = useCallback((nodeId: string) => {
+    const container = canvasScrollRef.current;
+    if (!container) return;
+    const escaped =
+      typeof CSS !== "undefined" && typeof CSS.escape === "function"
+        ? CSS.escape(nodeId)
+        : nodeId.replace(/"/g, '\\"');
+    const target = container.querySelector(
+      `[data-studio-node="${escaped}"]`
+    ) as HTMLElement | null;
+    if (!target) return;
+
+    const cRect = container.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    if (tRect.top < cRect.top + 16 || tRect.bottom > cRect.bottom - 16) {
+      const nextTop = container.scrollTop + (tRect.top - cRect.top) - 24;
+      container.scrollTo({
+        top: Math.max(0, nextTop),
+        behavior: "smooth",
+      });
+    }
+  }, []);
+
   const handleSelectNode = useCallback(
     (nodeId: string, openInspector = true) => {
       setSelectedNodeId(nodeId);
@@ -285,6 +309,7 @@ export function StudioBuilder({
         setSelectedNodeId(newNode.id);
         setInsertTargetParentId(newNode.id);
         setLeftTab("inspector");
+        requestAnimationFrame(() => scrollNodeIntoCanvasView(newNode.id));
         return;
       }
 
@@ -307,7 +332,7 @@ export function StudioBuilder({
       setSelectedNodeId(newNode.id);
       setLeftTab("inspector");
     },
-    [commitDoc, doc.root, insertTargetParentId]
+    [commitDoc, doc.root, insertTargetParentId, scrollNodeIntoCanvasView]
   );
 
   const handleAddPresetSection = (
@@ -319,6 +344,7 @@ export function StudioBuilder({
     setSelectedNodeId(section.id);
     setInsertTargetParentId(section.id);
     setLeftTab("inspector");
+    requestAnimationFrame(() => scrollNodeIntoCanvasView(section.id));
   };
 
   const handleDeleteNode = useCallback(
@@ -431,8 +457,9 @@ export function StudioBuilder({
       commitDoc(nextRoot);
       setSelectedNodeId(instanceNode.id);
       setLeftTab("inspector");
+      requestAnimationFrame(() => scrollNodeIntoCanvasView(instanceNode.id));
     },
-    [commitDoc, doc.root, insertTargetParentId]
+    [commitDoc, doc.root, insertTargetParentId, scrollNodeIntoCanvasView]
   );
 
   const handleSave = useCallback(
@@ -817,9 +844,9 @@ export function StudioBuilder({
       </header>
 
       {/* Main Split Workspace */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Left Sidebar */}
-        <aside className="w-80 sm:w-[348px] shrink-0 bg-white border-r border-[#252525]/15 flex flex-col overflow-hidden">
+        <aside className="w-80 sm:w-[348px] shrink-0 bg-white border-r border-[#252525]/15 flex flex-col min-h-0 overflow-hidden">
           <div className="grid grid-cols-5 border-b border-[#252525]/15 bg-[#F7F5EF]">
             {(
               [
@@ -847,7 +874,7 @@ export function StudioBuilder({
             ))}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4">
             {notice ? (
               <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -1033,7 +1060,10 @@ export function StudioBuilder({
               <StructureNavigator
                 root={doc.root}
                 selectedNodeId={selectedNodeId}
-                onSelectNode={(id) => handleSelectNode(id, false)}
+                onSelectNode={(id) => {
+                  handleSelectNode(id, false);
+                  scrollNodeIntoCanvasView(id);
+                }}
                 onRenameNode={(id, nextName) =>
                   commitDoc(
                     updateNode(doc.root, id, (prev) => ({ ...prev, name: nextName }))
@@ -1210,17 +1240,22 @@ export function StudioBuilder({
 
         {/* Central Interactive Canvas */}
         <main
-          onClick={() => setContextMenu(null)}
-          className="flex-1 overflow-auto bg-[#232323] p-4 sm:p-8 flex flex-col items-center"
+          ref={canvasScrollRef}
+          tabIndex={0}
+          aria-label="Page builder preview canvas"
+          onClick={() => {
+            setContextMenu(null);
+            canvasScrollRef.current?.focus({ preventScroll: true });
+          }}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-auto overscroll-contain bg-[#232323] p-4 sm:p-8 focus:outline-none"
         >
           <div
             style={{
               width: canvasWidthStyle,
-              maxWidth: "100%",
-              transform: zoomPct === 100 ? undefined : `scale(${zoomPct / 100})`,
-              transformOrigin: "top center",
+              maxWidth: customWidthPx ? undefined : "100%",
+              zoom: zoomPct === 100 ? undefined : zoomPct / 100,
             }}
-            className="bg-white shadow-2xl rounded-2xl overflow-hidden border border-white/15 transition-all"
+            className="mx-auto shrink-0 bg-white shadow-2xl rounded-2xl overflow-x-clip border border-white/15 transition-[width]"
           >
             <StudioPageRenderer
               document={doc}
