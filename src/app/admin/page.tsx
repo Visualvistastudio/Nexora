@@ -162,6 +162,7 @@ async function loadAdminDashboardData(session: SessionPayload) {
       })),
       pages: pages.map((p) => ({
         ...p,
+        publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
         createdAt: p.createdAt.toISOString(),
         updatedAt: p.updatedAt.toISOString(),
       })),

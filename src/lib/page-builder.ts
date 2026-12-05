@@ -69,6 +69,8 @@ export interface BuilderSection {
   columns: BuilderColumn[];
 }
 
+import type { StudioDocument } from "@/lib/studio/types";
+
 export interface ParsedCmsPage {
   id: string;
   title: string;
@@ -76,7 +78,10 @@ export interface ParsedCmsPage {
   routePath: string;
   pageType: "SYSTEM" | "CUSTOM";
   renderMode: "DEFAULT" | "BUILDER_APPEND" | "BUILDER_FULL";
+  schemaVersion?: number;
   sections: BuilderSection[];
+  document?: StudioDocument;
+  pageCss?: string;
   showInNav: boolean;
   status: "DRAFT" | "PUBLISHED";
   seoTitle: string;
@@ -168,6 +173,7 @@ export const SYSTEM_PAGE_DEFINITIONS: Array<{
 export const RESERVED_PAGE_SLUGS = new Set([
   "admin",
   "api",
+  "preview",
   "_next",
   "sitemap.xml",
   "robots.txt",

@@ -296,19 +296,37 @@ model AdminInvitation {
 }
 
 model CmsPage {
+  id                    String    @id @default(cuid())
+  title                 String
+  slug                  String    @unique
+  routePath             String
+  pageType              String    @default("CUSTOM") // SYSTEM | CUSTOM
+  renderMode            String    @default("BUILDER_FULL") // DEFAULT | BUILDER_APPEND | BUILDER_FULL
+  schemaVersion         Int       @default(2)
+  elementsJson          String    @default("[]") // Legacy v1 BuilderSection[] compatibility
+  draftDocumentJson     String    @default("")   // v2 StudioDocument draft JSON
+  publishedDocumentJson String    @default("")   // v2 StudioDocument published JSON
+  pageCss               String    @default("")
+  showInNav             Boolean   @default(false)
+  status                String    @default("DRAFT") // DRAFT | PUBLISHED
+  seoTitle              String    @default("")
+  seoDescription        String    @default("")
+  publishedAt           DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model BuilderRevision {
   id             String   @id @default(cuid())
-  title          String
-  slug           String   @unique
-  routePath      String
-  pageType       String   @default("CUSTOM") // SYSTEM | CUSTOM
-  renderMode     String   @default("BUILDER_FULL") // DEFAULT | BUILDER_APPEND | BUILDER_FULL
-  elementsJson   String   @default("[]") // JSON BuilderSection[]
-  showInNav      Boolean  @default(false)
-  status         String   @default("DRAFT") // DRAFT | PUBLISHED
-  seoTitle       String   @default("")
-  seoDescription String   @default("")
+  entityType     String   @default("PAGE") // PAGE | HEADER | FOOTER | TEMPLATE | COMPONENT
+  entityId       String
+  versionNumber  Int
+  label          String   @default("")
+  snapshotJson   String
+  createdByEmail String   @default("")
   createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+
+  @@index([entityType, entityId, versionNumber])
 }
 
 model CmsPlugin {

@@ -90,7 +90,7 @@ const TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: "overview", label: "Overview & Analytics", icon: LayoutDashboard },
-  { id: "pages", label: "Pages (Elementor)", icon: Wand2 },
+  { id: "pages", label: "Studio Builder", icon: Wand2 },
   { id: "plugins", label: "Plugins & SMTP", icon: Plug },
   { id: "enquiries", label: "Enquiries (CRM)", icon: Inbox },
   { id: "projects", label: "Projects", icon: Briefcase },
@@ -457,6 +457,22 @@ export function AdminDashboardClient({
             pages={data.pages || []}
             dbConnected={data.dbConnected}
             onRefresh={refresh}
+            liveContext={{
+              services: data.services.map((s) => ({
+                slug: String(s.slug || ""),
+                name: String(s.name || ""),
+                category: String(s.category || ""),
+                shortDescription: String(s.shortDescription || ""),
+              })),
+              projects: data.projects.map((p) => ({
+                slug: String(p.slug || ""),
+                name: String(p.name || ""),
+                industry: String(p.industry || ""),
+                platform: String(p.platform || ""),
+                shortDescription: String(p.shortDescription || ""),
+                coverImage: String(p.coverImage || ""),
+              })),
+            }}
           />
         ) : null}
 

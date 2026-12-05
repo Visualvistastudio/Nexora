@@ -17,14 +17,18 @@ import {
   ElementorBuilder,
   type CmsPageRow,
 } from "@/components/admin/ElementorBuilder";
+import type { ElementorLiveContext } from "@/components/pages/ElementorPageRenderer";
+import { resolveStudioDocument } from "@/lib/studio/convert";
 import { slugify } from "@/lib/json";
 
 export function AdminPagesManager({
   pages,
+  liveContext,
   dbConnected = true,
   onRefresh,
 }: {
   pages: CmsPageRow[];
+  liveContext?: ElementorLiveContext;
   dbConnected?: boolean;
   onRefresh: () => Promise<void>;
 }) {
@@ -182,6 +186,9 @@ export function AdminPagesManager({
     return (
       <ElementorBuilder
         page={fresh}
+        allPages={pages}
+        liveContext={liveContext}
+        onSelectPage={(next) => setEditingPage(next)}
         onSaved={onRefresh}
         onClose={() => setEditingPage(null)}
       />
@@ -355,13 +362,12 @@ export function AdminPagesManager({
         ) : (
           <div className="divide-y divide-[#252525]/10">
             {filtered.map((page) => {
-              let blockCount = 0;
-              try {
-                const parsed = JSON.parse(page.elementsJson || "[]");
-                blockCount = Array.isArray(parsed) ? parsed.length : 0;
-              } catch {
-                blockCount = 0;
-              }
+              const blockCount = resolveStudioDocument({
+                draftDocumentJson: page.draftDocumentJson,
+                publishedDocumentJson: page.publishedDocumentJson,
+                elementsJson: page.elementsJson,
+                preferPublished: false,
+              }).root.length;
 
               const isBusy = busyId === page.id;
 
@@ -411,16 +417,16 @@ export function AdminPagesManager({
                           )}
                         >
                           {page.renderMode === "BUILDER_FULL"
-                            ? "Elementor Live"
+                            ? "Studio Live"
                             : page.renderMode === "BUILDER_APPEND"
-                            ? "Elementor Appended"
+                            ? "Studio Appended"
                             : "Built-In Layout"}
                         </span>
                       ) : null}
                     </div>
 
                     <p className="text-xs font-mono text-[#252525]/70">
-                      {page.routePath} · {blockCount} Elementor section(s)
+                      {page.routePath} · {blockCount} Studio section(s)
                     </p>
                   </div>
 
@@ -431,8 +437,17 @@ export function AdminPagesManager({
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold hover:bg-[#1A1A1A] cursor-pointer"
                     >
                       <Wand2 className="w-3.5 h-3.5" />
-                      <span>Edit with Elementor</span>
+                      <span>Open Studio Builder</span>
                     </button>
+
+                    <a
+                      href={`/preview/${page.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[#252525]/20 text-xs font-semibold hover:border-[#000000]"
+                    >
+                      <span>Preview Draft</span>
+                    </a>
 
                     <a
                       href={page.routePath}
@@ -441,7 +456,7 @@ export function AdminPagesManager({
                       className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[#252525]/20 text-xs font-semibold hover:border-[#000000]"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      <span>View</span>
+                      <span>View Live</span>
                     </a>
 
                     <button

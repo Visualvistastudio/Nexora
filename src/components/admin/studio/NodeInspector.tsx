@@ -1,0 +1,1441 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  Upload,
+  Paintbrush,
+  ClipboardPaste,
+  RotateCcw,
+  Plus,
+  Trash2,
+  Lock,
+  Unlock,
+  Monitor,
+  Tablet,
+  Smartphone,
+} from "lucide-react";
+import { cn } from "@/lib/cn";
+import { resolveEffectiveStyle } from "@/lib/studio/style-resolver";
+import { isContainerNodeType } from "@/lib/studio/tree";
+import type {
+  StudioAdvancedProps,
+  StudioBreakpoint,
+  StudioNode,
+  StudioStyleProps,
+} from "@/lib/studio/types";
+
+const COLOR_SWATCHES = [
+  "#000000",
+  "#252525",
+  "#FFFFFF",
+  "#F7F5EF",
+  "#D5F36A",
+  "#E7A17B",
+];
+
+const GRADIENT_PRESETS = [
+  { label: "Obsidian Glow", css: "linear-gradient(135deg, #000000 0%, #1F2937 100%)" },
+  { label: "Lime Punch", css: "linear-gradient(135deg, #D5F36A 0%, #9EE34D 100%)" },
+  { label: "Warm Ivory Mist", css: "linear-gradient(180deg, #F7F5EF 0%, #FFFFFF 100%)" },
+  { label: "Radial Spotlight", css: "radial-gradient(circle at 50% 20%, rgba(213,243,106,0.28), #000000 70%)" },
+];
+
+interface NodeInspectorProps {
+  node: StudioNode;
+  breadcrumb: StudioNode[];
+  viewport: StudioBreakpoint;
+  subTab: "content" | "style" | "advanced";
+  onChangeSubTab: (tab: "content" | "style" | "advanced") => void;
+  onSelectNode: (nodeId: string) => void;
+  onUpdateNode: (updater: (prev: StudioNode) => StudioNode) => void;
+  onCopyStyle: () => void;
+  onPasteStyle: () => void;
+  hasCopiedStyle: boolean;
+  onRequestAddChild?: () => void;
+  onUploadFile: (file: File) => Promise<string | null>;
+}
+
+export function NodeInspector({
+  node,
+  breadcrumb,
+  viewport,
+  subTab,
+  onChangeSubTab,
+  onSelectNode,
+  onUpdateNode,
+  onCopyStyle,
+  onPasteStyle,
+  hasCopiedStyle,
+  onRequestAddChild,
+  onUploadFile,
+}: NodeInspectorProps) {
+  const [uploading, setUploading] = useState(false);
+
+  const c = node.content || {};
+  const effectiveStyle = resolveEffectiveStyle(node, viewport);
+  const breakpointOverrides =
+    viewport === "desktop"
+      ? node.styles
+      : node.responsive?.[viewport] || {};
+  const adv: StudioAdvancedProps = node.advanced || {};
+
+  const setContentField = (key: string, value: unknown) => {
+    if (node.locked) return;
+    onUpdateNode((prev) => ({
+      ...prev,
+      content: { ...(prev.content || {}), [key]: value },
+    }));
+  };
+
+  const setStyleProp = <K extends keyof StudioStyleProps>(
+    key: K,
+    value: StudioStyleProps[K]
+  ) => {
+    if (node.locked) return;
+    onUpdateNode((prev) => {
+      if (viewport === "desktop") {
+        return {
+          ...prev,
+          styles: { ...(prev.styles || {}), [key]: value },
+        };
+      }
+      return {
+        ...prev,
+        responsive: {
+          ...(prev.responsive || {}),
+          [viewport]: {
+            ...(prev.responsive?.[viewport] || {}),
+            [key]: value,
+          },
+        },
+      };
+    });
+  };
+
+  const resetResponsiveOverrides = () => {
+    if (node.locked || viewport === "desktop") return;
+    onUpdateNode((prev) => ({
+      ...prev,
+      responsive: {
+        ...(prev.responsive || {}),
+        [viewport]: {},
+      },
+    }));
+  };
+
+  const setAdvField = <K extends keyof StudioAdvancedProps>(
+    key: K,
+    value: StudioAdvancedProps[K]
+  ) => {
+    onUpdateNode((prev) => ({
+      ...prev,
+      advanced: { ...(prev.advanced || {}), [key]: value },
+    }));
+  };
+
+  const labelCls =
+    "block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1";
+  const inputCls =
+    "w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20 text-xs bg-white text-[#252525] focus:outline-none focus:border-[#000000] disabled:opacity-50";
+
+  const handleUpload = async (
+    file: File | undefined,
+    onDone: (url: string) => void
+  ) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const url = await onUploadFile(file);
+      if (url) onDone(url);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Ancestry Breadcrumb */}
+      <div className="flex flex-wrap items-center gap-1 text-[10px] text-[#252525]/65 bg-[#F7F5EF] px-2.5 py-1.5 rounded-lg border border-[#252525]/10">
+        {breadcrumb.map((ancestor, idx) => (
+          <React.Fragment key={ancestor.id}>
+            {idx > 0 ? <span>/</span> : null}
+            <button
+              type="button"
+              onClick={() => onSelectNode(ancestor.id)}
+              className={cn(
+                "hover:underline cursor-pointer truncate max-w-[100px]",
+                ancestor.id === node.id && "font-bold text-[#000000]"
+              )}
+            >
+              {ancestor.name}
+            </button>
+          </React.Fragment>
+        ))}
+      </div>
+
+      {/* Node Header + Lock Indicator */}
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#252525]/10">
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[#252525]/55">
+            {node.type}
+          </p>
+          <p className="font-display font-bold text-sm text-[#000000] truncate">
+            {node.name}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            onUpdateNode((prev) => ({ ...prev, locked: !prev.locked }))
+          }
+          title={node.locked ? "Unlock element" : "Lock element"}
+          className={cn(
+            "p-1.5 rounded-lg border text-xs cursor-pointer",
+            node.locked
+              ? "bg-amber-50 border-amber-300 text-amber-800"
+              : "border-[#252525]/15 text-[#252525]/70 hover:border-[#000000]"
+          )}
+        >
+          {node.locked ? (
+            <Lock className="w-3.5 h-3.5" />
+          ) : (
+            <Unlock className="w-3.5 h-3.5" />
+          )}
+        </button>
+      </div>
+
+      {node.locked ? (
+        <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
+          This element is locked. Unlock it above to edit content or styles.
+        </div>
+      ) : null}
+
+      {/* Content / Style / Advanced Tabs */}
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F7F5EF] border border-[#252525]/10">
+        {(["content", "style", "advanced"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => onChangeSubTab(t)}
+            className={cn(
+              "py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors",
+              subTab === t
+                ? "bg-[#000000] text-[#D5F36A]"
+                : "text-[#252525]/70 hover:text-[#000000]"
+            )}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {/* CONTENT TAB */}
+      {subTab === "content" ? (
+        <div className="space-y-3.5">
+          {isContainerNodeType(node.type) && onRequestAddChild && !node.locked ? (
+            <button
+              type="button"
+              onClick={onRequestAddChild}
+              className="w-full py-2 px-3 rounded-xl bg-[#D5F36A] text-[#000000] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#000000] hover:text-[#D5F36A] transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Widget Inside {node.name}</span>
+            </button>
+          ) : null}
+
+          {node.type === "section" ? (
+            <>
+              <div>
+                <label className={labelCls}>Content Width</label>
+                <select
+                  disabled={Boolean(node.locked)}
+                  value={String(c.maxWidth || "boxed")}
+                  onChange={(e) => setContentField("maxWidth", e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="boxed">Boxed (max-w-7xl)</option>
+                  <option value="narrow">Narrow Centered (max-w-4xl)</option>
+                  <option value="full">Full Width</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Vertical Padding Preset</label>
+                <select
+                  disabled={Boolean(node.locked)}
+                  value={String(c.paddingY || "normal")}
+                  onChange={(e) => setContentField("paddingY", e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="compact">Compact</option>
+                  <option value="normal">Standard</option>
+                  <option value="spacious">Spacious (Hero)</option>
+                </select>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-[#252525]">
+                <input
+                  type="checkbox"
+                  disabled={Boolean(node.locked)}
+                  checked={Boolean(c.borderBottom)}
+                  onChange={(e) => setContentField("borderBottom", e.target.checked)}
+                />
+                <span>Show bottom divider border</span>
+              </label>
+            </>
+          ) : null}
+
+          {node.type === "grid" ? (
+            <>
+              <div>
+                <label className={labelCls}>Grid Layout Preset</label>
+                <select
+                  disabled={Boolean(node.locked)}
+                  value={String(c.preset || "2-col")}
+                  onChange={(e) => {
+                    const preset = e.target.value;
+                    const cols =
+                      preset === "4-col"
+                        ? 4
+                        : preset === "3-col"
+                        ? 3
+                        : preset === "1-col"
+                        ? 1
+                        : 2;
+                    setContentField("preset", preset);
+                    setContentField("columns", cols);
+                    setStyleProp("gridColumns", cols);
+                  }}
+                  className={inputCls}
+                >
+                  <option value="1-col">1 Column</option>
+                  <option value="2-col">2 Equal Columns (50 / 50)</option>
+                  <option value="1-2-col">Sidebar Left (33 / 67)</option>
+                  <option value="2-1-col">Sidebar Right (67 / 33)</option>
+                  <option value="3-col">3 Columns</option>
+                  <option value="4-col">4 Columns</option>
+                </select>
+              </div>
+            </>
+          ) : null}
+
+          {node.type === "card" ? (
+            <div>
+              <label className={labelCls}>Whole-Card Link URL (optional)</label>
+              <input
+                disabled={Boolean(node.locked)}
+                value={String(c.linkUrl || "")}
+                onChange={(e) => setContentField("linkUrl", e.target.value)}
+                placeholder="/services or https://..."
+                className={inputCls}
+              />
+              <p className="text-[10px] text-[#252525]/60 mt-1">
+                Tip: Click any child element inside the card (or in Structure Navigator) to edit its individual text, icon, or button.
+              </p>
+            </div>
+          ) : null}
+
+          {node.type === "heading" ? (
+            <>
+              <div>
+                <label className={labelCls}>Eyebrow Label</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.eyebrow || "")}
+                  onChange={(e) => setContentField("eyebrow", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Heading Text</label>
+                <textarea
+                  rows={3}
+                  disabled={Boolean(node.locked)}
+                  value={String(c.text || "")}
+                  onChange={(e) => setContentField("text", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>HTML Tag</label>
+                <select
+                  disabled={Boolean(node.locked)}
+                  value={String(c.tag || "h2")}
+                  onChange={(e) => setContentField("tag", e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="h1">H1 (Page Title)</option>
+                  <option value="h2">H2 (Section)</option>
+                  <option value="h3">H3 (Subsection)</option>
+                  <option value="h4">H4 (Card)</option>
+                </select>
+              </div>
+            </>
+          ) : null}
+
+          {node.type === "text" ? (
+            <div>
+              <label className={labelCls}>Body Copy</label>
+              <textarea
+                rows={6}
+                disabled={Boolean(node.locked)}
+                value={String(c.text || "")}
+                onChange={(e) => setContentField("text", e.target.value)}
+                className={inputCls}
+              />
+            </div>
+          ) : null}
+
+          {node.type === "button" ? (
+            <>
+              <div>
+                <label className={labelCls}>Button Label</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.label || "")}
+                  onChange={(e) => setContentField("label", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Destination URL</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.href || "")}
+                  onChange={(e) => setContentField("href", e.target.value)}
+                  className={inputCls}
+                />
+                <select
+                  disabled={Boolean(node.locked)}
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) setContentField("href", e.target.value);
+                  }}
+                  className={cn(inputCls, "mt-1.5")}
+                >
+                  <option value="">Quick pick internal page...</option>
+                  <option value="/">Home (/)</option>
+                  <option value="/services">Services (/services)</option>
+                  <option value="/solutions">Solutions (/solutions)</option>
+                  <option value="/work">Our Work (/work)</option>
+                  <option value="/about">About (/about)</option>
+                  <option value="/contact">Contact (/contact)</option>
+                  <option value="/start-a-project">Start a Project (/start-a-project)</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Preset Variant</label>
+                <select
+                  disabled={Boolean(node.locked)}
+                  value={String(c.variant || "lime")}
+                  onChange={(e) => setContentField("variant", e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="lime">Lime Primary (#D5F36A)</option>
+                  <option value="black">Obsidian Solid (#000000)</option>
+                  <option value="outline-dark">Outline Dark</option>
+                  <option value="outline-light">Outline Light</option>
+                </select>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-[#252525]">
+                <input
+                  type="checkbox"
+                  disabled={Boolean(node.locked)}
+                  checked={Boolean(c.openInNewTab)}
+                  onChange={(e) => setContentField("openInNewTab", e.target.checked)}
+                />
+                <span>Open link in new tab</span>
+              </label>
+            </>
+          ) : null}
+
+          {node.type === "image" ? (
+            <>
+              <div>
+                <label className={labelCls}>Image URL or Upload</label>
+                <div className="flex gap-1.5">
+                  <input
+                    disabled={Boolean(node.locked)}
+                    value={String(c.url || "")}
+                    onChange={(e) => setContentField("url", e.target.value)}
+                    className={inputCls}
+                  />
+                  <label className="px-2.5 py-1.5 rounded-lg bg-[#000000] text-[#D5F36A] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0">
+                    <Upload className="w-3 h-3" />
+                    <span>{uploading ? "..." : "Upload"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={Boolean(node.locked)}
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUpload(e.target.files?.[0], (url) =>
+                          setContentField("url", url)
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Alt Text (Accessibility)</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.alt || "")}
+                  onChange={(e) => setContentField("alt", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Caption</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.caption || "")}
+                  onChange={(e) => setContentField("caption", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Aspect</label>
+                  <select
+                    disabled={Boolean(node.locked)}
+                    value={String(c.aspect || "16:9")}
+                    onChange={(e) => setContentField("aspect", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="16:9">16:9</option>
+                    <option value="4:3">4:3</option>
+                    <option value="1:1">1:1</option>
+                    <option value="auto">Auto</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Object Fit</label>
+                  <select
+                    disabled={Boolean(node.locked)}
+                    value={String(c.objectFit || "cover")}
+                    onChange={(e) => setContentField("objectFit", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="cover">Cover</option>
+                    <option value="contain">Contain</option>
+                  </select>
+                </div>
+              </div>
+            </>
+          ) : null}
+
+          {node.type === "video" ? (
+            <>
+              <div>
+                <label className={labelCls}>Video URL (YouTube, Vimeo, MP4)</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.url || "")}
+                  onChange={(e) => setContentField("url", e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Title</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.title || "")}
+                  onChange={(e) => setContentField("title", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+            </>
+          ) : null}
+
+          {node.type === "icon-box" ? (
+            <>
+              <div>
+                <label className={labelCls}>Icon</label>
+                <select
+                  disabled={Boolean(node.locked)}
+                  value={String(c.icon || "sparkles")}
+                  onChange={(e) => setContentField("icon", e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="sparkles">Sparkles</option>
+                  <option value="zap">Speed / Zap</option>
+                  <option value="shield">Shield</option>
+                  <option value="target">Target</option>
+                  <option value="layers">Layers</option>
+                  <option value="chart">Analytics</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Title</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.title || "")}
+                  onChange={(e) => setContentField("title", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Description</label>
+                <textarea
+                  rows={3}
+                  disabled={Boolean(node.locked)}
+                  value={String(c.description || "")}
+                  onChange={(e) => setContentField("description", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+            </>
+          ) : null}
+
+          {node.type === "spacer" ? (
+            <div>
+              <label className={labelCls}>
+                Height ({Number(c.height || 32)}px)
+              </label>
+              <input
+                type="range"
+                min={8}
+                max={240}
+                disabled={Boolean(node.locked)}
+                value={Number(c.height || 32)}
+                onChange={(e) => setContentField("height", Number(e.target.value))}
+                className="w-full"
+              />
+            </div>
+          ) : null}
+
+          {node.type === "divider" ? (
+            <div>
+              <label className={labelCls}>
+                Line Width ({Number(c.widthPercent || 100)}%)
+              </label>
+              <input
+                type="range"
+                min={10}
+                max={100}
+                disabled={Boolean(node.locked)}
+                value={Number(c.widthPercent || 100)}
+                onChange={(e) =>
+                  setContentField("widthPercent", Number(e.target.value))
+                }
+                className="w-full"
+              />
+            </div>
+          ) : null}
+
+          {node.type === "cta-banner" ? (
+            <>
+              <div>
+                <label className={labelCls}>Eyebrow</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.eyebrow || "")}
+                  onChange={(e) => setContentField("eyebrow", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Heading</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.heading || "")}
+                  onChange={(e) => setContentField("heading", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Description</label>
+                <textarea
+                  rows={3}
+                  disabled={Boolean(node.locked)}
+                  value={String(c.description || "")}
+                  onChange={(e) => setContentField("description", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Button Label</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.buttonLabel || "")}
+                  onChange={(e) => setContentField("buttonLabel", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Button URL</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.buttonHref || "")}
+                  onChange={(e) => setContentField("buttonHref", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+            </>
+          ) : null}
+
+          {node.type === "testimonial" ? (
+            <>
+              <div>
+                <label className={labelCls}>Quote</label>
+                <textarea
+                  rows={3}
+                  disabled={Boolean(node.locked)}
+                  value={String(c.quote || "")}
+                  onChange={(e) => setContentField("quote", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Author Name</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.author || "")}
+                  onChange={(e) => setContentField("author", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Role / Company</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.role || "")}
+                  onChange={(e) => setContentField("role", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+            </>
+          ) : null}
+
+          {node.type === "metric-row" ? (
+            <div className="space-y-2">
+              {((c.items as Array<{ value?: string; label?: string }>) || []).map(
+                (item, idx, arr) => (
+                  <div
+                    key={idx}
+                    className="p-2.5 rounded-xl border border-[#252525]/15 bg-[#F7F5EF] space-y-1.5"
+                  >
+                    <input
+                      value={item.value || ""}
+                      onChange={(e) => {
+                        const next = [...arr];
+                        next[idx] = { ...next[idx], value: e.target.value };
+                        setContentField("items", next);
+                      }}
+                      placeholder="Value (e.g. 30%+)"
+                      className={inputCls}
+                    />
+                    <div className="flex gap-1.5">
+                      <input
+                        value={item.label || ""}
+                        onChange={(e) => {
+                          const next = [...arr];
+                          next[idx] = { ...next[idx], label: e.target.value };
+                          setContentField("items", next);
+                        }}
+                        placeholder="Label"
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setContentField(
+                            "items",
+                            arr.filter((_, i) => i !== idx)
+                          )
+                        }
+                        className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  setContentField("items", [
+                    ...((c.items as Array<Record<string, string>>) || []),
+                    { value: "+25%", label: "New Benchmark" },
+                  ])
+                }
+                className="w-full py-1.5 rounded-lg border border-dashed border-[#252525]/30 text-xs font-semibold hover:border-[#000000] cursor-pointer"
+              >
+                + Add Metric Item
+              </button>
+            </div>
+          ) : null}
+
+          {node.type === "faq-list" ? (
+            <div className="space-y-2">
+              {((c.items as Array<{ question?: string; answer?: string }>) || []).map(
+                (item, idx, arr) => (
+                  <div
+                    key={idx}
+                    className="p-2.5 rounded-xl border border-[#252525]/15 bg-[#F7F5EF] space-y-1.5"
+                  >
+                    <input
+                      value={item.question || ""}
+                      onChange={(e) => {
+                        const next = [...arr];
+                        next[idx] = { ...next[idx], question: e.target.value };
+                        setContentField("items", next);
+                      }}
+                      placeholder="Question"
+                      className={inputCls}
+                    />
+                    <textarea
+                      rows={2}
+                      value={item.answer || ""}
+                      onChange={(e) => {
+                        const next = [...arr];
+                        next[idx] = { ...next[idx], answer: e.target.value };
+                        setContentField("items", next);
+                      }}
+                      placeholder="Answer"
+                      className={inputCls}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setContentField(
+                          "items",
+                          arr.filter((_, i) => i !== idx)
+                        )
+                      }
+                      className="text-[11px] text-red-600 hover:underline cursor-pointer"
+                    >
+                      Remove item
+                    </button>
+                  </div>
+                )
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  setContentField("items", [
+                    ...((c.items as Array<Record<string, string>>) || []),
+                    { question: "New question?", answer: "Clear concise answer." },
+                  ])
+                }
+                className="w-full py-1.5 rounded-lg border border-dashed border-[#252525]/30 text-xs font-semibold hover:border-[#000000] cursor-pointer"
+              >
+                + Add FAQ Item
+              </button>
+            </div>
+          ) : null}
+
+          {node.type === "services-grid" || node.type === "projects-grid" ? (
+            <div>
+              <label className={labelCls}>Max Items to Show</label>
+              <input
+                type="number"
+                min={1}
+                max={12}
+                value={Number(c.limit || 6)}
+                onChange={(e) => setContentField("limit", Number(e.target.value))}
+                className={inputCls}
+              />
+            </div>
+          ) : null}
+
+          {node.type === "html" ? (
+            <div>
+              <label className={labelCls}>Custom HTML Snippet</label>
+              <textarea
+                rows={7}
+                disabled={Boolean(node.locked)}
+                value={String(c.html || "")}
+                onChange={(e) => setContentField("html", e.target.value)}
+                className={cn(inputCls, "font-mono")}
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* STYLE TAB (Unified & Responsive-Aware) */}
+      {subTab === "style" ? (
+        <div className="space-y-4">
+          {/* Responsive Status Banner */}
+          <div className="p-2.5 rounded-xl bg-[#F7F5EF] border border-[#252525]/15 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#000000]">
+              {viewport === "desktop" ? (
+                <Monitor className="w-3.5 h-3.5" />
+              ) : viewport === "tablet" ? (
+                <Tablet className="w-3.5 h-3.5" />
+              ) : (
+                <Smartphone className="w-3.5 h-3.5" />
+              )}
+              Editing: {viewport.toUpperCase()}
+            </span>
+            {viewport !== "desktop" ? (
+              <button
+                type="button"
+                onClick={resetResponsiveOverrides}
+                className="text-[10px] font-bold text-red-600 hover:underline cursor-pointer"
+              >
+                Reset {viewport}
+              </button>
+            ) : null}
+          </div>
+
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={onCopyStyle}
+              className="flex-1 py-1.5 px-2 rounded-lg border border-[#252525]/20 text-[11px] font-semibold inline-flex items-center justify-center gap-1 hover:border-[#000000] cursor-pointer"
+            >
+              <Paintbrush className="w-3 h-3" /> Copy Styles
+            </button>
+            <button
+              type="button"
+              disabled={!hasCopiedStyle || Boolean(node.locked)}
+              onClick={onPasteStyle}
+              className="flex-1 py-1.5 px-2 rounded-lg border border-[#252525]/20 text-[11px] font-semibold inline-flex items-center justify-center gap-1 hover:border-[#000000] cursor-pointer disabled:opacity-40"
+            >
+              <ClipboardPaste className="w-3 h-3" /> Paste Styles
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(node.locked)}
+              onClick={() =>
+                onUpdateNode((prev) => ({
+                  ...prev,
+                  styles: {},
+                  responsive: undefined,
+                }))
+              }
+              title="Reset all styles"
+              className="p-1.5 rounded-lg border border-[#252525]/20 text-[#252525]/70 hover:text-red-600 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Typography */}
+          <div className="space-y-2 pt-2 border-t border-[#252525]/10">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+              Typography &amp; Alignment
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className={labelCls}>Font Family</label>
+                <select
+                  value={effectiveStyle.fontFamily || ""}
+                  onChange={(e) =>
+                    setStyleProp(
+                      "fontFamily",
+                      (e.target.value || undefined) as StudioStyleProps["fontFamily"]
+                    )
+                  }
+                  className={inputCls}
+                >
+                  <option value="">Default</option>
+                  <option value="display">Display (Archivo)</option>
+                  <option value="sans">Body (Instrument)</option>
+                  <option value="accent">Accent (Caveat)</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Text Size</label>
+                <select
+                  value={effectiveStyle.fontSize || ""}
+                  onChange={(e) =>
+                    setStyleProp("fontSize", e.target.value || undefined)
+                  }
+                  className={inputCls}
+                >
+                  <option value="">Default</option>
+                  <option value="xs">XS</option>
+                  <option value="sm">Small</option>
+                  <option value="base">Base</option>
+                  <option value="lg">Large</option>
+                  <option value="xl">XL</option>
+                  <option value="2xl">2XL</option>
+                  <option value="3xl">3XL</option>
+                  <option value="4xl">4XL Hero</option>
+                  <option value="5xl">5XL Display</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className={labelCls}>Weight</label>
+                <select
+                  value={effectiveStyle.fontWeight || ""}
+                  onChange={(e) =>
+                    setStyleProp("fontWeight", e.target.value || undefined)
+                  }
+                  className={inputCls}
+                >
+                  <option value="">Default</option>
+                  <option value="normal">Regular</option>
+                  <option value="medium">Medium</option>
+                  <option value="semibold">Semibold</option>
+                  <option value="bold">Bold</option>
+                  <option value="extrabold">Extra Bold</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Align</label>
+                <div className="grid grid-cols-3 gap-1">
+                  {(["left", "center", "right"] as const).map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      onClick={() => setStyleProp("textAlign", a)}
+                      className={cn(
+                        "py-1.5 rounded border text-[10px] font-bold uppercase cursor-pointer",
+                        effectiveStyle.textAlign === a
+                          ? "bg-[#000000] text-[#D5F36A] border-[#000000]"
+                          : "bg-white border-[#252525]/20"
+                      )}
+                    >
+                      {a[0]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>
+                Text Color{" "}
+                {viewport !== "desktop" && breakpointOverrides.textColor
+                  ? `(Overridden)`
+                  : ""}
+              </label>
+              <div className="flex flex-wrap gap-1.5 items-center">
+                {COLOR_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => setStyleProp("textColor", hex)}
+                    className={cn(
+                      "w-6 h-6 rounded-full border cursor-pointer",
+                      effectiveStyle.textColor === hex
+                        ? "ring-2 ring-offset-1 ring-[#000000]"
+                        : "border-[#252525]/25"
+                    )}
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+                <input
+                  value={effectiveStyle.textColor || ""}
+                  onChange={(e) =>
+                    setStyleProp("textColor", e.target.value || undefined)
+                  }
+                  placeholder="#HEX"
+                  className="w-20 px-2 py-1 rounded border border-[#252525]/20 text-[11px] font-mono"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Background Engine */}
+          <div className="space-y-2 pt-2 border-t border-[#252525]/10">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+              Background, Gradient &amp; Blend
+            </p>
+            <div>
+              <label className={labelCls}>Background Type</label>
+              <select
+                value={effectiveStyle.backgroundMode || "none"}
+                onChange={(e) =>
+                  setStyleProp(
+                    "backgroundMode",
+                    e.target.value as StudioStyleProps["backgroundMode"]
+                  )
+                }
+                className={inputCls}
+              >
+                <option value="none">None / Inherit</option>
+                <option value="solid">Solid Color</option>
+                <option value="linear-gradient">Linear Gradient</option>
+                <option value="radial-gradient">Radial Gradient</option>
+                <option value="conic-gradient">Conic Gradient</option>
+                <option value="image">Image + Overlay</option>
+              </select>
+            </div>
+
+            {effectiveStyle.backgroundMode === "solid" ? (
+              <div className="flex flex-wrap gap-1.5 items-center">
+                {COLOR_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => setStyleProp("backgroundColor", hex)}
+                    className={cn(
+                      "w-6 h-6 rounded-full border cursor-pointer",
+                      effectiveStyle.backgroundColor === hex
+                        ? "ring-2 ring-offset-1 ring-[#000000]"
+                        : "border-[#252525]/25"
+                    )}
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+                <input
+                  value={effectiveStyle.backgroundColor || ""}
+                  onChange={(e) =>
+                    setStyleProp("backgroundColor", e.target.value || undefined)
+                  }
+                  placeholder="#HEX"
+                  className="w-24 px-2 py-1 rounded border border-[#252525]/20 text-[11px] font-mono"
+                />
+              </div>
+            ) : null}
+
+            {effectiveStyle.backgroundMode === "linear-gradient" ||
+            effectiveStyle.backgroundMode === "radial-gradient" ||
+            effectiveStyle.backgroundMode === "conic-gradient" ? (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1">
+                  {GRADIENT_PRESETS.map((g) => (
+                    <button
+                      key={g.label}
+                      type="button"
+                      onClick={() => setStyleProp("gradientCss", g.css)}
+                      className="px-2 py-1 rounded border border-[#252525]/15 text-[10px] hover:border-[#000000] cursor-pointer"
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={2}
+                  value={effectiveStyle.gradientCss || ""}
+                  onChange={(e) => setStyleProp("gradientCss", e.target.value)}
+                  placeholder="linear-gradient(135deg, #000000 0%, #D5F36A 100%)"
+                  className={cn(inputCls, "font-mono")}
+                />
+              </div>
+            ) : null}
+
+            {effectiveStyle.backgroundMode === "image" ? (
+              <div className="space-y-2">
+                <div className="flex gap-1.5">
+                  <input
+                    value={effectiveStyle.backgroundImageUrl || ""}
+                    onChange={(e) =>
+                      setStyleProp("backgroundImageUrl", e.target.value)
+                    }
+                    placeholder="/images/..."
+                    className={inputCls}
+                  />
+                  <label className="px-2 py-1 rounded bg-[#000000] text-[#D5F36A] text-[10px] font-bold cursor-pointer">
+                    Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUpload(e.target.files?.[0], (url) =>
+                          setStyleProp("backgroundImageUrl", url)
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    value={effectiveStyle.overlayColor || ""}
+                    onChange={(e) => setStyleProp("overlayColor", e.target.value)}
+                    placeholder="Overlay #000000"
+                    className={inputCls}
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={effectiveStyle.overlayOpacity ?? 0.4}
+                    onChange={(e) =>
+                      setStyleProp("overlayOpacity", Number(e.target.value))
+                    }
+                    placeholder="Opacity 0-1"
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            <div>
+              <label className={labelCls}>Blend Mode</label>
+              <select
+                value={effectiveStyle.blendMode || "normal"}
+                onChange={(e) =>
+                  setStyleProp(
+                    "blendMode",
+                    e.target.value as StudioStyleProps["blendMode"]
+                  )
+                }
+                className={inputCls}
+              >
+                <option value="normal">Normal</option>
+                <option value="multiply">Multiply</option>
+                <option value="screen">Screen</option>
+                <option value="overlay">Overlay</option>
+                <option value="darken">Darken</option>
+                <option value="lighten">Lighten</option>
+                <option value="soft-light">Soft Light</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Layout & Spacing */}
+          <div className="space-y-2 pt-2 border-t border-[#252525]/10">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+              Spacing, Layout &amp; Border
+            </p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {(["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"] as const).map(
+                (prop) => (
+                  <div key={prop}>
+                    <label className={labelCls}>
+                      P-{prop.replace("padding", "")[0]}
+                    </label>
+                    <input
+                      type="number"
+                      value={effectiveStyle[prop] ?? ""}
+                      onChange={(e) =>
+                        setStyleProp(
+                          prop,
+                          e.target.value === "" ? undefined : Number(e.target.value)
+                        )
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                )
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className={labelCls}>Margin Top (px)</label>
+                <input
+                  type="number"
+                  value={effectiveStyle.marginTop ?? ""}
+                  onChange={(e) =>
+                    setStyleProp(
+                      "marginTop",
+                      e.target.value === "" ? undefined : Number(e.target.value)
+                    )
+                  }
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Margin Bottom (px)</label>
+                <input
+                  type="number"
+                  value={effectiveStyle.marginBottom ?? ""}
+                  onChange={(e) =>
+                    setStyleProp(
+                      "marginBottom",
+                      e.target.value === "" ? undefined : Number(e.target.value)
+                    )
+                  }
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className={labelCls}>Border px</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={12}
+                  value={effectiveStyle.borderWidth ?? ""}
+                  onChange={(e) =>
+                    setStyleProp(
+                      "borderWidth",
+                      e.target.value === "" ? undefined : Number(e.target.value)
+                    )
+                  }
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Radius</label>
+                <input
+                  value={effectiveStyle.borderRadius || ""}
+                  onChange={(e) =>
+                    setStyleProp("borderRadius", e.target.value || undefined)
+                  }
+                  placeholder="16px"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Shadow</label>
+                <select
+                  value={effectiveStyle.boxShadow || "none"}
+                  onChange={(e) =>
+                    setStyleProp(
+                      "boxShadow",
+                      e.target.value as StudioStyleProps["boxShadow"]
+                    )
+                  }
+                  className={inputCls}
+                >
+                  <option value="none">None</option>
+                  <option value="sm">Soft</option>
+                  <option value="md">Medium</option>
+                  <option value="lg">Deep</option>
+                  <option value="glow">Lime Glow</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className={labelCls}>Border Color</label>
+                <input
+                  value={effectiveStyle.borderColor || ""}
+                  onChange={(e) =>
+                    setStyleProp("borderColor", e.target.value || undefined)
+                  }
+                  placeholder="rgba(0,0,0,0.15)"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Hover Effect</label>
+                <select
+                  value={effectiveStyle.hoverEffect || "none"}
+                  onChange={(e) =>
+                    setStyleProp(
+                      "hoverEffect",
+                      e.target.value as StudioStyleProps["hoverEffect"]
+                    )
+                  }
+                  className={inputCls}
+                >
+                  <option value="none">None</option>
+                  <option value="lift">Card Lift</option>
+                  <option value="scale">Subtle Scale</option>
+                  <option value="glow">Lime Glow</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* ADVANCED TAB */}
+      {subTab === "advanced" ? (
+        <div className="space-y-3.5">
+          <div>
+            <label className={labelCls}>Element Name (in Navigator)</label>
+            <input
+              value={node.name}
+              onChange={(e) =>
+                onUpdateNode((prev) => ({
+                  ...prev,
+                  name: e.target.value || prev.name,
+                }))
+              }
+              className={inputCls}
+            />
+          </div>
+
+          <div className="space-y-1.5 pt-2 border-t border-[#252525]/10">
+            <label className={labelCls}>Responsive Visibility</label>
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={Boolean(adv.hideOnDesktop)}
+                onChange={(e) => setAdvField("hideOnDesktop", e.target.checked)}
+              />
+              <span>Hide on Desktop</span>
+            </label>
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={Boolean(adv.hideOnTablet)}
+                onChange={(e) => setAdvField("hideOnTablet", e.target.checked)}
+              />
+              <span>Hide on Tablet</span>
+            </label>
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={Boolean(adv.hideOnMobile)}
+                onChange={(e) => setAdvField("hideOnMobile", e.target.checked)}
+              />
+              <span>Hide on Mobile</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#252525]/10">
+            <div>
+              <label className={labelCls}>CSS ID</label>
+              <input
+                value={adv.cssId || ""}
+                onChange={(e) => setAdvField("cssId", e.target.value)}
+                placeholder="pricing-anchor"
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>CSS Classes</label>
+              <input
+                value={adv.cssClasses || ""}
+                onChange={(e) => setAdvField("cssClasses", e.target.value)}
+                placeholder="custom-card"
+                className={inputCls}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className={labelCls}>Z-Index</label>
+              <input
+                type="number"
+                value={effectiveStyle.zIndex ?? ""}
+                onChange={(e) =>
+                  setStyleProp(
+                    "zIndex",
+                    e.target.value === "" ? undefined : Number(e.target.value)
+                  )
+                }
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Overflow</label>
+              <select
+                value={effectiveStyle.overflow || "visible"}
+                onChange={(e) =>
+                  setStyleProp(
+                    "overflow",
+                    e.target.value as StudioStyleProps["overflow"]
+                  )
+                }
+                className={inputCls}
+              >
+                <option value="visible">Visible</option>
+                <option value="hidden">Hidden</option>
+                <option value="auto">Auto Scroll</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className={labelCls}>Element Scoped Custom CSS</label>
+            <textarea
+              rows={4}
+              value={adv.customCss || ""}
+              onChange={(e) => setAdvField("customCss", e.target.value)}
+              placeholder="selector { box-shadow: 0 20px 40px rgba(0,0,0,0.12); }"
+              className={cn(inputCls, "font-mono")}
+            />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

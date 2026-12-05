@@ -14,6 +14,7 @@ import {
   parseBuilderSections,
   type ParsedCmsPage,
 } from "@/lib/page-builder";
+import { resolveStudioDocument } from "@/lib/studio/convert";
 
 export interface ParsedService {
   id: string;
@@ -523,6 +524,18 @@ export async function getPublishedCmsPageBySlug(
       where: { slug, status: "PUBLISHED" },
     });
     if (!row) return null;
+    const document = resolveStudioDocument({
+      publishedDocumentJson: row.publishedDocumentJson,
+      draftDocumentJson: row.draftDocumentJson,
+      elementsJson: row.elementsJson,
+      preferPublished: true,
+    });
+    if (row.pageCss) {
+      document.pageSettings = {
+        ...(document.pageSettings || {}),
+        pageCss: row.pageCss,
+      };
+    }
     return {
       id: row.id,
       title: row.title,
@@ -535,7 +548,53 @@ export async function getPublishedCmsPageBySlug(
           : row.renderMode === "BUILDER_APPEND"
           ? "BUILDER_APPEND"
           : "DEFAULT",
+      schemaVersion: row.schemaVersion,
       sections: parseBuilderSections(row.elementsJson),
+      document,
+      pageCss: row.pageCss,
+      showInNav: row.showInNav,
+      status: row.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
+      seoTitle: row.seoTitle,
+      seoDescription: row.seoDescription,
+    };
+  }, null);
+}
+
+/** Loads the unpublished draft StudioDocument by slug (authenticated admin preview only). */
+export async function getCmsPageDraftBySlug(
+  slug: string
+): Promise<ParsedCmsPage | null> {
+  return withSafeDb(async () => {
+    const row = await prisma.cmsPage.findUnique({ where: { slug } });
+    if (!row) return null;
+    const document = resolveStudioDocument({
+      draftDocumentJson: row.draftDocumentJson,
+      publishedDocumentJson: row.publishedDocumentJson,
+      elementsJson: row.elementsJson,
+      preferPublished: false,
+    });
+    if (row.pageCss) {
+      document.pageSettings = {
+        ...(document.pageSettings || {}),
+        pageCss: row.pageCss,
+      };
+    }
+    return {
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      routePath: row.routePath,
+      pageType: row.pageType === "SYSTEM" ? "SYSTEM" : "CUSTOM",
+      renderMode:
+        row.renderMode === "BUILDER_FULL"
+          ? "BUILDER_FULL"
+          : row.renderMode === "BUILDER_APPEND"
+          ? "BUILDER_APPEND"
+          : "DEFAULT",
+      schemaVersion: row.schemaVersion,
+      sections: parseBuilderSections(row.elementsJson),
+      document,
+      pageCss: row.pageCss,
       showInNav: row.showInNav,
       status: row.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
       seoTitle: row.seoTitle,

@@ -8,7 +8,13 @@ import { slugify } from "@/lib/json";
 import {
   RESERVED_PAGE_SLUGS,
   createStarterPageSections,
+  type BuilderSection,
 } from "@/lib/page-builder";
+import {
+  parseStudioDocumentJson,
+  resolveStudioDocument,
+  v1SectionsToStudioDocument,
+} from "@/lib/studio/convert";
 
 const createPageSchema = z.object({
   title: z.string().trim().min(2, "Page title is required.").max(120),
@@ -23,12 +29,23 @@ const createPageSchema = z.object({
 
 const patchPageSchema = z.object({
   id: z.string().min(1),
+  action: z.enum(["save-draft", "publish", "unpublish"]).optional(),
+  createRevision: z.boolean().optional(),
+  revisionLabel: z.string().trim().max(120).optional(),
   title: z.string().trim().min(2).max(120).optional(),
   slug: z.string().trim().optional(),
   renderMode: z
     .enum(["DEFAULT", "BUILDER_APPEND", "BUILDER_FULL"])
     .optional(),
   elements: z.array(z.unknown()).optional(),
+  draftDocument: z
+    .object({
+      version: z.literal(2),
+      root: z.array(z.unknown()),
+      pageSettings: z.record(z.string(), z.unknown()).optional(),
+    })
+    .optional(),
+  pageCss: z.string().max(40000).optional(),
   showInNav: z.boolean().optional(),
   status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
   seoTitle: z.string().trim().max(160).optional(),
@@ -86,9 +103,14 @@ export async function POST(req: Request) {
   }
 
   try {
-    let elementsJson = parsed.data.useStarterTemplate
-      ? JSON.stringify(createStarterPageSections(parsed.data.title))
-      : "[]";
+    const starterSections = parsed.data.useStarterTemplate
+      ? createStarterPageSections(parsed.data.title)
+      : [];
+    let elementsJson = JSON.stringify(starterSections);
+    let draftDocumentJson = JSON.stringify(
+      v1SectionsToStudioDocument(starterSections)
+    );
+    let pageCss = "";
     let seoTitle = parsed.data.seoTitle || `${parsed.data.title} | Nexora`;
     let seoDescription = parsed.data.seoDescription;
 
@@ -98,6 +120,14 @@ export async function POST(req: Request) {
       });
       if (source) {
         elementsJson = source.elementsJson;
+        const resolved = resolveStudioDocument({
+          draftDocumentJson: source.draftDocumentJson,
+          publishedDocumentJson: source.publishedDocumentJson,
+          elementsJson: source.elementsJson,
+          preferPublished: false,
+        });
+        draftDocumentJson = JSON.stringify(resolved);
+        pageCss = source.pageCss || "";
         if (!parsed.data.seoTitle && source.seoTitle) {
           seoTitle = `${parsed.data.title} | Nexora`;
         }
@@ -107,6 +137,7 @@ export async function POST(req: Request) {
       }
     }
 
+    const isPublished = parsed.data.status === "PUBLISHED";
     const page = await prisma.cmsPage.create({
       data: {
         title: parsed.data.title,
@@ -114,11 +145,27 @@ export async function POST(req: Request) {
         routePath: `/${normalizedSlug}`,
         pageType: "CUSTOM",
         renderMode: "BUILDER_FULL",
+        schemaVersion: 2,
         elementsJson,
+        draftDocumentJson,
+        publishedDocumentJson: isPublished ? draftDocumentJson : "",
+        pageCss,
         showInNav: parsed.data.showInNav,
         status: parsed.data.status,
         seoTitle,
         seoDescription,
+        publishedAt: isPublished ? new Date() : null,
+      },
+    });
+
+    await prisma.builderRevision.create({
+      data: {
+        entityType: "PAGE",
+        entityId: page.id,
+        versionNumber: 1,
+        label: isPublished ? "Initial published version" : "Initial draft",
+        snapshotJson: draftDocumentJson,
+        createdByEmail: session.email,
       },
     });
 
@@ -152,12 +199,56 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Page not found." }, { status: 404 });
     }
 
-    const updateData: Record<string, unknown> = {};
+    const updateData: Record<string, unknown> = { schemaVersion: 2 };
     if (parsed.data.title !== undefined) updateData.title = parsed.data.title;
-    if (parsed.data.elements !== undefined) {
+    if (parsed.data.pageCss !== undefined) updateData.pageCss = parsed.data.pageCss;
+
+    let latestDraftJson =
+      parseStudioDocumentJson(existing.draftDocumentJson) !== null
+        ? existing.draftDocumentJson
+        : JSON.stringify(
+            resolveStudioDocument({
+              draftDocumentJson: existing.draftDocumentJson,
+              publishedDocumentJson: existing.publishedDocumentJson,
+              elementsJson: existing.elementsJson,
+              preferPublished: false,
+            })
+          );
+
+    if (parsed.data.draftDocument !== undefined) {
+      latestDraftJson = JSON.stringify(parsed.data.draftDocument);
+      updateData.draftDocumentJson = latestDraftJson;
+    } else if (parsed.data.elements !== undefined) {
       updateData.elementsJson = JSON.stringify(parsed.data.elements);
+      const upgraded = v1SectionsToStudioDocument(
+        parsed.data.elements as BuilderSection[]
+      );
+      latestDraftJson = JSON.stringify(upgraded);
+      updateData.draftDocumentJson = latestDraftJson;
+      // Preserve immediate live updates for legacy elements payload unless saving draft-only
+      if (parsed.data.action !== "save-draft") {
+        updateData.publishedDocumentJson = latestDraftJson;
+      }
     }
-    if (parsed.data.status !== undefined) updateData.status = parsed.data.status;
+
+    if (parsed.data.action === "publish") {
+      updateData.draftDocumentJson = latestDraftJson;
+      updateData.publishedDocumentJson = latestDraftJson;
+      updateData.status = "PUBLISHED";
+      updateData.publishedAt = new Date();
+    } else if (parsed.data.action === "unpublish") {
+      updateData.status = "DRAFT";
+    } else if (parsed.data.status !== undefined) {
+      updateData.status = parsed.data.status;
+      if (
+        parsed.data.status === "PUBLISHED" &&
+        !existing.publishedDocumentJson
+      ) {
+        updateData.publishedDocumentJson = latestDraftJson;
+        updateData.publishedAt = new Date();
+      }
+    }
+
     if (parsed.data.seoTitle !== undefined) {
       updateData.seoTitle = parsed.data.seoTitle;
     }
@@ -198,6 +289,29 @@ export async function PATCH(req: Request) {
       data: updateData,
     });
 
+    if (parsed.data.action === "publish" || parsed.data.createRevision) {
+      const latestRev = await prisma.builderRevision.findFirst({
+        where: { entityType: "PAGE", entityId: existing.id },
+        orderBy: [{ versionNumber: "desc" }],
+        select: { versionNumber: true },
+      });
+      const nextVersion = (latestRev?.versionNumber || 0) + 1;
+      await prisma.builderRevision.create({
+        data: {
+          entityType: "PAGE",
+          entityId: existing.id,
+          versionNumber: nextVersion,
+          label:
+            parsed.data.revisionLabel ||
+            (parsed.data.action === "publish"
+              ? `Published v${nextVersion}`
+              : `Saved draft v${nextVersion}`),
+          snapshotJson: latestDraftJson,
+          createdByEmail: session.email,
+        },
+      });
+    }
+
     return NextResponse.json({ page });
   } catch (error) {
     console.error("Update CMS page error:", error);
@@ -235,6 +349,9 @@ export async function DELETE(req: Request) {
       );
     }
 
+    await prisma.builderRevision.deleteMany({
+      where: { entityType: "PAGE", entityId: id },
+    });
     await prisma.cmsPage.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {

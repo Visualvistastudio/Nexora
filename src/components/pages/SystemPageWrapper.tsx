@@ -3,10 +3,11 @@ import {
   getPublishedCmsPageBySlug,
   getElementorLiveContext,
 } from "@/lib/cms";
-import { ElementorPageRenderer } from "@/components/pages/ElementorPageRenderer";
+import { StudioPageRenderer } from "@/components/pages/StudioPageRenderer";
+import { v1SectionsToStudioDocument } from "@/lib/studio/convert";
 
 /**
- * Resolves Elementor page-builder overrides for built-in system pages without
+ * Resolves Studio Builder page overrides for built-in system pages without
  * altering default rendering when renderMode is DEFAULT or empty.
  */
 export async function SystemPageWrapper({
@@ -18,29 +19,24 @@ export async function SystemPageWrapper({
 }) {
   const cmsPage = await getPublishedCmsPageBySlug(slug);
   const mode = cmsPage?.renderMode || "DEFAULT";
-  const hasSections = Boolean(cmsPage && cmsPage.sections.length > 0);
+  const doc =
+    cmsPage?.document ||
+    (cmsPage ? v1SectionsToStudioDocument(cmsPage.sections) : null);
+  const hasNodes = Boolean(doc && doc.root.length > 0);
 
   if (
     (mode === "BUILDER_FULL" || mode === "BUILDER_APPEND") &&
-    hasSections &&
-    cmsPage
+    hasNodes &&
+    doc
   ) {
     const liveContext = await getElementorLiveContext();
     if (mode === "BUILDER_FULL") {
-      return (
-        <ElementorPageRenderer
-          sections={cmsPage.sections}
-          liveContext={liveContext}
-        />
-      );
+      return <StudioPageRenderer document={doc} liveContext={liveContext} />;
     }
     return (
       <>
         {children}
-        <ElementorPageRenderer
-          sections={cmsPage.sections}
-          liveContext={liveContext}
-        />
+        <StudioPageRenderer document={doc} liveContext={liveContext} />
       </>
     );
   }

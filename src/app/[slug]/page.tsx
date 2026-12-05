@@ -5,7 +5,8 @@ import {
   getPublishedCmsPageBySlug,
   getElementorLiveContext,
 } from "@/lib/cms";
-import { ElementorPageRenderer } from "@/components/pages/ElementorPageRenderer";
+import { StudioPageRenderer } from "@/components/pages/StudioPageRenderer";
+import { v1SectionsToStudioDocument } from "@/lib/studio/convert";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +38,6 @@ export default async function CustomCmsPage({
   }
 
   const liveContext = await getElementorLiveContext();
-  return (
-    <ElementorPageRenderer
-      sections={page.sections}
-      liveContext={liveContext}
-    />
-  );
+  const doc = page.document || v1SectionsToStudioDocument(page.sections);
+  return <StudioPageRenderer document={doc} liveContext={liveContext} />;
 }

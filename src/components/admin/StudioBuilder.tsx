@@ -1,0 +1,1253 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Monitor,
+  Tablet,
+  Smartphone,
+  SlidersHorizontal,
+  Undo2,
+  Redo2,
+  Layers,
+  Settings,
+  Plus,
+  ExternalLink,
+  Save,
+  LayoutGrid,
+  Search,
+  CheckCircle2,
+  AlertCircle,
+  History,
+  Eye,
+  Send,
+  Sparkles,
+} from "lucide-react";
+import { cn } from "@/lib/cn";
+import {
+  createStudioNode,
+  STUDIO_WIDGET_REGISTRY,
+} from "@/lib/studio/registry";
+import {
+  cloneNodes,
+  cloneSubtree,
+  detachNode,
+  duplicateNode,
+  findNodeById,
+  findNodePath,
+  findParentNode,
+  insertNode,
+  isContainerNodeType,
+  moveNode,
+  pickStyleSnapshot,
+  stepMoveNode,
+  updateNode,
+} from "@/lib/studio/tree";
+import {
+  createStudioTemplateSection,
+  resolveStudioDocument,
+} from "@/lib/studio/convert";
+import type {
+  StudioBreakpoint,
+  StudioDocument,
+  StudioNode,
+  StudioNodeType,
+  StudioStyleProps,
+} from "@/lib/studio/types";
+import {
+  STUDIO_DND_MIME,
+  StudioPageRenderer,
+  type StudioDragPayload,
+} from "@/components/pages/StudioPageRenderer";
+import { StructureNavigator } from "@/components/admin/studio/StructureNavigator";
+import { NodeInspector } from "@/components/admin/studio/NodeInspector";
+import { ContextMenu } from "@/components/admin/studio/ContextMenu";
+import { RevisionHistoryPanel } from "@/components/admin/studio/RevisionHistoryPanel";
+import type { ElementorLiveContext } from "@/components/pages/ElementorPageRenderer";
+
+export interface CmsPageRow {
+  id: string;
+  title: string;
+  slug: string;
+  routePath: string;
+  pageType: string;
+  renderMode: string;
+  schemaVersion?: number;
+  elementsJson: string;
+  draftDocumentJson?: string;
+  publishedDocumentJson?: string;
+  pageCss?: string;
+  showInNav: boolean;
+  status: string;
+  seoTitle: string;
+  seoDescription: string;
+  publishedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+type LeftPanelMode = "widgets" | "inspector" | "navigator" | "page" | "history";
+
+export function StudioBuilder({
+  page,
+  allPages = [],
+  liveContext,
+  onSelectPage,
+  onSaved,
+  onClose,
+}: {
+  page: CmsPageRow;
+  allPages?: CmsPageRow[];
+  liveContext?: ElementorLiveContext;
+  onSelectPage?: (nextPage: CmsPageRow) => void;
+  onSaved: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const initialDoc = useMemo(() => {
+    const resolved = resolveStudioDocument({
+      draftDocumentJson: page.draftDocumentJson,
+      publishedDocumentJson: page.publishedDocumentJson,
+      elementsJson: page.elementsJson,
+      preferPublished: false,
+    });
+    if (page.pageCss) {
+      resolved.pageSettings = {
+        ...(resolved.pageSettings || {}),
+        pageCss: page.pageCss,
+      };
+    }
+    return resolved;
+  }, [page.draftDocumentJson, page.publishedDocumentJson, page.elementsJson, page.pageCss]);
+
+  const [doc, setDoc] = useState<StudioDocument>(initialDoc);
+  const [history, setHistory] = useState<StudioDocument[]>([initialDoc]);
+  const [historyIdx, setHistoryIdx] = useState(0);
+
+  const [title, setTitle] = useState(page.title);
+  const [slug, setSlug] = useState(page.slug);
+  const [renderMode, setRenderMode] = useState(page.renderMode || "BUILDER_FULL");
+  const [status, setStatus] = useState(page.status || "DRAFT");
+  const [showInNav, setShowInNav] = useState(Boolean(page.showInNav));
+  const [seoTitle, setSeoTitle] = useState(page.seoTitle || "");
+  const [seoDescription, setSeoDescription] = useState(page.seoDescription || "");
+  const [pageCss, setPageCss] = useState(
+    page.pageCss || initialDoc.pageSettings?.pageCss || ""
+  );
+
+  const [viewport, setViewport] = useState<StudioBreakpoint>("desktop");
+  const [customWidthPx, setCustomWidthPx] = useState<number | null>(null);
+  const [zoomPct, setZoomPct] = useState<number>(100);
+
+  const [leftTab, setLeftTab] = useState<LeftPanelMode>("widgets");
+  const [inspectorSubTab, setInspectorSubTab] = useState<
+    "content" | "style" | "advanced"
+  >("content");
+  const [widgetQuery, setWidgetQuery] = useState("");
+  const [widgetCategory, setWidgetCategory] = useState<string>("All");
+
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
+    initialDoc.root[0]?.id || null
+  );
+  const [insertTargetParentId, setInsertTargetParentId] = useState<string | null>(
+    initialDoc.root[0]?.id || null
+  );
+
+  const [copiedNode, setCopiedNode] = useState<StudioNode | null>(null);
+  const [copiedStyle, setCopiedStyle] = useState<{
+    styles: StudioStyleProps;
+    responsive?: StudioNode["responsive"];
+  } | null>(null);
+
+  const [contextMenu, setContextMenu] = useState<{
+    nodeId: string;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  const [dirty, setDirty] = useState(false);
+  const [savingMode, setSavingMode] = useState<"draft" | "publish" | null>(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  // Reset local editor state cleanly when page prop switches
+  useEffect(() => {
+    setDoc(initialDoc);
+    setHistory([initialDoc]);
+    setHistoryIdx(0);
+    setTitle(page.title);
+    setSlug(page.slug);
+    setRenderMode(page.renderMode || "BUILDER_FULL");
+    setStatus(page.status || "DRAFT");
+    setShowInNav(Boolean(page.showInNav));
+    setSeoTitle(page.seoTitle || "");
+    setSeoDescription(page.seoDescription || "");
+    setPageCss(page.pageCss || initialDoc.pageSettings?.pageCss || "");
+    setSelectedNodeId(initialDoc.root[0]?.id || null);
+    setInsertTargetParentId(initialDoc.root[0]?.id || null);
+    setDirty(false);
+    setNotice("");
+    setError("");
+  }, [page, initialDoc]);
+
+  // Warn user before leaving browser tab with unsaved changes
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!dirty) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  const commitDoc = useCallback(
+    (nextRoot: StudioNode[], nextSettings?: StudioDocument["pageSettings"]) => {
+      const nextDoc: StudioDocument = {
+        version: 2,
+        root: cloneNodes(nextRoot),
+        pageSettings: nextSettings ?? doc.pageSettings,
+      };
+      setDoc(nextDoc);
+      setDirty(true);
+      setHistory((prev) => {
+        const sliced = prev.slice(0, historyIdx + 1).slice(-35);
+        return [...sliced, nextDoc];
+      });
+      setHistoryIdx((idx) => Math.min(idx + 1, 35));
+    },
+    [doc.pageSettings, historyIdx]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (historyIdx <= 0) return;
+    const prevDoc = history[historyIdx - 1];
+    setHistoryIdx(historyIdx - 1);
+    setDoc(prevDoc);
+    setDirty(true);
+  }, [history, historyIdx]);
+
+  const handleRedo = useCallback(() => {
+    if (historyIdx >= history.length - 1) return;
+    const nextDoc = history[historyIdx + 1];
+    setHistoryIdx(historyIdx + 1);
+    setDoc(nextDoc);
+    setDirty(true);
+  }, [history, historyIdx]);
+
+  const selectedNode = useMemo(
+    () => (selectedNodeId ? findNodeById(doc.root, selectedNodeId) : null),
+    [doc.root, selectedNodeId]
+  );
+
+  const selectedBreadcrumb = useMemo(
+    () => (selectedNodeId ? findNodePath(doc.root, selectedNodeId) : []),
+    [doc.root, selectedNodeId]
+  );
+
+  const handleSelectNode = useCallback(
+    (nodeId: string, openInspector = true) => {
+      setSelectedNodeId(nodeId);
+      const found = findNodeById(doc.root, nodeId);
+      if (found && isContainerNodeType(found.type)) {
+        setInsertTargetParentId(found.id);
+      } else {
+        const parent = findParentNode(doc.root, nodeId);
+        setInsertTargetParentId(parent?.id || doc.root[0]?.id || null);
+      }
+      if (openInspector) {
+        setLeftTab("inspector");
+      }
+    },
+    [doc.root]
+  );
+
+  const handleAddWidget = useCallback(
+    (type: StudioNodeType, explicitParentId?: string | null) => {
+      const newNode = createStudioNode(type);
+      if (type === "section") {
+        const nextRoot = insertNode(doc.root, null, null, newNode);
+        commitDoc(nextRoot);
+        setSelectedNodeId(newNode.id);
+        setInsertTargetParentId(newNode.id);
+        setLeftTab("inspector");
+        return;
+      }
+
+      let targetId = explicitParentId ?? insertTargetParentId;
+      let nextRoot = doc.root;
+      if (!targetId || !findNodeById(nextRoot, targetId)) {
+        const defaultSec = createStudioNode("section", "New Section");
+        nextRoot = [...nextRoot, defaultSec];
+        targetId = defaultSec.id;
+      }
+
+      const targetNode = findNodeById(nextRoot, targetId);
+      const containerId =
+        targetNode && isContainerNodeType(targetNode.type)
+          ? targetNode.id
+          : findParentNode(nextRoot, targetId)?.id || nextRoot[0]?.id || null;
+
+      nextRoot = insertNode(nextRoot, containerId, null, newNode);
+      commitDoc(nextRoot);
+      setSelectedNodeId(newNode.id);
+      setLeftTab("inspector");
+    },
+    [commitDoc, doc.root, insertTargetParentId]
+  );
+
+  const handleAddPresetSection = (
+    preset: "hero" | "split-feature" | "three-cards" | "cta-band"
+  ) => {
+    const section = createStudioTemplateSection(preset);
+    const nextRoot = [...doc.root, section];
+    commitDoc(nextRoot);
+    setSelectedNodeId(section.id);
+    setInsertTargetParentId(section.id);
+    setLeftTab("inspector");
+  };
+
+  const handleDeleteNode = useCallback(
+    (nodeId: string) => {
+      const target = findNodeById(doc.root, nodeId);
+      if (!target || target.locked) return;
+      const { next } = detachNode(doc.root, nodeId);
+      commitDoc(next);
+      if (selectedNodeId === nodeId) {
+        setSelectedNodeId(next[0]?.id || null);
+      }
+    },
+    [commitDoc, doc.root, selectedNodeId]
+  );
+
+  const handleDuplicateNode = useCallback(
+    (nodeId: string) => {
+      const target = findNodeById(doc.root, nodeId);
+      if (!target || target.locked) return;
+      commitDoc(duplicateNode(doc.root, nodeId));
+    },
+    [commitDoc, doc.root]
+  );
+
+  const handleSave = useCallback(
+    async (action: "save-draft" | "publish", silent = false) => {
+      if (savingMode) return;
+      setSavingMode(action === "publish" ? "publish" : "draft");
+      if (!silent) setNotice("");
+      setError("");
+
+      const docWithCss: StudioDocument = {
+        ...doc,
+        pageSettings: {
+          ...(doc.pageSettings || {}),
+          pageCss,
+        },
+      };
+
+      try {
+        const res = await fetch("/api/admin/pages", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: page.id,
+            action,
+            title,
+            slug: page.pageType === "CUSTOM" ? slug : undefined,
+            renderMode:
+              page.pageType === "SYSTEM"
+                ? action === "publish" && renderMode === "DEFAULT"
+                  ? "BUILDER_FULL"
+                  : renderMode
+                : "BUILDER_FULL",
+            showInNav: page.pageType === "CUSTOM" ? showInNav : undefined,
+            seoTitle,
+            seoDescription,
+            pageCss,
+            draftDocument: docWithCss,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError(data.error || "Could not save Studio page.");
+          return false;
+        }
+        setDirty(false);
+        if (action === "publish") {
+          setStatus("PUBLISHED");
+          if (page.pageType === "SYSTEM" && renderMode === "DEFAULT") {
+            setRenderMode("BUILDER_FULL");
+          }
+          setNotice("Published live to website and saved version snapshot.");
+        } else if (!silent) {
+          setNotice("Saved draft safely without altering live published page.");
+        }
+        await onSaved();
+        return true;
+      } catch {
+        setError("Network error while saving Studio page.");
+        return false;
+      } finally {
+        setSavingMode(null);
+      }
+    },
+    [
+      doc,
+      onSaved,
+      page.id,
+      page.pageType,
+      pageCss,
+      renderMode,
+      savingMode,
+      seoDescription,
+      seoTitle,
+      showInNav,
+      slug,
+      title,
+    ]
+  );
+
+  const handlePreviewDraft = async () => {
+    const ok = dirty ? await handleSave("save-draft", true) : true;
+    if (ok) {
+      window.open(`/preview/${page.slug}`, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  // Keyboard shortcuts (Ctrl+S save draft, Ctrl+Z undo, Ctrl+Y redo, Delete selected)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void handleSave("save-draft");
+        return;
+      }
+      if (!inInput && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if (!inInput && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+      if (!inInput && (e.key === "Delete" || e.key === "Backspace") && selectedNodeId) {
+        e.preventDefault();
+        handleDeleteNode(selectedNodeId);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleDeleteNode, handleRedo, handleSave, handleUndo, selectedNodeId]);
+
+  const handleUploadFile = async (file: File): Promise<string | null> => {
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.url) {
+        setError(data?.error || "Image upload failed.");
+        return null;
+      }
+      return String(data.url);
+    } catch {
+      setError("Network error during upload.");
+      return null;
+    }
+  };
+
+  const handleDropPayload = (
+    targetParentId: string | null,
+    targetIndex: number | null,
+    payload: StudioDragPayload
+  ) => {
+    if (payload.kind === "new-widget" && payload.widgetType) {
+      handleAddWidget(payload.widgetType, targetParentId);
+      return;
+    }
+    if (payload.kind === "existing-node" && payload.nodeId) {
+      const next = moveNode(doc.root, payload.nodeId, targetParentId, targetIndex);
+      if (next !== doc.root) {
+        commitDoc(next);
+        setSelectedNodeId(payload.nodeId);
+      }
+    }
+  };
+
+  const filteredWidgets = useMemo(() => {
+    const q = widgetQuery.trim().toLowerCase();
+    return STUDIO_WIDGET_REGISTRY.filter((w) => {
+      if (widgetCategory !== "All" && w.category !== widgetCategory) return false;
+      if (
+        q &&
+        !w.label.toLowerCase().includes(q) &&
+        !w.description.toLowerCase().includes(q) &&
+        !w.category.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [widgetQuery, widgetCategory]);
+
+  const widgetCategories = useMemo(
+    () => [
+      "All",
+      ...Array.from(new Set(STUDIO_WIDGET_REGISTRY.map((w) => w.category))),
+    ],
+    []
+  );
+
+  const canvasWidthStyle = customWidthPx
+    ? `${customWidthPx}px`
+    : viewport === "mobile"
+    ? "390px"
+    : viewport === "tablet"
+    ? "768px"
+    : "100%";
+
+  const confirmLeaveIfDirty = () => {
+    if (!dirty) return true;
+    return window.confirm(
+      "You have unsaved Studio Builder changes. Leave without saving your draft?"
+    );
+  };
+
+  const ctxNode = contextMenu ? findNodeById(doc.root, contextMenu.nodeId) : null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-[#141414] flex flex-col overflow-hidden">
+      {/* Top Studio Toolbar */}
+      <header className="h-14 shrink-0 bg-[#000000] text-white border-b border-white/15 px-3 sm:px-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (confirmLeaveIfDirty()) onClose();
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/20 text-xs font-semibold hover:border-[#D5F36A] hover:text-[#D5F36A] cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Pages</span>
+          </button>
+
+          <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#D5F36A] text-[#000000] text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+            <Sparkles className="w-3 h-3" /> Studio Builder
+          </span>
+
+          {allPages.length > 0 && onSelectPage ? (
+            <select
+              value={page.id}
+              onChange={(e) => {
+                const next = allPages.find((p) => p.id === e.target.value);
+                if (next && next.id !== page.id && confirmLeaveIfDirty()) {
+                  onSelectPage(next);
+                }
+              }}
+              className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/20 text-xs font-semibold text-white max-w-[190px] focus:outline-none focus:border-[#D5F36A]"
+            >
+              {allPages.map((p) => (
+                <option key={p.id} value={p.id} className="text-black bg-white">
+                  {p.title} ({p.routePath})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-sm font-bold text-white truncate max-w-[160px]">
+              {title}
+            </span>
+          )}
+
+          <span
+            className={cn(
+              "text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0",
+              dirty
+                ? "bg-amber-400 text-[#000000]"
+                : status === "PUBLISHED"
+                ? "bg-[#D5F36A] text-[#000000]"
+                : "bg-white/15 text-white/80"
+            )}
+          >
+            {dirty ? "Unsaved Draft" : status === "PUBLISHED" ? "Published" : "Draft"}
+          </span>
+        </div>
+
+        {/* Viewport & Zoom Center Controls */}
+        <div className="hidden xl:flex items-center gap-2">
+          <div className="flex items-center gap-0.5 bg-white/10 rounded-lg p-1">
+            {(
+              [
+                { id: "desktop", Icon: Monitor, label: "Desktop" },
+                { id: "tablet", Icon: Tablet, label: "Tablet 768px" },
+                { id: "mobile", Icon: Smartphone, label: "Mobile 390px" },
+              ] as const
+            ).map(({ id, Icon, label }) => (
+              <button
+                key={id}
+                type="button"
+                title={label}
+                onClick={() => {
+                  setViewport(id);
+                  setCustomWidthPx(null);
+                }}
+                className={cn(
+                  "p-1.5 rounded cursor-pointer",
+                  viewport === id && customWidthPx === null
+                    ? "bg-[#D5F36A] text-[#000000]"
+                    : "text-white/75 hover:text-white"
+                )}
+              >
+                <Icon className="w-3.5 h-3.5" />
+              </button>
+            ))}
+            <button
+              type="button"
+              title="Custom width preview"
+              onClick={() => setCustomWidthPx(customWidthPx ? null : 1024)}
+              className={cn(
+                "px-2 py-1 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer",
+                customWidthPx !== null
+                  ? "bg-[#D5F36A] text-[#000000]"
+                  : "text-white/75 hover:text-white"
+              )}
+            >
+              <SlidersHorizontal className="w-3 h-3" />
+              {customWidthPx ? `${customWidthPx}px` : "Custom"}
+            </button>
+          </div>
+
+          {customWidthPx !== null ? (
+            <input
+              type="range"
+              min={320}
+              max={1440}
+              value={customWidthPx}
+              onChange={(e) => setCustomWidthPx(Number(e.target.value))}
+              className="w-24 accent-[#D5F36A]"
+            />
+          ) : null}
+
+          <select
+            value={zoomPct}
+            onChange={(e) => setZoomPct(Number(e.target.value))}
+            title="Canvas zoom"
+            className="px-2 py-1 rounded-lg bg-white/10 border border-white/15 text-[11px] font-semibold text-white"
+          >
+            <option value={75} className="text-black">75%</option>
+            <option value={90} className="text-black">90%</option>
+            <option value={100} className="text-black">100%</option>
+          </select>
+        </div>
+
+        {/* Right Action Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            disabled={historyIdx <= 0}
+            onClick={handleUndo}
+            title="Undo (Ctrl+Z)"
+            className="p-1.5 rounded-lg border border-white/15 text-white/80 hover:text-white disabled:opacity-35 cursor-pointer"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={historyIdx >= history.length - 1}
+            onClick={handleRedo}
+            title="Redo (Ctrl+Y)"
+            className="p-1.5 rounded-lg border border-white/15 text-white/80 hover:text-white disabled:opacity-35 cursor-pointer"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleAddWidget("section")}
+            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-white/20 text-xs font-semibold hover:border-[#D5F36A] hover:text-[#D5F36A] cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Section</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePreviewDraft}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-white/25 text-xs font-semibold hover:border-[#D5F36A] hover:text-[#D5F36A] cursor-pointer"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Preview Draft</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(savingMode)}
+            onClick={() => handleSave("save-draft")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#D5F36A]/60 text-[#D5F36A] text-xs font-bold hover:bg-[#D5F36A] hover:text-[#000000] transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{savingMode === "draft" ? "Saving..." : "Save Draft"}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(savingMode)}
+            onClick={() => handleSave("publish")}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#D5F36A] text-[#000000] text-xs font-bold hover:bg-white transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>{savingMode === "publish" ? "Publishing..." : "Publish"}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Split Workspace */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left Sidebar */}
+        <aside className="w-80 sm:w-[348px] shrink-0 bg-white border-r border-[#252525]/15 flex flex-col overflow-hidden">
+          <div className="grid grid-cols-5 border-b border-[#252525]/15 bg-[#F7F5EF]">
+            {(
+              [
+                { id: "widgets", label: "Add", Icon: LayoutGrid },
+                { id: "inspector", label: "Edit", Icon: Settings },
+                { id: "navigator", label: "Tree", Icon: Layers },
+                { id: "page", label: "Page", Icon: ExternalLink },
+                { id: "history", label: "History", Icon: History },
+              ] as const
+            ).map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setLeftTab(id)}
+                className={cn(
+                  "py-2.5 flex flex-col items-center gap-1 text-[10px] font-bold uppercase tracking-wider cursor-pointer border-b-2 transition-colors",
+                  leftTab === id
+                    ? "bg-white text-[#000000] border-[#000000]"
+                    : "text-[#252525]/65 border-transparent hover:text-[#000000]"
+                )}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {notice ? (
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{notice}</span>
+              </div>
+            ) : null}
+            {error ? (
+              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            ) : null}
+
+            {/* WIDGETS TAB */}
+            {leftTab === "widgets" ? (
+              <div className="space-y-3">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#252525]/50 absolute left-3 top-2.5" />
+                  <input
+                    type="search"
+                    value={widgetQuery}
+                    onChange={(e) => setWidgetQuery(e.target.value)}
+                    placeholder="Search Studio widgets & cards..."
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#252525]/15 text-xs focus:outline-none focus:border-[#000000]"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {widgetCategories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setWidgetCategory(cat)}
+                      className={cn(
+                        "px-2 py-1 rounded-full text-[10px] font-bold cursor-pointer",
+                        widgetCategory === cat
+                          ? "bg-[#000000] text-[#D5F36A]"
+                          : "bg-[#F7F5EF] text-[#252525]/75 hover:text-[#000000]"
+                      )}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                <p className="text-[11px] text-[#252525]/65">
+                  Drag into any section/column/card or click to insert into{" "}
+                  <strong className="text-[#000000]">
+                    {findNodeById(doc.root, insertTargetParentId || "")?.name ||
+                      "canvas"}
+                  </strong>
+                  .
+                </p>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {filteredWidgets.map((w) => (
+                    <div
+                      key={w.type}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(
+                          STUDIO_DND_MIME,
+                          JSON.stringify({
+                            kind: "new-widget",
+                            widgetType: w.type,
+                          } satisfies StudioDragPayload)
+                        );
+                        e.dataTransfer.effectAllowed = "copy";
+                      }}
+                      onClick={() => handleAddWidget(w.type)}
+                      className="p-3 rounded-xl border border-[#252525]/15 bg-[#F7F5EF] hover:border-[#000000] hover:bg-white cursor-grab active:cursor-grabbing transition-all space-y-1"
+                    >
+                      <span className="inline-block text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#000000] text-[#D5F36A]">
+                        {w.category}
+                      </span>
+                      <p className="font-display text-xs font-bold text-[#000000]">
+                        {w.label}
+                      </p>
+                      <p className="text-[10px] text-[#252525]/65 leading-snug">
+                        {w.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {/* INSPECTOR TAB */}
+            {leftTab === "inspector" ? (
+              selectedNode ? (
+                <NodeInspector
+                  node={selectedNode}
+                  breadcrumb={selectedBreadcrumb}
+                  viewport={viewport}
+                  subTab={inspectorSubTab}
+                  onChangeSubTab={setInspectorSubTab}
+                  onSelectNode={(id) => handleSelectNode(id, true)}
+                  onUpdateNode={(updater) =>
+                    commitDoc(updateNode(doc.root, selectedNode.id, updater))
+                  }
+                  onCopyStyle={() => {
+                    setCopiedStyle(pickStyleSnapshot(selectedNode));
+                    setNotice(`Copied styles from "${selectedNode.name}".`);
+                  }}
+                  onPasteStyle={() => {
+                    if (!copiedStyle || selectedNode.locked) return;
+                    commitDoc(
+                      updateNode(doc.root, selectedNode.id, (prev) => ({
+                        ...prev,
+                        styles: { ...prev.styles, ...copiedStyle.styles },
+                        responsive: copiedStyle.responsive
+                          ? JSON.parse(JSON.stringify(copiedStyle.responsive))
+                          : prev.responsive,
+                      }))
+                    );
+                  }}
+                  hasCopiedStyle={Boolean(copiedStyle)}
+                  onRequestAddChild={() => {
+                    setInsertTargetParentId(selectedNode.id);
+                    setLeftTab("widgets");
+                  }}
+                  onUploadFile={handleUploadFile}
+                />
+              ) : (
+                <div className="p-4 rounded-xl bg-[#F7F5EF] border border-[#252525]/15 text-xs text-[#252525]/70 space-y-2">
+                  <p className="font-bold text-[#000000]">No element selected</p>
+                  <p>
+                    Click any section, card, container, heading, image, or button on the canvas (or open Tree) to inspect its Content, Style &amp; Advanced properties.
+                  </p>
+                </div>
+              )
+            ) : null}
+
+            {/* STRUCTURE NAVIGATOR TAB */}
+            {leftTab === "navigator" ? (
+              <StructureNavigator
+                root={doc.root}
+                selectedNodeId={selectedNodeId}
+                onSelectNode={(id) => handleSelectNode(id, false)}
+                onRenameNode={(id, nextName) =>
+                  commitDoc(
+                    updateNode(doc.root, id, (prev) => ({ ...prev, name: nextName }))
+                  )
+                }
+                onToggleHidden={(id) =>
+                  commitDoc(
+                    updateNode(doc.root, id, (prev) => ({
+                      ...prev,
+                      hidden: !prev.hidden,
+                    }))
+                  )
+                }
+                onToggleLocked={(id) =>
+                  commitDoc(
+                    updateNode(doc.root, id, (prev) => ({
+                      ...prev,
+                      locked: !prev.locked,
+                    }))
+                  )
+                }
+                onDuplicateNode={handleDuplicateNode}
+                onDeleteNode={handleDeleteNode}
+                onMoveNode={(sourceId, targetParentId, targetIndex) => {
+                  const next = moveNode(doc.root, sourceId, targetParentId, targetIndex);
+                  if (next !== doc.root) commitDoc(next);
+                }}
+              />
+            ) : null}
+
+            {/* PAGE SETTINGS TAB */}
+            {leftTab === "page" ? (
+              <div className="space-y-3.5 text-xs">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
+                    Page Title
+                  </label>
+                  <input
+                    value={title}
+                    onChange={(e) => {
+                      setTitle(e.target.value);
+                      setDirty(true);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20"
+                  />
+                </div>
+
+                {page.pageType === "SYSTEM" ? (
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
+                      Built-In Route Mode
+                    </label>
+                    <select
+                      value={renderMode}
+                      onChange={(e) => {
+                        setRenderMode(e.target.value);
+                        setDirty(true);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20"
+                    >
+                      <option value="DEFAULT">Original Coded Layout</option>
+                      <option value="BUILDER_APPEND">
+                        Append Studio Sections Below Original
+                      </option>
+                      <option value="BUILDER_FULL">
+                        Replace Live Page With Studio Canvas
+                      </option>
+                    </select>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
+                        URL Slug
+                      </label>
+                      <input
+                        value={slug}
+                        onChange={(e) => {
+                          setSlug(e.target.value);
+                          setDirty(true);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20 font-mono"
+                      />
+                    </div>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={showInNav}
+                        onChange={(e) => {
+                          setShowInNav(e.target.checked);
+                          setDirty(true);
+                        }}
+                      />
+                      <span>Include in Website Header Navigation</span>
+                    </label>
+                  </>
+                )}
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
+                    SEO Title
+                  </label>
+                  <input
+                    value={seoTitle}
+                    onChange={(e) => {
+                      setSeoTitle(e.target.value);
+                      setDirty(true);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
+                    SEO Description
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={seoDescription}
+                    onChange={(e) => {
+                      setSeoDescription(e.target.value);
+                      setDirty(true);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20"
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-[#252525]/10">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
+                    Page-Level Custom CSS
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={pageCss}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setPageCss(val);
+                      setDoc((prev) => ({
+                        ...prev,
+                        pageSettings: { ...(prev.pageSettings || {}), pageCss: val },
+                      }));
+                      setDirty(true);
+                    }}
+                    placeholder="/* Page-level rules */"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20 font-mono"
+                  />
+                </div>
+
+                <a
+                  href={page.routePath}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#000000] hover:underline"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open Live Route ({page.routePath})</span>
+                </a>
+              </div>
+            ) : null}
+
+            {/* REVISIONS TAB */}
+            {leftTab === "history" ? (
+              <RevisionHistoryPanel
+                pageId={page.id}
+                onRestored={(restoredDoc, msg) => {
+                  commitDoc(restoredDoc.root || [], restoredDoc.pageSettings);
+                  setDirty(false);
+                  setNotice(msg);
+                }}
+              />
+            ) : null}
+          </div>
+        </aside>
+
+        {/* Central Interactive Canvas */}
+        <main
+          onClick={() => setContextMenu(null)}
+          className="flex-1 overflow-auto bg-[#232323] p-4 sm:p-8 flex flex-col items-center"
+        >
+          <div
+            style={{
+              width: canvasWidthStyle,
+              maxWidth: "100%",
+              transform: zoomPct === 100 ? undefined : `scale(${zoomPct / 100})`,
+              transformOrigin: "top center",
+            }}
+            className="bg-white shadow-2xl rounded-2xl overflow-hidden border border-white/15 transition-all"
+          >
+            <StudioPageRenderer
+              document={doc}
+              liveContext={liveContext}
+              interactive={{
+                viewport,
+                selectedNodeId,
+                parentMap: new Map(),
+                onSelectNode: (nodeId) => handleSelectNode(nodeId, true),
+                onStepMoveNode: (nodeId, dir) =>
+                  commitDoc(stepMoveNode(doc.root, nodeId, dir)),
+                onDuplicateNode: handleDuplicateNode,
+                onDeleteNode: handleDeleteNode,
+                onDropPayload: handleDropPayload,
+                onRequestAddInContainer: (parentId) => {
+                  setInsertTargetParentId(parentId);
+                  setLeftTab("widgets");
+                },
+                onInlineUpdateText: (nodeId, field, value) => {
+                  commitDoc(
+                    updateNode(doc.root, nodeId, (prev) => ({
+                      ...prev,
+                      content: { ...(prev.content || {}), [field]: value },
+                    }))
+                  );
+                },
+                onContextMenuNode: (nodeId, x, y) =>
+                  setContextMenu({ nodeId, x, y }),
+              }}
+            />
+
+            {/* Bottom Section & Layout Starter Bar */}
+            <div className="p-8 bg-[#F7F5EF] border-t border-dashed border-[#252525]/25 text-center space-y-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#252525]/70">
+                + Add Section or Modular Template Block
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleAddPresetSection("hero")}
+                  className="px-3.5 py-2 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold hover:bg-[#1A1A1A] cursor-pointer"
+                >
+                  + Hero Section
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddPresetSection("split-feature")}
+                  className="px-3.5 py-2 rounded-full border border-[#252525]/20 bg-white text-xs font-bold hover:border-[#000000] cursor-pointer"
+                >
+                  + 2-Column Split
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddPresetSection("three-cards")}
+                  className="px-3.5 py-2 rounded-full border border-[#252525]/20 bg-white text-xs font-bold hover:border-[#000000] cursor-pointer"
+                >
+                  + Nested Cards Grid
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddPresetSection("cta-band")}
+                  className="px-3.5 py-2 rounded-full border border-[#252525]/20 bg-white text-xs font-bold hover:border-[#000000] cursor-pointer"
+                >
+                  + CTA Callout
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddWidget("section")}
+                  className="px-3.5 py-2 rounded-full border border-[#252525]/20 bg-white text-xs font-semibold hover:border-[#000000] cursor-pointer"
+                >
+                  + Empty Section
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      {/* Right-Click Context Menu */}
+      {contextMenu && ctxNode ? (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          node={ctxNode}
+          hasCopiedNode={Boolean(copiedNode)}
+          hasCopiedStyle={Boolean(copiedStyle)}
+          hasParent={Boolean(findParentNode(doc.root, ctxNode.id))}
+          onClose={() => setContextMenu(null)}
+          onEdit={() => {
+            setLeftTab("inspector");
+            setContextMenu(null);
+          }}
+          onRename={() => {
+            const nextName = window.prompt("Rename element:", ctxNode.name);
+            if (nextName && nextName.trim()) {
+              commitDoc(
+                updateNode(doc.root, ctxNode.id, (prev) => ({
+                  ...prev,
+                  name: nextName.trim(),
+                }))
+              );
+            }
+            setContextMenu(null);
+          }}
+          onSelectParent={() => {
+            const parent = findParentNode(doc.root, ctxNode.id);
+            if (parent) handleSelectNode(parent.id, true);
+            setContextMenu(null);
+          }}
+          onDuplicate={() => {
+            handleDuplicateNode(ctxNode.id);
+            setContextMenu(null);
+          }}
+          onCopyNode={() => {
+            setCopiedNode(cloneSubtree(ctxNode, true));
+            setNotice(`Copied "${ctxNode.name}" to Studio clipboard.`);
+            setContextMenu(null);
+          }}
+          onPasteNode={() => {
+            if (!copiedNode || ctxNode.locked) return;
+            const pasteClone = cloneSubtree(copiedNode, true);
+            const targetParent = isContainerNodeType(ctxNode.type)
+              ? ctxNode.id
+              : findParentNode(doc.root, ctxNode.id)?.id || null;
+            commitDoc(insertNode(doc.root, targetParent, null, pasteClone));
+            setSelectedNodeId(pasteClone.id);
+            setContextMenu(null);
+          }}
+          onCopyStyle={() => {
+            setCopiedStyle(pickStyleSnapshot(ctxNode));
+            setNotice(`Copied styles from "${ctxNode.name}".`);
+            setContextMenu(null);
+          }}
+          onPasteStyle={() => {
+            if (!copiedStyle || ctxNode.locked) return;
+            commitDoc(
+              updateNode(doc.root, ctxNode.id, (prev) => ({
+                ...prev,
+                styles: { ...prev.styles, ...copiedStyle.styles },
+                responsive: copiedStyle.responsive
+                  ? JSON.parse(JSON.stringify(copiedStyle.responsive))
+                  : prev.responsive,
+              }))
+            );
+            setContextMenu(null);
+          }}
+          onResetStyle={() => {
+            if (ctxNode.locked) return;
+            commitDoc(
+              updateNode(doc.root, ctxNode.id, (prev) => ({
+                ...prev,
+                styles: {},
+                responsive: undefined,
+              }))
+            );
+            setContextMenu(null);
+          }}
+          onToggleHide={() => {
+            commitDoc(
+              updateNode(doc.root, ctxNode.id, (prev) => ({
+                ...prev,
+                hidden: !prev.hidden,
+              }))
+            );
+            setContextMenu(null);
+          }}
+          onToggleLock={() => {
+            commitDoc(
+              updateNode(doc.root, ctxNode.id, (prev) => ({
+                ...prev,
+                locked: !prev.locked,
+              }))
+            );
+            setContextMenu(null);
+          }}
+          onDelete={() => {
+            handleDeleteNode(ctxNode.id);
+            setContextMenu(null);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,1556 @@
+"use client";
+
+import React, { Suspense, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Sparkles,
+  Zap,
+  ShieldCheck,
+  Target,
+  Layers,
+  BarChart3,
+  Plus,
+  Trash2,
+  Copy,
+  ArrowUp,
+  ArrowDown,
+  GripVertical,
+  MailCheck,
+  Lock,
+  EyeOff,
+  CornerLeftUp,
+} from "lucide-react";
+import { cn } from "@/lib/cn";
+import { ProjectEnquiryWizard } from "@/components/enquiry/ProjectEnquiryWizard";
+import {
+  DEFAULT_SITE_SETTINGS,
+  DEFAULT_SERVICES,
+  DEFAULT_PROJECTS,
+} from "@/lib/default-data";
+import type { ElementorLiveContext } from "@/components/pages/ElementorPageRenderer";
+import {
+  buildLiveVisibilityClasses,
+  buildNodeCssProperties,
+  isHiddenAtViewport,
+  resolveEffectiveStyle,
+  scopeCustomCss,
+} from "@/lib/studio/style-resolver";
+import { isContainerNodeType } from "@/lib/studio/tree";
+import type {
+  StudioBreakpoint,
+  StudioDocument,
+  StudioNode,
+  StudioNodeType,
+  StudioStyleProps,
+} from "@/lib/studio/types";
+
+export const STUDIO_DND_MIME = "application/nexora-studio";
+
+export interface StudioDragPayload {
+  kind: "new-widget" | "existing-node";
+  widgetType?: StudioNodeType;
+  nodeId?: string;
+}
+
+export interface StudioEditorInteractiveProps {
+  viewport: StudioBreakpoint;
+  selectedNodeId: string | null;
+  parentMap: Map<string, string | null>;
+  onSelectNode: (nodeId: string) => void;
+  onStepMoveNode: (nodeId: string, direction: "up" | "down") => void;
+  onDuplicateNode: (nodeId: string) => void;
+  onDeleteNode: (nodeId: string) => void;
+  onDropPayload: (
+    targetParentId: string | null,
+    targetIndex: number | null,
+    payload: StudioDragPayload
+  ) => void;
+  onRequestAddInContainer: (parentId: string | null) => void;
+  onInlineUpdateText: (nodeId: string, field: string, value: string) => void;
+  onContextMenuNode: (nodeId: string, x: number, y: number) => void;
+}
+
+const ICONS = {
+  sparkles: Sparkles,
+  zap: Zap,
+  shield: ShieldCheck,
+  target: Target,
+  layers: Layers,
+  chart: BarChart3,
+} as const;
+
+function getYoutubeOrVimeoEmbed(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.hostname.includes("youtube.com") ||
+      parsed.hostname.includes("youtu.be")
+    ) {
+      const id = parsed.hostname.includes("youtu.be")
+        ? parsed.pathname.slice(1)
+        : parsed.searchParams.get("v");
+      if (id) return `https://www.youtube.com/embed/${id}`;
+    }
+    if (parsed.hostname.includes("vimeo.com")) {
+      const id = parsed.pathname.split("/").filter(Boolean)[0];
+      if (id) return `https://player.vimeo.com/video/${id}`;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function isDarkHex(hex?: string): boolean {
+  if (!hex) return false;
+  const clean = hex.replace("#", "").trim();
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return (r * 299 + g * 587 + b * 114) / 1000 < 120;
+  }
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return (r * 299 + g * 587 + b * 114) / 1000 < 120;
+  }
+  return false;
+}
+
+function sanitizeSafeAttributes(
+  attrs?: Array<{ key: string; value: string }>
+): Record<string, string> {
+  if (!attrs?.length) return {};
+  const out: Record<string, string> = {};
+  for (const pair of attrs) {
+    const k = pair.key?.trim();
+    if (!k) continue;
+    if (/^on/i.test(k) || k === "style" || k === "dangerouslySetInnerHTML") {
+      continue;
+    }
+    if (/^(data-|aria-|role$|title$|tabindex$)/i.test(k)) {
+      out[k] = String(pair.value ?? "");
+    }
+  }
+  return out;
+}
+
+function sanitizeHtmlSnippet(html: string): string {
+  return html.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
+}
+
+function FaqAccordionBlock({
+  items,
+  isDarkSection,
+}: {
+  items: Array<{ question: string; answer: string }>;
+  isDarkSection: boolean;
+}) {
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
+  return (
+    <div className="space-y-3">
+      {items.map((item, idx) => {
+        const open = openIdx === idx;
+        return (
+          <div
+            key={`${idx}-${item.question}`}
+            className={cn(
+              "rounded-2xl border overflow-hidden transition-colors",
+              isDarkSection
+                ? "border-white/15 bg-white/[0.04]"
+                : "border-[#252525]/15 bg-white"
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => setOpenIdx(open ? null : idx)}
+              className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer"
+            >
+              <span
+                className={cn(
+                  "font-display text-base font-bold",
+                  isDarkSection ? "text-white" : "text-[#000000]"
+                )}
+              >
+                {item.question}
+              </span>
+              <ChevronDown
+                className={cn(
+                  "w-4 h-4 shrink-0 transition-transform",
+                  open ? "rotate-180" : "",
+                  isDarkSection ? "text-[#D5F36A]" : "text-[#000000]"
+                )}
+              />
+            </button>
+            {open ? (
+              <div
+                className={cn(
+                  "px-5 pb-4 text-sm leading-relaxed",
+                  isDarkSection ? "text-white/80" : "text-[#252525]/80"
+                )}
+              >
+                {item.answer}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function collectScopedCss(nodes: StudioNode[], pageCss?: string): string {
+  const parts: string[] = [];
+  if (pageCss?.trim()) {
+    parts.push(
+      pageCss
+        .replace(/expression\s*\(/gi, "")
+        .replace(/javascript\s*:/gi, "")
+        .replace(/@import\b[^;]*;?/gi, "")
+    );
+  }
+  const walk = (list: StudioNode[]) => {
+    for (const node of list) {
+      const scoped = scopeCustomCss(node.id, node.advanced?.customCss);
+      if (scoped) parts.push(scoped);
+      if (node.children?.length) walk(node.children);
+    }
+  };
+  walk(nodes);
+  return parts.join("\n");
+}
+
+function buildParentLookup(
+  nodes: StudioNode[],
+  parentId: string | null = null,
+  acc = new Map<string, string | null>()
+): Map<string, string | null> {
+  for (const node of nodes) {
+    acc.set(node.id, parentId);
+    if (node.children?.length) {
+      buildParentLookup(node.children, node.id, acc);
+    }
+  }
+  return acc;
+}
+
+function parseDragPayload(e: React.DragEvent): StudioDragPayload | null {
+  const raw = e.dataTransfer.getData(STUDIO_DND_MIME);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as StudioDragPayload;
+  } catch {
+    return null;
+  }
+}
+
+function StudioLeafWidget({
+  node,
+  effectiveStyle,
+  isDarkContext,
+  interactive,
+  liveContext,
+}: {
+  node: StudioNode;
+  effectiveStyle: StudioStyleProps;
+  isDarkContext: boolean;
+  interactive?: StudioEditorInteractiveProps;
+  liveContext?: ElementorLiveContext;
+}) {
+  const isEditor = Boolean(interactive);
+  const c = node.content || {};
+  const css = buildNodeCssProperties(effectiveStyle);
+  const fontFamilyClass =
+    effectiveStyle.fontFamily === "accent"
+      ? "font-accent"
+      : effectiveStyle.fontFamily === "display"
+      ? "font-display"
+      : "font-sans";
+  const alignClass =
+    effectiveStyle.textAlign === "center"
+      ? "text-center"
+      : effectiveStyle.textAlign === "right"
+      ? "text-right"
+      : "text-left";
+
+  const [editingField, setEditingField] = useState<string | null>(null);
+
+  const renderEditableSpan = (
+    field: string,
+    value: string,
+    multiline = false
+  ) => {
+    if (isEditor && editingField === field && !node.locked) {
+      if (multiline) {
+        return (
+          <textarea
+            autoFocus
+            defaultValue={value}
+            onClick={(e) => e.stopPropagation()}
+            onBlur={(e) => {
+              interactive?.onInlineUpdateText(node.id, field, e.target.value);
+              setEditingField(null);
+            }}
+            className="w-full rounded-lg border border-[#D5F36A] bg-black/80 text-white px-2 py-1 text-inherit font-inherit outline-none"
+            rows={3}
+          />
+        );
+      }
+      return (
+        <input
+          autoFocus
+          defaultValue={value}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              interactive?.onInlineUpdateText(
+                node.id,
+                field,
+                (e.target as HTMLInputElement).value
+              );
+              setEditingField(null);
+            } else if (e.key === "Escape") {
+              setEditingField(null);
+            }
+          }}
+          onBlur={(e) => {
+            interactive?.onInlineUpdateText(node.id, field, e.target.value);
+            setEditingField(null);
+          }}
+          className="w-full rounded-lg border border-[#D5F36A] bg-black/80 text-white px-2 py-0.5 text-inherit font-inherit outline-none"
+        />
+      );
+    }
+    return value;
+  };
+
+  switch (node.type) {
+    case "heading": {
+      const tag = String(c.tag || "h2");
+      const eyebrow = String(c.eyebrow || "").trim();
+      const text = String(c.text || "");
+      const sizeClasses: Record<string, string> = {
+        sm: "text-base sm:text-lg",
+        base: "text-lg sm:text-xl",
+        lg: "text-xl sm:text-2xl",
+        xl: "text-2xl sm:text-3xl",
+        "2xl": "text-3xl sm:text-4xl",
+        "3xl": "text-3xl sm:text-5xl",
+        "4xl": "text-4xl sm:text-5xl lg:text-[3.5rem]",
+      };
+      const weightClass =
+        effectiveStyle.fontWeight === "normal"
+          ? "font-normal"
+          : effectiveStyle.fontWeight === "medium"
+          ? "font-medium"
+          : effectiveStyle.fontWeight === "semibold"
+          ? "font-semibold"
+          : "font-bold";
+
+      const classes = cn(
+        fontFamilyClass,
+        effectiveStyle.fontSize && sizeClasses[effectiveStyle.fontSize]
+          ? sizeClasses[effectiveStyle.fontSize]
+          : !effectiveStyle.fontSize
+          ? "text-2xl sm:text-3xl"
+          : "",
+        weightClass,
+        "tracking-tight leading-[1.12] [overflow-wrap:anywhere]",
+        !effectiveStyle.textColor &&
+          !effectiveStyle.gradientText &&
+          (isDarkContext ? "text-white" : "text-[#000000]")
+      );
+
+      // Avoid double-applying fontSize token class + raw rem when token key matches
+      const cleanCss = { ...css };
+      if (effectiveStyle.fontSize && sizeClasses[effectiveStyle.fontSize]) {
+        delete cleanCss.fontSize;
+      }
+
+      const contentEl = renderEditableSpan("text", text, false);
+      const TagEl =
+        tag === "h1" ? (
+          <h1 className={classes}>{contentEl}</h1>
+        ) : tag === "h3" ? (
+          <h3 className={classes}>{contentEl}</h3>
+        ) : tag === "h4" ? (
+          <h4 className={classes}>{contentEl}</h4>
+        ) : (
+          <h2 className={classes}>{contentEl}</h2>
+        );
+
+      return (
+        <div
+          className={cn(alignClass)}
+          style={cleanCss}
+          onDoubleClick={(e) => {
+            if (!isEditor || node.locked) return;
+            e.stopPropagation();
+            setEditingField("text");
+          }}
+        >
+          {eyebrow ? (
+            <span
+              className={cn(
+                "inline-block text-xs font-bold uppercase tracking-[0.16em] mb-2.5",
+                isDarkContext ? "text-[#D5F36A]" : "text-[#000000]/70"
+              )}
+            >
+              {eyebrow}
+            </span>
+          ) : null}
+          {TagEl}
+        </div>
+      );
+    }
+
+    case "text": {
+      const sizeMap: Record<string, string> = {
+        xs: "text-xs",
+        sm: "text-sm",
+        base: "text-base",
+        lg: "text-lg",
+        xl: "text-xl",
+      };
+      const cleanCss = { ...css };
+      if (effectiveStyle.fontSize && sizeMap[effectiveStyle.fontSize]) {
+        delete cleanCss.fontSize;
+      }
+      return (
+        <div
+          className={cn(
+            fontFamilyClass,
+            effectiveStyle.fontSize && sizeMap[effectiveStyle.fontSize]
+              ? sizeMap[effectiveStyle.fontSize]
+              : !effectiveStyle.fontSize
+              ? "text-base"
+              : "",
+            alignClass,
+            "leading-relaxed whitespace-pre-line",
+            !effectiveStyle.textColor &&
+              (isDarkContext ? "text-white/80" : "text-[#252525]/80")
+          )}
+          style={cleanCss}
+          onDoubleClick={(e) => {
+            if (!isEditor || node.locked) return;
+            e.stopPropagation();
+            setEditingField("text");
+          }}
+        >
+          {renderEditableSpan("text", String(c.text || ""), true)}
+        </div>
+      );
+    }
+
+    case "button": {
+      const variant = String(c.variant || "lime");
+      const btnStyles: Record<string, string> = {
+        lime: "bg-[#D5F36A] text-[#000000] border border-[#D5F36A] hover:bg-white hover:text-[#000000]",
+        black:
+          "bg-[#000000] text-[#D5F36A] border border-[#000000] hover:bg-[#1A1A1A]",
+        "outline-dark":
+          "bg-transparent text-[#252525] border border-[#252525]/35 hover:bg-[#000000] hover:text-[#D5F36A]",
+        "outline-light":
+          "bg-transparent text-white border border-white/35 hover:border-[#D5F36A] hover:text-[#D5F36A]",
+      };
+      const justifyClass =
+        effectiveStyle.textAlign === "center"
+          ? "justify-center"
+          : effectiveStyle.textAlign === "right"
+          ? "justify-end"
+          : "justify-start";
+
+      const href = String(c.href || "/start-a-project");
+      const openInNewTab = Boolean(c.openInNewTab);
+      const customButtonInline: React.CSSProperties = {};
+      if (effectiveStyle.backgroundColor) {
+        customButtonInline.backgroundColor = effectiveStyle.backgroundColor;
+      }
+      if (effectiveStyle.textColor) {
+        customButtonInline.color = effectiveStyle.textColor;
+      }
+      if (effectiveStyle.borderRadius) {
+        customButtonInline.borderRadius = effectiveStyle.borderRadius;
+      }
+
+      const inner = (
+        <span
+          style={customButtonInline}
+          className={cn(
+            "inline-flex items-center gap-2 px-6 py-3.5 rounded-full text-sm font-bold transition-all",
+            btnStyles[variant] || btnStyles.lime
+          )}
+          onDoubleClick={(e) => {
+            if (!isEditor || node.locked) return;
+            e.stopPropagation();
+            setEditingField("label");
+          }}
+        >
+          <span>{renderEditableSpan("label", String(c.label || "Learn More"))}</span>
+          <ArrowUpRight className="w-4 h-4" />
+        </span>
+      );
+
+      const wrapperCss = { ...css };
+      delete wrapperCss.backgroundColor;
+      delete wrapperCss.color;
+
+      return (
+        <div className={cn("flex", justifyClass)} style={wrapperCss}>
+          {isEditor ? (
+            inner
+          ) : openInNewTab ? (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block"
+            >
+              {inner}
+            </a>
+          ) : (
+            <Link href={href} className="inline-block">
+              {inner}
+            </Link>
+          )}
+        </div>
+      );
+    }
+
+    case "image": {
+      const url = String(c.url || "");
+      const alt = String(c.alt || "Visual graphic");
+      const caption = String(c.caption || "").trim();
+      const aspectClass =
+        c.aspect === "4:3"
+          ? "aspect-[4/3]"
+          : c.aspect === "1:1"
+          ? "aspect-square"
+          : c.aspect === "auto"
+          ? ""
+          : "aspect-video";
+      const fit =
+        c.objectFit === "contain" ? "object-contain" : "object-cover";
+
+      return (
+        <figure className={cn(alignClass)} style={css}>
+          {url ? (
+            <div
+              className={cn(
+                "overflow-hidden border",
+                isDarkContext ? "border-white/15" : "border-[#252525]/15",
+                aspectClass
+              )}
+              style={{
+                borderRadius: effectiveStyle.borderRadius || "16px",
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={alt} className={cn("w-full h-full", fit)} />
+            </div>
+          ) : (
+            <div className="p-8 rounded-2xl border border-dashed border-[#252525]/30 text-xs text-center opacity-70">
+              Select an image URL or upload an asset in the Inspector
+            </div>
+          )}
+          {caption ? (
+            <figcaption
+              className={cn(
+                "mt-2 text-xs",
+                isDarkContext ? "text-white/65" : "text-[#252525]/65"
+              )}
+            >
+              {caption}
+            </figcaption>
+          ) : null}
+        </figure>
+      );
+    }
+
+    case "video": {
+      const rawUrl = String(c.url || "");
+      const embedUrl = getYoutubeOrVimeoEmbed(rawUrl);
+      const title = String(c.title || "Embedded video");
+      return (
+        <div
+          className={cn(
+            "overflow-hidden border aspect-video bg-black",
+            isDarkContext ? "border-white/15" : "border-[#252525]/15"
+          )}
+          style={{ borderRadius: effectiveStyle.borderRadius || "16px", ...css }}
+        >
+          {embedUrl ? (
+            <iframe
+              src={embedUrl}
+              title={title}
+              allowFullScreen
+              className="w-full h-full"
+            />
+          ) : rawUrl ? (
+            <video src={rawUrl} controls className="w-full h-full object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-white/60 text-xs p-6">
+              Paste a YouTube, Vimeo, or MP4 video URL in the Inspector
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    case "icon-box": {
+      const iconKey = String(c.icon || "sparkles") as keyof typeof ICONS;
+      const Icon = ICONS[iconKey] || Sparkles;
+      return (
+        <div
+          className={cn(
+            "rounded-2xl border p-6 space-y-3",
+            !effectiveStyle.backgroundColor &&
+              (isDarkContext
+                ? "border-white/15 bg-white/[0.04]"
+                : "border-[#252525]/15 bg-[#F7F5EF]"),
+            alignClass
+          )}
+          style={css}
+        >
+          <div
+            className={cn(
+              "w-10 h-10 rounded-full flex items-center justify-center",
+              effectiveStyle.textAlign === "center" ? "mx-auto" : "",
+              isDarkContext
+                ? "bg-[#D5F36A] text-[#000000]"
+                : "bg-[#000000] text-[#D5F36A]"
+            )}
+          >
+            <Icon className="w-5 h-5" />
+          </div>
+          <h3
+            className={cn(
+              "font-display text-lg font-bold",
+              !effectiveStyle.textColor &&
+                (isDarkContext ? "text-white" : "text-[#000000]")
+            )}
+          >
+            {String(c.title || "Feature Title")}
+          </h3>
+          <p
+            className={cn(
+              "text-sm leading-relaxed",
+              !effectiveStyle.textColor &&
+                (isDarkContext ? "text-white/75" : "text-[#252525]/75")
+            )}
+          >
+            {String(c.description || "")}
+          </p>
+        </div>
+      );
+    }
+
+    case "spacer": {
+      const height = Number(c.height || 32);
+      return (
+        <div
+          style={{ height: `${Math.max(8, Math.min(300, height))}px`, ...css }}
+          className={cn(
+            isEditor &&
+              "border border-dashed border-[#252525]/25 rounded flex items-center justify-center text-[10px] opacity-60"
+          )}
+        >
+          {isEditor ? `Spacer (${height}px)` : null}
+        </div>
+      );
+    }
+
+    case "divider": {
+      const widthPct = Math.max(10, Math.min(100, Number(c.widthPercent || 100)));
+      return (
+        <div className={cn("py-2", alignClass)} style={css}>
+          <hr
+            style={{ width: `${widthPct}%` }}
+            className={cn(
+              "border-0 h-px inline-block",
+              isDarkContext ? "bg-white/20" : "bg-[#252525]/20"
+            )}
+          />
+        </div>
+      );
+    }
+
+    case "cta-banner": {
+      const btnHref = String(c.buttonHref || "/start-a-project");
+      const btnLabel = String(c.buttonLabel || "Get Started");
+      const buttonInner = (
+        <span className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#D5F36A] text-[#000000] text-sm font-bold shrink-0">
+          <span>{btnLabel}</span>
+          <ArrowUpRight className="w-4 h-4" />
+        </span>
+      );
+
+      return (
+        <div
+          className="rounded-3xl bg-[#000000] text-white border border-white/15 p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6"
+          style={css}
+        >
+          <div className="space-y-2 max-w-2xl">
+            {c.eyebrow ? (
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#D5F36A]">
+                {String(c.eyebrow)}
+              </p>
+            ) : null}
+            <h3 className="font-display text-2xl sm:text-3xl font-bold text-white">
+              {String(c.heading || "Ready to build?")}
+            </h3>
+            {c.description ? (
+              <p className="text-sm text-white/75 leading-relaxed">
+                {String(c.description)}
+              </p>
+            ) : null}
+          </div>
+          {isEditor ? (
+            buttonInner
+          ) : (
+            <Link href={btnHref} className="shrink-0">
+              {buttonInner}
+            </Link>
+          )}
+        </div>
+      );
+    }
+
+    case "card-grid": {
+      const cards = Array.isArray(c.cards)
+        ? (c.cards as Array<{ badge?: string; title?: string; description?: string }>)
+        : [];
+      const cols = Number(c.columns || 3);
+      const vp = interactive?.viewport;
+      const gridCls =
+        isEditor && vp === "mobile"
+          ? "grid-cols-1"
+          : isEditor && vp === "tablet"
+          ? "grid-cols-2"
+          : cols === 2
+          ? "grid-cols-1 md:grid-cols-2"
+          : "grid-cols-1 md:grid-cols-3";
+      return (
+        <div className={cn("grid gap-5", gridCls)} style={css}>
+          {cards.map((card, idx) => (
+            <div
+              key={`${idx}-${card.title}`}
+              className={cn(
+                "rounded-2xl border p-6 space-y-2.5",
+                isDarkContext
+                  ? "border-white/15 bg-white/[0.04]"
+                  : "border-[#252525]/15 bg-[#F7F5EF]"
+              )}
+            >
+              {card.badge ? (
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#000000] text-[#D5F36A] text-[11px] font-bold">
+                  {card.badge}
+                </span>
+              ) : null}
+              <h4
+                className={cn(
+                  "font-display text-lg font-bold",
+                  isDarkContext ? "text-white" : "text-[#000000]"
+                )}
+              >
+                {card.title}
+              </h4>
+              <p
+                className={cn(
+                  "text-sm leading-relaxed",
+                  isDarkContext ? "text-white/75" : "text-[#252525]/75"
+                )}
+              >
+                {card.description}
+              </p>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    case "metric-row": {
+      const items = Array.isArray(c.items)
+        ? (c.items as Array<{ value?: string; label?: string }>)
+        : [];
+      const vp = interactive?.viewport;
+      const gridCls =
+        isEditor && vp === "mobile" ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-3";
+      return (
+        <div className={cn("grid gap-5", gridCls)} style={css}>
+          {items.map((item, idx) => (
+            <div
+              key={`${idx}-${item.label}`}
+              className={cn(
+                "rounded-2xl border p-6 text-center",
+                isDarkContext
+                  ? "border-white/15 bg-white/[0.04]"
+                  : "border-[#252525]/15 bg-white"
+              )}
+            >
+              <p
+                className={cn(
+                  "font-display text-3xl sm:text-4xl font-extrabold",
+                  isDarkContext ? "text-[#D5F36A]" : "text-[#000000]"
+                )}
+              >
+                {item.value}
+              </p>
+              <p
+                className={cn(
+                  "mt-1 text-xs uppercase tracking-wider font-semibold",
+                  isDarkContext ? "text-white/75" : "text-[#252525]/70"
+                )}
+              >
+                {item.label}
+              </p>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    case "testimonial": {
+      return (
+        <blockquote
+          className={cn(
+            "rounded-2xl border p-6 sm:p-8 space-y-4",
+            !effectiveStyle.backgroundColor &&
+              (isDarkContext
+                ? "border-white/15 bg-white/[0.04]"
+                : "border-[#252525]/15 bg-[#F7F5EF]")
+          )}
+          style={css}
+        >
+          <p
+            className={cn(
+              "font-display text-lg sm:text-xl font-medium leading-relaxed",
+              isDarkContext ? "text-white" : "text-[#000000]"
+            )}
+          >
+            &ldquo;{String(c.quote || "")}&rdquo;
+          </p>
+          <footer className="text-xs">
+            <strong
+              className={cn(
+                "block text-sm",
+                isDarkContext ? "text-[#D5F36A]" : "text-[#000000]"
+              )}
+            >
+              {String(c.author || "")}
+            </strong>
+            <span className={isDarkContext ? "text-white/65" : "text-[#252525]/70"}>
+              {String(c.role || "")}
+            </span>
+          </footer>
+        </blockquote>
+      );
+    }
+
+    case "faq-list": {
+      const items = Array.isArray(c.items)
+        ? (c.items as Array<{ question: string; answer: string }>)
+        : [];
+      return <FaqAccordionBlock items={items} isDarkSection={isDarkContext} />;
+    }
+
+    case "enquiry-form": {
+      if (isEditor) {
+        return (
+          <div className="rounded-3xl border border-[#252525]/20 bg-white text-[#252525] p-6 sm:p-8 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-full bg-[#000000] text-[#D5F36A] flex items-center justify-center">
+                <MailCheck className="w-5 h-5" />
+              </span>
+              <div>
+                <h4 className="font-display text-lg font-bold text-[#000000]">
+                  {String(c.heading || "Interactive 6-Step Project Enquiry Form")}
+                </h4>
+                <p className="text-xs text-[#252525]/70">
+                  {String(
+                    c.subheading ||
+                      "Full interactive discovery wizard renders live for visitors."
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-6 gap-2 pt-2">
+              {["Contact", "Business", "Challenge", "Services", "Project", "Review"].map(
+                (stepLabel, idx) => (
+                  <div
+                    key={stepLabel}
+                    className={cn(
+                      "py-2 px-1 rounded-lg text-center text-[10px] font-bold border",
+                      idx === 0
+                        ? "bg-[#000000] text-[#D5F36A] border-[#000000]"
+                        : "bg-[#F7F5EF] text-[#252525]/70 border-[#252525]/15"
+                    )}
+                  >
+                    {idx + 1}. {stepLabel}
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+        );
+      }
+      return (
+        <div className="rounded-3xl border border-[#252525]/15 bg-white text-[#252525] p-6 sm:p-10">
+          <Suspense
+            fallback={
+              <div className="py-10 text-center text-sm">Loading project brief...</div>
+            }
+          >
+            <ProjectEnquiryWizard
+              budgetOptions={
+                liveContext?.budgetOptions || DEFAULT_SITE_SETTINGS.budgetOptions
+              }
+              timelineOptions={
+                liveContext?.timelineOptions ||
+                DEFAULT_SITE_SETTINGS.timelineOptions
+              }
+              notificationEmail={
+                liveContext?.notificationEmail || "stackcodesign@gmail.com"
+              }
+            />
+          </Suspense>
+        </div>
+      );
+    }
+
+    case "services-grid": {
+      const limit = Math.max(1, Math.min(12, Number(c.limit || 6)));
+      const list = (liveContext?.services || DEFAULT_SERVICES).slice(0, limit);
+      const ctaLabel = String(c.ctaLabel || "Explore Service");
+      const vp = interactive?.viewport;
+      const gridCls =
+        isEditor && vp === "mobile"
+          ? "grid-cols-1"
+          : isEditor && vp === "tablet"
+          ? "grid-cols-2"
+          : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3";
+      return (
+        <div className={cn("grid gap-5", gridCls)} style={css}>
+          {list.map((svc) => (
+            <div
+              key={svc.slug}
+              className={cn(
+                "rounded-2xl border p-6 flex flex-col justify-between gap-4",
+                isDarkContext
+                  ? "border-white/15 bg-white/[0.04]"
+                  : "border-[#252525]/15 bg-white"
+              )}
+            >
+              <div>
+                <h4
+                  className={cn(
+                    "font-display text-lg font-bold",
+                    isDarkContext ? "text-white" : "text-[#000000]"
+                  )}
+                >
+                  {svc.name}
+                </h4>
+                <p
+                  className={cn(
+                    "mt-2 text-sm leading-relaxed",
+                    isDarkContext ? "text-white/75" : "text-[#252525]/75"
+                  )}
+                >
+                  {svc.shortDescription}
+                </p>
+              </div>
+              {isEditor ? (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#D5F36A]">
+                  {ctaLabel} →
+                </span>
+              ) : (
+                <Link
+                  href={`/services/${svc.slug}`}
+                  className={cn(
+                    "inline-flex items-center gap-1 text-xs font-bold hover:underline",
+                    isDarkContext ? "text-[#D5F36A]" : "text-[#000000]"
+                  )}
+                >
+                  <span>{ctaLabel}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    case "projects-grid": {
+      const limit = Math.max(1, Math.min(9, Number(c.limit || 3)));
+      const list = (liveContext?.projects || DEFAULT_PROJECTS).slice(0, limit);
+      const vp = interactive?.viewport;
+      const gridCls =
+        isEditor && vp === "mobile"
+          ? "grid-cols-1"
+          : isEditor && vp === "tablet"
+          ? "grid-cols-2"
+          : "grid-cols-1 md:grid-cols-3";
+      return (
+        <div className={cn("grid gap-6", gridCls)} style={css}>
+          {list.map((proj) => (
+            <div
+              key={proj.slug}
+              className={cn(
+                "rounded-2xl border overflow-hidden flex flex-col justify-between",
+                isDarkContext
+                  ? "border-white/15 bg-white/[0.04]"
+                  : "border-[#252525]/15 bg-white"
+              )}
+            >
+              {proj.coverImage ? (
+                <div className="aspect-[16/10] bg-[#F7F5EF] border-b border-[#252525]/10">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={proj.coverImage}
+                    alt={proj.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ) : null}
+              <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider opacity-65">
+                    {proj.industry} · {proj.platform}
+                  </p>
+                  <h4
+                    className={cn(
+                      "mt-1 font-display text-lg font-bold",
+                      isDarkContext ? "text-white" : "text-[#000000]"
+                    )}
+                  >
+                    {proj.name}
+                  </h4>
+                  <p
+                    className={cn(
+                      "mt-1.5 text-xs leading-relaxed",
+                      isDarkContext ? "text-white/75" : "text-[#252525]/75"
+                    )}
+                  >
+                    {proj.shortDescription}
+                  </p>
+                </div>
+                {isEditor ? (
+                  <span className="pt-2 text-xs font-bold">View Case Study →</span>
+                ) : (
+                  <Link
+                    href={`/work/${proj.slug}`}
+                    className={cn(
+                      "pt-2 inline-flex items-center gap-1 text-xs font-bold hover:underline",
+                      isDarkContext ? "text-[#D5F36A]" : "text-[#000000]"
+                    )}
+                  >
+                    <span>View Case Study</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    case "html": {
+      const html = sanitizeHtmlSnippet(String(c.html || ""));
+      if (isEditor) {
+        return (
+          <div className="p-4 rounded-xl border border-dashed border-[#252525]/30 bg-white/80 text-[#252525] text-xs font-mono">
+            &lt;HTML Block /&gt; ({html.length} chars — safely isolated in editor preview)
+          </div>
+        );
+      }
+      return (
+        <div
+          style={css}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      );
+    }
+  }
+}
+
+function StudioNodeView({
+  node,
+  parentDarkContext,
+  interactive,
+  liveContext,
+}: {
+  node: StudioNode;
+  parentDarkContext: boolean;
+  interactive?: StudioEditorInteractiveProps;
+  liveContext?: ElementorLiveContext;
+}) {
+  const isEditor = Boolean(interactive);
+  const viewport: StudioBreakpoint = interactive?.viewport || "desktop";
+  const effectiveStyle = resolveEffectiveStyle(node, viewport);
+  const isSelected = interactive?.selectedNodeId === node.id;
+  const hiddenAtCurrentVp = isHiddenAtViewport(node, viewport);
+  const [dropActive, setDropActive] = useState(false);
+
+  if (!isEditor && hiddenAtCurrentVp) {
+    return null;
+  }
+
+  const nodeDarkContext =
+    effectiveStyle.backgroundColor
+      ? isDarkHex(effectiveStyle.backgroundColor)
+      : node.content?.backgroundPreset === "black"
+      ? true
+      : parentDarkContext;
+
+  const hoverClass =
+    effectiveStyle.hoverEffect === "lift"
+      ? "transition-transform duration-200 hover:-translate-y-1"
+      : effectiveStyle.hoverEffect === "scale"
+      ? "transition-transform duration-200 hover:scale-[1.02]"
+      : effectiveStyle.hoverEffect === "glow"
+      ? "transition-shadow duration-200 hover:shadow-[0_14px_34px_rgba(213,243,106,0.22)]"
+      : "";
+
+  const liveVisClass = isEditor ? "" : buildLiveVisibilityClasses(node);
+  const customClasses = node.advanced?.cssClasses || "";
+  const safeAttrs = sanitizeSafeAttributes(node.advanced?.attributes);
+  const isContainer = isContainerNodeType(node.type);
+
+  const selectionToolbar =
+    isEditor && isSelected ? (
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="absolute -top-6 left-1 z-30 inline-flex items-center gap-1 px-2 py-0.5 rounded-t-md bg-[#D5F36A] text-[#000000] text-[10px] font-bold shadow-sm whitespace-nowrap"
+      >
+        {node.locked ? <Lock className="w-2.5 h-2.5" /> : <GripVertical className="w-2.5 h-2.5 cursor-grab" />}
+        <span className="max-w-[130px] truncate">{node.name}</span>
+        {interactive.parentMap.get(node.id) ? (
+          <button
+            type="button"
+            title="Select parent"
+            onClick={() => {
+              const p = interactive.parentMap.get(node.id);
+              if (p) interactive.onSelectNode(p);
+            }}
+            className="p-0.5 hover:bg-black/15 rounded cursor-pointer"
+          >
+            <CornerLeftUp className="w-2.5 h-2.5" />
+          </button>
+        ) : null}
+        {!node.locked ? (
+          <>
+            <button
+              type="button"
+              title="Move up"
+              onClick={() => interactive.onStepMoveNode(node.id, "up")}
+              className="p-0.5 hover:bg-black/15 rounded cursor-pointer"
+            >
+              <ArrowUp className="w-2.5 h-2.5" />
+            </button>
+            <button
+              type="button"
+              title="Move down"
+              onClick={() => interactive.onStepMoveNode(node.id, "down")}
+              className="p-0.5 hover:bg-black/15 rounded cursor-pointer"
+            >
+              <ArrowDown className="w-2.5 h-2.5" />
+            </button>
+            <button
+              type="button"
+              title="Duplicate"
+              onClick={() => interactive.onDuplicateNode(node.id)}
+              className="p-0.5 hover:bg-black/15 rounded cursor-pointer"
+            >
+              <Copy className="w-2.5 h-2.5" />
+            </button>
+            <button
+              type="button"
+              title="Delete"
+              onClick={() => interactive.onDeleteNode(node.id)}
+              className="p-0.5 hover:bg-red-600 hover:text-white rounded cursor-pointer"
+            >
+              <Trash2 className="w-2.5 h-2.5" />
+            </button>
+          </>
+        ) : null}
+      </div>
+    ) : null;
+
+  const editorInteractiveProps = isEditor
+    ? {
+        draggable: !node.locked && node.type !== "section",
+        onDragStart: (e: React.DragEvent) => {
+          if (node.locked) return;
+          e.stopPropagation();
+          e.dataTransfer.setData(
+            STUDIO_DND_MIME,
+            JSON.stringify({ kind: "existing-node", nodeId: node.id } satisfies StudioDragPayload)
+          );
+          e.dataTransfer.effectAllowed = "move";
+        },
+        onClick: (e: React.MouseEvent) => {
+          e.stopPropagation();
+          interactive?.onSelectNode(node.id);
+        },
+        onContextMenu: (e: React.MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          interactive?.onSelectNode(node.id);
+          interactive?.onContextMenuNode(node.id, e.clientX, e.clientY);
+        },
+      }
+    : {};
+
+  // Render Section Root
+  if (node.type === "section") {
+    const padKey = String(node.content?.paddingY || "normal");
+    const padCls =
+      padKey === "compact"
+        ? "py-10 md:py-12"
+        : padKey === "spacious"
+        ? "py-20 md:py-28"
+        : "py-14 md:py-20";
+    const maxWKey = String(node.content?.maxWidth || "boxed");
+    const maxWCls =
+      maxWKey === "narrow"
+        ? "max-w-4xl mx-auto px-4 sm:px-6 lg:px-8"
+        : maxWKey === "full"
+        ? "w-full px-4 sm:px-6 lg:px-8"
+        : "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8";
+    const borderCls = node.content?.borderBottom
+      ? nodeDarkContext
+        ? "border-b border-white/15"
+        : "border-b border-[#252525]/15"
+      : "";
+
+    const secCss = buildNodeCssProperties(effectiveStyle, { isSectionRoot: true });
+    if (!secCss.backgroundColor && !secCss.backgroundImage) {
+      secCss.backgroundColor = nodeDarkContext ? "#000000" : "#FFFFFF";
+    }
+    if (!secCss.color) {
+      secCss.color = nodeDarkContext ? "#FFFFFF" : "#252525";
+    }
+
+    return (
+      <section
+        id={node.advanced?.cssId || undefined}
+        data-studio-node={node.id}
+        {...safeAttrs}
+        style={secCss}
+        {...editorInteractiveProps}
+        onDragOver={(e) => {
+          if (!isEditor) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setDropActive(true);
+        }}
+        onDragLeave={() => setDropActive(false)}
+        onDrop={(e) => {
+          if (!interactive) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setDropActive(false);
+          const payload = parseDragPayload(e);
+          if (payload) {
+            interactive.onDropPayload(node.id, null, payload);
+          }
+        }}
+        className={cn(
+          "relative transition-all",
+          padCls,
+          borderCls,
+          hoverClass,
+          liveVisClass,
+          customClasses,
+          isEditor && "cursor-pointer",
+          isEditor && isSelected && "ring-2 ring-inset ring-[#D5F36A]",
+          isEditor && dropActive && "ring-2 ring-[#3B82F6]",
+          isEditor && hiddenAtCurrentVp && "opacity-40"
+        )}
+      >
+        {selectionToolbar}
+        {isEditor && hiddenAtCurrentVp ? (
+          <span className="absolute top-2 right-2 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/75 text-white text-[10px]">
+            <EyeOff className="w-3 h-3" /> Hidden
+          </span>
+        ) : null}
+        <div className={cn(maxWCls, "space-y-5")}>
+          {node.children.length === 0 && isEditor ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                interactive?.onRequestAddInContainer(node.id);
+              }}
+              className="w-full py-10 rounded-2xl border border-dashed border-current/30 flex items-center justify-center gap-2 text-xs font-semibold opacity-70 hover:opacity-100 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add container or widget into {node.name}</span>
+            </button>
+          ) : (
+            node.children.map((child) => (
+              <StudioNodeView
+                key={child.id}
+                node={child}
+                parentDarkContext={nodeDarkContext}
+                interactive={interactive}
+                liveContext={liveContext}
+              />
+            ))
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  // Render Container / Grid / Column / Card (Nestable Structural Nodes)
+  if (isContainer) {
+    const css = buildNodeCssProperties(effectiveStyle);
+    let containerClasses = "";
+
+    if (node.type === "grid") {
+      const cols = Math.max(
+        1,
+        Math.min(4, Number(effectiveStyle.gridColumns || node.content?.columns || 2))
+      );
+      const preset = String(node.content?.preset || `${cols}-col`);
+      // Editor simulated viewport vs responsive Tailwind on public site
+      if (isEditor && viewport === "mobile") {
+        containerClasses = "grid grid-cols-1";
+      } else if (isEditor && viewport === "tablet") {
+        containerClasses = cols === 1 ? "grid grid-cols-1" : "grid grid-cols-2";
+      } else if (preset === "1-2-col") {
+        containerClasses = "grid grid-cols-1 md:grid-cols-[1fr_2fr]";
+      } else if (preset === "2-1-col") {
+        containerClasses = "grid grid-cols-1 md:grid-cols-[2fr_1fr]";
+      } else if (cols === 4) {
+        containerClasses = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
+      } else if (cols === 3) {
+        containerClasses = "grid grid-cols-1 md:grid-cols-3";
+      } else if (cols === 2) {
+        containerClasses = "grid grid-cols-1 md:grid-cols-2";
+      } else {
+        containerClasses = "grid grid-cols-1";
+      }
+      delete css.gridTemplateColumns;
+      delete css.display;
+    } else {
+      if (!css.display) css.display = "flex";
+      if (!css.flexDirection) css.flexDirection = "column";
+      if (css.gap === undefined) css.gap = node.type === "card" ? "10px" : "14px";
+    }
+
+    const cardDefaultStyle =
+      node.type === "card"
+        ? cn(
+            !effectiveStyle.backgroundColor &&
+              (nodeDarkContext
+                ? "bg-white/[0.04] border border-white/15"
+                : "bg-[#FFFFFF] border border-[#252525]/15"),
+            "rounded-2xl"
+          )
+        : "";
+
+    const bodyContent = (
+      <>
+        {node.children.length === 0 && isEditor ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              interactive?.onRequestAddInContainer(node.id);
+            }}
+            className="w-full py-5 rounded-xl border border-dashed border-current/25 flex items-center justify-center gap-1.5 text-[11px] opacity-65 hover:opacity-100 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Drop or add element</span>
+          </button>
+        ) : (
+          node.children.map((child) => (
+            <StudioNodeView
+              key={child.id}
+              node={child}
+              parentDarkContext={nodeDarkContext}
+              interactive={interactive}
+              liveContext={liveContext}
+            />
+          ))
+        )}
+      </>
+    );
+
+    const cardLinkUrl =
+      node.type === "card" ? String(node.content?.linkUrl || "").trim() : "";
+
+    return (
+      <div
+        id={node.advanced?.cssId || undefined}
+        data-studio-node={node.id}
+        {...safeAttrs}
+        style={css}
+        {...editorInteractiveProps}
+        onDragOver={(e) => {
+          if (!isEditor) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setDropActive(true);
+        }}
+        onDragLeave={() => setDropActive(false)}
+        onDrop={(e) => {
+          if (!interactive) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setDropActive(false);
+          const payload = parseDragPayload(e);
+          if (payload) {
+            interactive.onDropPayload(node.id, null, payload);
+          }
+        }}
+        className={cn(
+          "relative min-w-0 [overflow-wrap:anywhere] transition-all",
+          containerClasses,
+          cardDefaultStyle,
+          hoverClass,
+          liveVisClass,
+          customClasses,
+          isEditor &&
+            (isSelected
+              ? "outline-2 outline-[#D5F36A] outline-offset-2"
+              : "hover:outline hover:outline-1 hover:outline-[#D5F36A]/55"),
+          isEditor && dropActive && "outline-2 outline-dashed outline-[#3B82F6]",
+          isEditor && hiddenAtCurrentVp && "opacity-40"
+        )}
+      >
+        {selectionToolbar}
+        {!isEditor && cardLinkUrl ? (
+          <Link href={cardLinkUrl} className="contents">
+            {bodyContent}
+          </Link>
+        ) : (
+          bodyContent
+        )}
+      </div>
+    );
+  }
+
+  // Render Leaf Widget Wrapped cleanly for selection, visibility, and drop positioning
+  const leafOuterCls = cn(
+    "relative",
+    hoverClass,
+    liveVisClass,
+    customClasses,
+    isEditor &&
+      (isSelected
+        ? "outline-2 outline-[#D5F36A] outline-offset-4 rounded-lg"
+        : "hover:outline hover:outline-1 hover:outline-[#D5F36A]/65 rounded-lg cursor-pointer"),
+    isEditor && hiddenAtCurrentVp && "opacity-40"
+  );
+
+  return (
+    <div
+      id={node.advanced?.cssId || undefined}
+      data-studio-node={node.id}
+      {...safeAttrs}
+      {...editorInteractiveProps}
+      onDragOver={(e) => {
+        if (!isEditor) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setDropActive(true);
+      }}
+      onDragLeave={() => setDropActive(false)}
+      onDrop={(e) => {
+        if (!interactive) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setDropActive(false);
+        const payload = parseDragPayload(e);
+        const parentId = interactive.parentMap.get(node.id) ?? null;
+        if (payload) {
+          interactive.onDropPayload(parentId, null, payload);
+        }
+      }}
+      className={cn(leafOuterCls, isEditor && dropActive && "ring-2 ring-[#3B82F6]")}
+    >
+      {selectionToolbar}
+      <StudioLeafWidget
+        node={node}
+        effectiveStyle={effectiveStyle}
+        isDarkContext={parentDarkContext}
+        interactive={interactive}
+        liveContext={liveContext}
+      />
+    </div>
+  );
+}
+
+export function StudioPageRenderer({
+  document,
+  interactive,
+  liveContext,
+}: {
+  document: StudioDocument;
+  interactive?: StudioEditorInteractiveProps;
+  liveContext?: ElementorLiveContext;
+}) {
+  const isEditor = Boolean(interactive);
+  const rootNodes = document?.root || [];
+
+  const scopedCss = useMemo(
+    () => collectScopedCss(rootNodes, document?.pageSettings?.pageCss),
+    [rootNodes, document?.pageSettings?.pageCss]
+  );
+
+  const enrichedInteractive = useMemo(() => {
+    if (!interactive) return undefined;
+    return {
+      ...interactive,
+      parentMap: buildParentLookup(rootNodes),
+    };
+  }, [interactive, rootNodes]);
+
+  if (rootNodes.length === 0) {
+    return (
+      <div className="min-h-[360px] flex flex-col items-center justify-center p-12 text-center bg-[#F7F5EF] text-[#252525]">
+        <p className="font-display text-lg font-bold text-[#000000]">
+          This canvas is empty.
+        </p>
+        <p className="mt-1 text-sm text-[#252525]/70 max-w-md">
+          {isEditor
+            ? "Add a section from the top bar or drop widgets from the left Studio panel."
+            : "This page is published without any sections yet."}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="w-full"
+      style={
+        document?.pageSettings?.bodyBackground
+          ? { backgroundColor: document.pageSettings.bodyBackground }
+          : undefined
+      }
+    >
+      {scopedCss ? <style>{scopedCss}</style> : null}
+      {rootNodes.map((sec) => (
+        <StudioNodeView
+          key={sec.id}
+          node={sec}
+          parentDarkContext={false}
+          interactive={enrichedInteractive}
+          liveContext={liveContext}
+        />
+      ))}
+    </div>
+  );
+}
