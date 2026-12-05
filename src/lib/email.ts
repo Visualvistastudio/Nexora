@@ -212,7 +212,7 @@ async function deliverEmail({
         },
       });
 
-      const info = await transporter.sendMail({
+      await transporter.sendMail({
         from: smtpFrom,
         to,
         replyTo: replyTo || undefined,
@@ -224,7 +224,7 @@ async function deliverEmail({
       return {
         status: "SENT",
         transport: "SMTP",
-        detail: `Delivered via SMTP (${smtpHost}:${smtpPort}) to ${to} (Message ID: ${info.messageId})`,
+        detail: "Message sent",
       };
     } catch (error) {
       return {
@@ -258,7 +258,6 @@ async function deliverEmail({
       });
 
       const data = (await response.json().catch(() => ({}))) as {
-        id?: string;
         message?: string;
       };
 
@@ -273,9 +272,7 @@ async function deliverEmail({
       return {
         status: "SENT",
         transport: "RESEND",
-        detail: data?.id
-          ? `Dispatched via Resend to ${to} (Resend ID: ${data.id})`
-          : `Dispatched via Resend to ${to}`,
+        detail: "Message sent",
       };
     } catch (error) {
       return {
