@@ -178,8 +178,14 @@ export function StudioBuilder({
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  // Reset local editor state cleanly when page prop switches
+  const prevPageIdRef = useRef<string>(page.id);
+
+  // Reset local editor state only when switching to a different page
   useEffect(() => {
+    if (prevPageIdRef.current === page.id) {
+      return;
+    }
+    prevPageIdRef.current = page.id;
     setDoc(initialDoc);
     setHistory([initialDoc]);
     setHistoryIdx(0);

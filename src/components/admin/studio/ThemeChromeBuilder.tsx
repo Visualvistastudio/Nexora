@@ -3,7 +3,6 @@
 import React, { useMemo, useState } from "react";
 import {
   Plus,
-  Copy,
   Trash2,
   Save,
   Send,
@@ -58,6 +57,35 @@ export interface RawNavMenuRow {
   updatedAt?: string;
 }
 
+function buildDraftFromTemplate(
+  tpl: RawTemplateRow | null | undefined
+): HeaderConfig | FooterConfig | null {
+  if (!tpl) return null;
+  if (tpl.type === "HEADER") {
+    return {
+      ...DEFAULT_HEADER_CONFIG,
+      ...parseJson<Partial<HeaderConfig>>(tpl.draftConfigJson, {}),
+    };
+  }
+  if (tpl.type === "FOOTER") {
+    const parsed = parseJson<Partial<FooterConfig>>(tpl.draftConfigJson, {});
+    return {
+      ...DEFAULT_FOOTER_CONFIG,
+      ...parsed,
+      columns: Array.isArray(parsed.columns)
+        ? parsed.columns
+        : DEFAULT_FOOTER_CONFIG.columns,
+      socialLinks: Array.isArray(parsed.socialLinks)
+        ? parsed.socialLinks
+        : DEFAULT_FOOTER_CONFIG.socialLinks,
+      legalLinks: Array.isArray(parsed.legalLinks)
+        ? parsed.legalLinks
+        : DEFAULT_FOOTER_CONFIG.legalLinks,
+    };
+  }
+  return null;
+}
+
 const SWATCHES = ["#000000", "#252525", "#FFFFFF", "#F7F5EF", "#D5F36A", "#E7A17B"];
 
 export function ThemeChromeBuilder({
@@ -80,9 +108,8 @@ export function ThemeChromeBuilder({
     [templates]
   );
 
-  const [activeId, setActiveId] = useState<string>(
-    headerTemplates[0]?.id || footerTemplates[0]?.id || ""
-  );
+  const initialTemplate = headerTemplates[0] || footerTemplates[0] || null;
+  const [activeId, setActiveId] = useState<string>(initialTemplate?.id || "");
 
   const selectedTemplate = useMemo(
     () =>
@@ -95,49 +122,48 @@ export function ThemeChromeBuilder({
 
   const [editingDraft, setEditingDraft] = useState<
     HeaderConfig | FooterConfig | null
-  >(null);
-  const [editingName, setEditingName] = useState("");
-  const [editingIsDefault, setEditingIsDefault] = useState(false);
-  const [editingPriority, setEditingPriority] = useState(10);
+  >(() => buildDraftFromTemplate(initialTemplate));
+  const [editingName, setEditingName] = useState(initialTemplate?.name || "");
+  const [editingIsDefault, setEditingIsDefault] = useState(
+    Boolean(initialTemplate?.isDefault)
+  );
+  const [editingPriority, setEditingPriority] = useState(
+    initialTemplate?.priority ?? 10
+  );
   const [editingConditions, setEditingConditions] = useState<ThemeCondition[]>(
-    []
+    () =>
+      initialTemplate
+        ? parseJson<ThemeCondition[]>(initialTemplate.conditionsJson, [])
+        : []
   );
 
-  const [loadedTemplateId, setLoadedTemplateId] = useState<string>("");
+  const [loadedTemplateId, setLoadedTemplateId] = useState<string>(
+    initialTemplate?.id || ""
+  );
   const [saving, setSaving] = useState<"draft" | "publish" | null>(null);
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  // Sync draft state whenever active template switches
-  if (selectedTemplate && selectedTemplate.id !== loadedTemplateId) {
-    setLoadedTemplateId(selectedTemplate.id);
-    setEditingName(selectedTemplate.name);
-    setEditingIsDefault(selectedTemplate.isDefault);
-    setEditingPriority(selectedTemplate.priority);
-    setEditingConditions(
-      parseJson<ThemeCondition[]>(selectedTemplate.conditionsJson, [])
-    );
-    if (selectedTemplate.type === "HEADER") {
-      setEditingDraft({
-        ...DEFAULT_HEADER_CONFIG,
-        ...parseJson<Partial<HeaderConfig>>(
-          selectedTemplate.draftConfigJson,
-          {}
-        ),
-      });
-    } else if (selectedTemplate.type === "FOOTER") {
-      setEditingDraft({
-        ...DEFAULT_FOOTER_CONFIG,
-        ...parseJson<Partial<FooterConfig>>(
-          selectedTemplate.draftConfigJson,
-          {}
-        ),
-      });
-    } else {
+  const applyTemplateSelection = (tpl: RawTemplateRow | null) => {
+    if (!tpl) {
+      setLoadedTemplateId("");
       setEditingDraft(null);
+      return;
     }
-  }
+    setActiveId(tpl.id);
+    setLoadedTemplateId(tpl.id);
+    setEditingName(tpl.name);
+    setEditingIsDefault(tpl.isDefault);
+    setEditingPriority(tpl.priority);
+    setEditingConditions(parseJson<ThemeCondition[]>(tpl.conditionsJson, []));
+    setEditingDraft(buildDraftFromTemplate(tpl));
+  };
+
+  const activeDraft =
+    selectedTemplate && loadedTemplateId === selectedTemplate.id
+      ? editingDraft
+      : buildDraftFromTemplate(selectedTemplate);
 
   const menusBySlug = useMemo(() => {
     const out: Record<string, NavMenuItem[]> = {
@@ -198,9 +224,8 @@ export function ThemeChromeBuilder({
         return;
       }
       await onRefresh();
-      if (data?.template?.id) {
-        setLoadedTemplateId("");
-        setActiveId(data.template.id);
+      if (data?.template) {
+        applyTemplateSelection(data.template as RawTemplateRow);
       }
       setNotice(`Created new ${type.toLowerCase()} draft "${name.trim()}".`);
     } catch {
@@ -209,7 +234,7 @@ export function ThemeChromeBuilder({
   };
 
   const handleSaveTemplate = async (action: "save-draft" | "publish") => {
-    if (!selectedTemplate || !editingDraft || saving) return;
+    if (!selectedTemplate || !activeDraft || saving) return;
     setSaving(action === "publish" ? "publish" : "draft");
     setError("");
     setNotice("");
@@ -224,7 +249,7 @@ export function ThemeChromeBuilder({
           isDefault: editingIsDefault,
           priority: editingPriority,
           conditions: editingConditions,
-          draftConfig: editingDraft,
+          draftConfig: activeDraft,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -261,8 +286,8 @@ export function ThemeChromeBuilder({
       return;
     }
     await onRefresh();
-    setLoadedTemplateId("");
-    setActiveId(templates.find((t) => t.id !== tpl.id)?.id || "");
+    const fallback = templates.find((t) => t.id !== tpl.id) || null;
+    applyTemplateSelection(fallback);
   };
 
   const inputCls =
@@ -271,8 +296,14 @@ export function ThemeChromeBuilder({
     "block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1";
 
   const isHeader = selectedTemplate?.type === "HEADER";
-  const hdr = isHeader ? (editingDraft as HeaderConfig) : null;
-  const ftr = !isHeader ? (editingDraft as FooterConfig) : null;
+  const hdr =
+    isHeader && activeDraft && !("columns" in activeDraft)
+      ? (activeDraft as HeaderConfig)
+      : null;
+  const ftr =
+    !isHeader && activeDraft && "columns" in activeDraft
+      ? (activeDraft as FooterConfig)
+      : null;
 
   return (
     <div className="space-y-6">
@@ -300,8 +331,9 @@ export function ThemeChromeBuilder({
               key={tpl.id}
               type="button"
               onClick={() => {
-                setLoadedTemplateId("");
-                setActiveId(tpl.id);
+                setNotice("");
+                setError("");
+                applyTemplateSelection(tpl);
               }}
               className={cn(
                 "px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5",
@@ -339,7 +371,7 @@ export function ThemeChromeBuilder({
         </div>
       </div>
 
-      {selectedTemplate && editingDraft ? (
+      {selectedTemplate && activeDraft ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Left Controls */}
           <div className="xl:col-span-5 bg-white rounded-2xl border border-[#252525]/15 p-5 space-y-5 max-h-[82vh] overflow-y-auto">
@@ -851,7 +883,7 @@ export function ThemeChromeBuilder({
                 <div className="space-y-2.5 pt-3 border-t border-[#252525]/10">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-bold text-[#000000] uppercase tracking-wider">
-                      3. Footer Columns ({ftr.columns.length})
+                      3. Footer Columns ({(ftr.columns || []).length})
                     </p>
                     <button
                       type="button"
@@ -881,7 +913,7 @@ export function ThemeChromeBuilder({
                     </button>
                   </div>
 
-                  {ftr.columns.map((col, colIdx) => (
+                  {(ftr.columns || []).map((col, colIdx) => (
                     <div
                       key={col.id}
                       className="p-3 rounded-xl bg-[#F7F5EF] border border-[#252525]/15 space-y-2"
@@ -1184,9 +1216,9 @@ export function ThemeChromeBuilder({
                 </span>
               </div>
 
-              <div className="bg-neutral-900/5">
+              <div className="bg-neutral-900/5 overflow-x-auto">
                 {isHeader && hdr ? (
-                  <div>
+                  <div className="min-w-[1040px]">
                     <SiteHeader
                       agencyName={hdr.companyName || "Nexora"}
                       headerConfig={hdr}
@@ -1200,7 +1232,7 @@ export function ThemeChromeBuilder({
                     </div>
                   </div>
                 ) : ftr ? (
-                  <div>
+                  <div className="min-w-[1040px]">
                     <div className="p-12 text-center text-xs text-[#252525]/55 bg-white">
                       Page Sections render seamlessly above Footer
                     </div>

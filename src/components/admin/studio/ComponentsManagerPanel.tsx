@@ -11,7 +11,6 @@ import {
   ArrowLeft,
   Package,
 } from "lucide-react";
-import { cn } from "@/lib/cn";
 import { parseJson } from "@/lib/json";
 import { createStudioNode } from "@/lib/studio/registry";
 import {
