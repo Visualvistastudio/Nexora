@@ -294,3 +294,34 @@ model AdminInvitation {
   revokedAt      DateTime?
   createdAt      DateTime  @default(now())
 }
+
+model CmsPage {
+  id             String   @id @default(cuid())
+  title          String
+  slug           String   @unique
+  routePath      String
+  pageType       String   @default("CUSTOM") // SYSTEM | CUSTOM
+  renderMode     String   @default("BUILDER_FULL") // DEFAULT | BUILDER_APPEND | BUILDER_FULL
+  elementsJson   String   @default("[]") // JSON BuilderSection[]
+  showInNav      Boolean  @default(false)
+  status         String   @default("DRAFT") // DRAFT | PUBLISHED
+  seoTitle       String   @default("")
+  seoDescription String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model CmsPlugin {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String   @default("")
+  category    String   @default("GENERAL") // EMAIL | PAGE_BUILDER | ANALYTICS | SEO | CUSTOM
+  version     String   @default("1.0.0")
+  author      String   @default("Nexora")
+  isBuiltIn   Boolean  @default(false)
+  enabled     Boolean  @default(false)
+  configJson  String   @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

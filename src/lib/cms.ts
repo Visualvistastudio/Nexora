@@ -10,6 +10,10 @@ import {
   DEFAULT_FAQS,
 } from "@/lib/default-data";
 import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
+import {
+  parseBuilderSections,
+  type ParsedCmsPage,
+} from "@/lib/page-builder";
 
 export interface ParsedService {
   id: string;
@@ -509,4 +513,55 @@ export async function getPublishedFaqs(placement?: string) {
     if (!placement) return mapped;
     return mapped.filter((faq) => faq.placements.includes(placement));
   }, fallback);
+}
+
+export async function getPublishedCmsPageBySlug(
+  slug: string
+): Promise<ParsedCmsPage | null> {
+  return withSafeDb(async () => {
+    const row = await prisma.cmsPage.findFirst({
+      where: { slug, status: "PUBLISHED" },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      routePath: row.routePath,
+      pageType: row.pageType === "SYSTEM" ? "SYSTEM" : "CUSTOM",
+      renderMode:
+        row.renderMode === "BUILDER_FULL"
+          ? "BUILDER_FULL"
+          : row.renderMode === "BUILDER_APPEND"
+          ? "BUILDER_APPEND"
+          : "DEFAULT",
+      sections: parseBuilderSections(row.elementsJson),
+      showInNav: row.showInNav,
+      status: row.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
+      seoTitle: row.seoTitle,
+      seoDescription: row.seoDescription,
+    };
+  }, null);
+}
+
+export async function getPublishedCustomCmsPages(): Promise<ParsedCmsPage[]> {
+  return withSafeDb(async () => {
+    const rows = await prisma.cmsPage.findMany({
+      where: { pageType: "CUSTOM", status: "PUBLISHED" },
+      orderBy: [{ createdAt: "desc" }],
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      routePath: row.routePath,
+      pageType: "CUSTOM",
+      renderMode: "BUILDER_FULL",
+      sections: parseBuilderSections(row.elementsJson),
+      showInNav: row.showInNav,
+      status: "PUBLISHED",
+      seoTitle: row.seoTitle,
+      seoDescription: row.seoDescription,
+    }));
+  }, []);
 }

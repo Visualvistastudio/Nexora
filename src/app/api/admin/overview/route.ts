@@ -11,6 +11,7 @@ import {
   DEFAULT_FAQS,
 } from "@/lib/default-data";
 import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
+import { sanitizePluginForClient } from "@/lib/plugins";
 
 export async function GET() {
   const session = await getAdminSession();
@@ -39,6 +40,8 @@ export async function GET() {
       events,
       adminUsers,
       adminInvitations,
+      pages,
+      pluginRows,
     ] = await Promise.all([
       prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }),
@@ -84,6 +87,12 @@ export async function GET() {
           createdAt: true,
         },
       }),
+      prisma.cmsPage.findMany({
+        orderBy: [{ pageType: "desc" }, { createdAt: "asc" }],
+      }),
+      prisma.cmsPlugin.findMany({
+        orderBy: [{ isBuiltIn: "desc" }, { createdAt: "asc" }],
+      }),
     ]);
 
     const eventSummary = events.reduce<Record<string, number>>((acc, ev) => {
@@ -106,6 +115,8 @@ export async function GET() {
       enquiries,
       adminUsers,
       adminInvitations,
+      pages,
+      plugins: pluginRows.map(sanitizePluginForClient),
       settings,
       analytics: {
         totalEvents: events.length,
@@ -129,6 +140,8 @@ export async function GET() {
       enquiries: [],
       adminUsers: [],
       adminInvitations: [],
+      pages: [],
+      plugins: [],
       settings: {
         ...DEFAULT_SITE_SETTINGS,
         socialLinks: JSON.stringify(DEFAULT_SITE_SETTINGS.socialLinks),

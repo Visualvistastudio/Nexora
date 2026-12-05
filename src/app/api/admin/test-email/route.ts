@@ -7,30 +7,37 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ transport: getEmailTransportStatus() });
+  return NextResponse.json({ transport: await getEmailTransportStatus() });
 }
 
-export async function POST() {
+export async function POST(req: Request) {
   const session = await getAdminSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const status = getEmailTransportStatus();
+  const body = (await req.json().catch(() => null)) as { to?: string } | null;
+  const status = await getEmailTransportStatus();
+  const targetEmail =
+    body?.to?.trim() || status.destinationEmail || "stackcodesign@gmail.com";
+
   const result = await sendEnquiryNotification({
     referenceCode: `NX-TEST-${new Date().getHours()}${new Date().getMinutes()}`,
     fullName: "Nexora SMTP Test",
-    email: status.destinationEmail,
+    email: targetEmail,
     company: "Nexora Studio Diagnostics",
     websiteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
     businessType: "Other",
     mainChallenge: "Email delivery verification",
-    servicesRequested: ["SMTP / Resend Test"],
-    conditionalDetails: { Transport: status.activeTransport },
+    servicesRequested: ["SMTP Plugin Test"],
+    conditionalDetails: {
+      Transport: status.activeTransport,
+      ConfigSource: status.source,
+    },
     projectDescription:
-      "Automated test notification triggered from /admin to verify enquiry email delivery.",
-    desiredOutcome: `Confirm inbox delivery to ${status.destinationEmail}`,
-    recipientEmail: status.destinationEmail,
+      "Automated test notification triggered from /admin to verify SMTP delivery.",
+    desiredOutcome: `Confirm inbox delivery to ${targetEmail}`,
+    recipientEmail: targetEmail,
   });
 
   return NextResponse.json(

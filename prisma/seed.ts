@@ -1,5 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import crypto from "crypto";
+import { SYSTEM_PAGE_DEFINITIONS } from "../src/lib/page-builder";
+import { BUILT_IN_PLUGINS } from "../src/lib/plugins";
 
 const prisma = new PrismaClient();
 
@@ -1773,6 +1775,43 @@ Replacing a vague 'Message us' box with a structured, thoughtful multi-step enqu
           status: "PUBLISHED",
         },
       ],
+    });
+  }
+
+  for (const def of SYSTEM_PAGE_DEFINITIONS) {
+    await prisma.cmsPage.upsert({
+      where: { slug: def.slug },
+      update: {},
+      create: {
+        title: def.title,
+        slug: def.slug,
+        routePath: def.routePath,
+        pageType: "SYSTEM",
+        renderMode: "DEFAULT",
+        elementsJson: "[]",
+        showInNav: false,
+        status: "PUBLISHED",
+        seoTitle: `${def.title} | Nexora`,
+        seoDescription: def.seoDescription,
+      },
+    });
+  }
+
+  for (const plugin of BUILT_IN_PLUGINS) {
+    await prisma.cmsPlugin.upsert({
+      where: { slug: plugin.slug },
+      update: {},
+      create: {
+        slug: plugin.slug,
+        name: plugin.name,
+        description: plugin.description,
+        category: plugin.category,
+        version: plugin.version,
+        author: plugin.author,
+        isBuiltIn: plugin.isBuiltIn,
+        enabled: plugin.defaultEnabled,
+        configJson: JSON.stringify(plugin.defaultConfig),
+      },
     });
   }
 

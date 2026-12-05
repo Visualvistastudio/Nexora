@@ -13,6 +13,7 @@ import {
   DEFAULT_FAQS,
 } from "@/lib/default-data";
 import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
+import { sanitizePluginForClient } from "@/lib/plugins";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,8 @@ async function loadAdminDashboardData(session: SessionPayload) {
       events,
       adminUsers,
       adminInvitations,
+      pages,
+      pluginRows,
     ] = await Promise.all([
       prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }),
@@ -82,6 +85,12 @@ async function loadAdminDashboardData(session: SessionPayload) {
           revokedAt: true,
           createdAt: true,
         },
+      }),
+      prisma.cmsPage.findMany({
+        orderBy: [{ pageType: "desc" }, { createdAt: "asc" }],
+      }),
+      prisma.cmsPlugin.findMany({
+        orderBy: [{ isBuiltIn: "desc" }, { createdAt: "asc" }],
       }),
     ]);
 
@@ -147,6 +156,12 @@ async function loadAdminDashboardData(session: SessionPayload) {
         revokedAt: inv.revokedAt ? inv.revokedAt.toISOString() : null,
         createdAt: inv.createdAt.toISOString(),
       })),
+      pages: pages.map((p) => ({
+        ...p,
+        createdAt: p.createdAt.toISOString(),
+        updatedAt: p.updatedAt.toISOString(),
+      })),
+      plugins: pluginRows.map(sanitizePluginForClient),
       settings: settings ? JSON.parse(JSON.stringify(settings)) : null,
       analytics: {
         totalEvents: events.length,
@@ -176,6 +191,8 @@ async function loadAdminDashboardData(session: SessionPayload) {
       enquiries: [],
       adminUsers: [],
       adminInvitations: [],
+      pages: [],
+      plugins: [],
       settings: JSON.parse(
         JSON.stringify({
           ...DEFAULT_SITE_SETTINGS,

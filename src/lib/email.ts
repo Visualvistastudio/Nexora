@@ -1,4 +1,6 @@
 import nodemailer from "nodemailer";
+import { prisma } from "@/lib/prisma";
+import type { SmtpPluginConfig } from "@/lib/plugins";
 
 interface EnquiryEmailPayload {
   referenceCode: string;
@@ -36,7 +38,20 @@ export interface EmailSendResult {
   detail: string;
 }
 
-function getSmtpConfig() {
+interface EffectiveMailConfig {
+  source: "PLUGIN" | "ENV";
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecure: boolean;
+  smtpUser: string;
+  smtpPass: string;
+  smtpFrom: string;
+  resendApiKey: string;
+  resendFrom: string;
+  destinationEmail: string;
+}
+
+function getEnvSmtpConfig(): EffectiveMailConfig {
   const smtpHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
   const parsedPort = Number(process.env.SMTP_PORT?.trim() || "465");
   const smtpPort =
@@ -55,28 +70,99 @@ function getSmtpConfig() {
     : rawPass;
   const smtpFrom =
     process.env.SMTP_FROM?.trim() || `Nexora Studio <${smtpUser}>`;
-
-  return { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass, smtpFrom };
-}
-
-export function getEmailTransportStatus() {
-  const { smtpHost, smtpPort, smtpUser, smtpPass } = getSmtpConfig();
-  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const resendApiKey = process.env.RESEND_API_KEY?.trim() || "";
+  const resendFrom =
+    process.env.RESEND_FROM_EMAIL?.trim() ||
+    "Nexora Studio <onboarding@resend.dev>";
+  const destinationEmail =
+    process.env.ENQUIRY_NOTIFICATION_EMAIL?.trim() ||
+    "stackcodesign@gmail.com";
 
   return {
-    smtpConfigured: Boolean(smtpPass && smtpUser),
+    source: "ENV",
     smtpHost,
     smtpPort,
+    smtpSecure,
     smtpUser,
-    resendConfigured: Boolean(resendKey),
-    activeTransport: smtpPass
+    smtpPass,
+    smtpFrom,
+    resendApiKey,
+    resendFrom,
+    destinationEmail,
+  };
+}
+
+async function resolveEffectiveMailConfig(): Promise<EffectiveMailConfig> {
+  const envCfg = getEnvSmtpConfig();
+  if (!process.env.DATABASE_URL) return envCfg;
+
+  try {
+    const plugin = await prisma.cmsPlugin.findUnique({
+      where: { slug: "nexora-smtp" },
+    });
+    if (!plugin || !plugin.enabled) return envCfg;
+
+    const cfg = JSON.parse(plugin.configJson || "{}") as Partial<SmtpPluginConfig>;
+    const rawPass = typeof cfg.smtpPass === "string" ? cfg.smtpPass.trim() : "";
+    const apiKey =
+      typeof cfg.resendApiKey === "string" ? cfg.resendApiKey.trim() : "";
+
+    if (!rawPass && !apiKey) return envCfg;
+
+    const smtpHost = cfg.smtpHost?.trim() || envCfg.smtpHost;
+    const smtpPort =
+      typeof cfg.smtpPort === "number" && cfg.smtpPort > 0
+        ? cfg.smtpPort
+        : envCfg.smtpPort;
+    const smtpSecure =
+      typeof cfg.smtpSecure === "boolean"
+        ? cfg.smtpSecure
+        : smtpPort === 465;
+    const smtpUser = cfg.smtpUser?.trim() || envCfg.smtpUser;
+    const smtpPass = smtpHost.toLowerCase().includes("gmail.com")
+      ? rawPass.replace(/\s+/g, "")
+      : rawPass;
+    const fromEmail = cfg.fromEmail?.trim() || smtpUser;
+    const fromName = cfg.fromName?.trim() || "Nexora Studio";
+    const smtpFrom = fromName ? `${fromName} <${fromEmail}>` : fromEmail;
+    const destinationEmail =
+      cfg.destinationEmail?.trim() || envCfg.destinationEmail;
+
+    return {
+      source: "PLUGIN",
+      smtpHost,
+      smtpPort,
+      smtpSecure,
+      smtpUser,
+      smtpPass,
+      smtpFrom,
+      resendApiKey: apiKey || envCfg.resendApiKey,
+      resendFrom: cfg.fromName && cfg.fromEmail
+        ? `${cfg.fromName} <${cfg.fromEmail}>`
+        : envCfg.resendFrom,
+      destinationEmail,
+    };
+  } catch {
+    return envCfg;
+  }
+}
+
+export async function getEmailTransportStatus() {
+  const cfg = await resolveEffectiveMailConfig();
+
+  return {
+    source: cfg.source,
+    smtpConfigured: Boolean(cfg.smtpPass && cfg.smtpUser),
+    smtpHost: cfg.smtpHost,
+    smtpPort: cfg.smtpPort,
+    smtpUser: cfg.smtpUser,
+    resendConfigured: Boolean(cfg.resendApiKey),
+    activeTransport: cfg.smtpPass
       ? ("SMTP" as const)
-      : resendKey
+      : cfg.resendApiKey
       ? ("RESEND" as const)
       : ("NONE" as const),
-    destinationEmail:
-      process.env.ENQUIRY_NOTIFICATION_EMAIL?.trim() ||
-      "stackcodesign@gmail.com",
+    destinationEmail: cfg.destinationEmail,
   };
 }
 
@@ -102,10 +188,18 @@ async function deliverEmail({
   html: string;
   text: string;
 }): Promise<EmailSendResult> {
-  const { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass, smtpFrom } =
-    getSmtpConfig();
+  const {
+    smtpHost,
+    smtpPort,
+    smtpSecure,
+    smtpUser,
+    smtpPass,
+    smtpFrom,
+    resendApiKey,
+    resendFrom,
+  } = await resolveEffectiveMailConfig();
 
-  // 1. Free SMTP transport (Gmail SMTP / Brevo SMTP / Zoho / custom SMTP)
+  // 1. Free SMTP transport (WordPress-style Plugin DB config or .env)
   if (smtpPass) {
     try {
       const transporter = nodemailer.createTransport({
@@ -144,22 +238,17 @@ async function deliverEmail({
     }
   }
 
-  // 2. Fallback to Resend API if RESEND_API_KEY is configured
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const fromEmail =
-    process.env.RESEND_FROM_EMAIL?.trim() ||
-    "Nexora Studio <onboarding@resend.dev>";
-
-  if (apiKey) {
+  // 2. Fallback to Resend API if resendApiKey is configured
+  if (resendApiKey) {
     try {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${resendApiKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: fromEmail,
+          from: resendFrom,
           to: [to],
           reply_to: replyTo || undefined,
           subject,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getAdminSession } from "@/lib/auth";
+import { getAdminSession, hashPassword } from "@/lib/auth";
 import { handleAdminMutationError } from "@/lib/api-errors";
 
 const ADMIN_USER_SELECT = {
@@ -15,6 +15,13 @@ const ADMIN_USER_SELECT = {
   lastLoginAt: true,
   createdAt: true,
 } as const;
+
+const createUserSchema = z.object({
+  email: z.string().trim().email("Valid email address is required."),
+  name: z.string().trim().min(2, "Full name must be at least 2 characters.").max(80),
+  password: z.string().min(8, "Password must be at least 8 characters.").max(128),
+  role: z.enum(["ADMIN", "EDITOR"]).default("ADMIN"),
+});
 
 const patchUserSchema = z.object({
   id: z.string().min(1),
@@ -38,6 +45,62 @@ export async function GET() {
   } catch (error) {
     console.error("Admin users list error:", error);
     return handleAdminMutationError(error, "Failed to load admin users.");
+  }
+}
+
+export async function POST(req: Request) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (session.role === "EDITOR") {
+    return NextResponse.json(
+      { error: "Only Owners and Admins can create admin accounts." },
+      { status: 403 }
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = createUserSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid admin user data." },
+      { status: 400 }
+    );
+  }
+
+  const email = parsed.data.email.toLowerCase();
+
+  try {
+    const existing = await prisma.adminUser.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (existing) {
+      return NextResponse.json(
+        { error: "An admin account with this email already exists." },
+        { status: 409 }
+      );
+    }
+
+    const user = await prisma.adminUser.create({
+      data: {
+        email,
+        name: parsed.data.name,
+        passwordHash: hashPassword(parsed.data.password),
+        role: parsed.data.role,
+        isActive: true,
+        invitedByEmail: session.email,
+        joinedAt: new Date(),
+        lastLoginAt: null,
+      },
+      select: ADMIN_USER_SELECT,
+    });
+
+    return NextResponse.json({ user }, { status: 201 });
+  } catch (error) {
+    console.error("Create admin user error:", error);
+    return handleAdminMutationError(error, "Failed to create admin user.");
   }
 }
 

@@ -9,6 +9,8 @@ import {
   DEFAULT_LEAD_MAGNETS,
   DEFAULT_FAQS,
 } from "@/lib/default-data";
+import { SYSTEM_PAGE_DEFINITIONS } from "@/lib/page-builder";
+import { BUILT_IN_PLUGINS } from "@/lib/plugins";
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -218,6 +220,46 @@ export async function seedDatabaseRecords(): Promise<void> {
       })),
     });
   }
+  await ensureBuiltInPagesAndPlugins();
+}
+
+export async function ensureBuiltInPagesAndPlugins(): Promise<void> {
+  for (const def of SYSTEM_PAGE_DEFINITIONS) {
+    await prisma.cmsPage.upsert({
+      where: { slug: def.slug },
+      update: {},
+      create: {
+        title: def.title,
+        slug: def.slug,
+        routePath: def.routePath,
+        pageType: "SYSTEM",
+        renderMode: "DEFAULT",
+        elementsJson: "[]",
+        showInNav: false,
+        status: "PUBLISHED",
+        seoTitle: `${def.title} | Nexora`,
+        seoDescription: def.seoDescription,
+      },
+    });
+  }
+
+  for (const plugin of BUILT_IN_PLUGINS) {
+    await prisma.cmsPlugin.upsert({
+      where: { slug: plugin.slug },
+      update: {},
+      create: {
+        slug: plugin.slug,
+        name: plugin.name,
+        description: plugin.description,
+        category: plugin.category,
+        version: plugin.version,
+        author: plugin.author,
+        isBuiltIn: plugin.isBuiltIn,
+        enabled: plugin.defaultEnabled,
+        configJson: JSON.stringify(plugin.defaultConfig),
+      },
+    });
+  }
 }
 
 export async function ensureDatabaseSeededIfEmpty(): Promise<void> {
@@ -229,6 +271,14 @@ export async function ensureDatabaseSeededIfEmpty(): Promise<void> {
       const count = await prisma.service.count();
       if (count === 0) {
         await seedDatabaseRecords();
+        return;
+      }
+      const [pageCount, pluginCount] = await Promise.all([
+        prisma.cmsPage.count(),
+        prisma.cmsPlugin.count(),
+      ]);
+      if (pageCount === 0 || pluginCount === 0) {
+        await ensureBuiltInPagesAndPlugins();
       }
     } catch {
       // Ignore if DB is read-only / unconfigured
