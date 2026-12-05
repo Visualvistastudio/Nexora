@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getSiteSettings } from "@/lib/cms";
 import { SectionEntrance } from "@/components/motion/MotionPrimitives";
 import { AgencyButton } from "@/components/ui/SitePrimitives";
+import { SystemPageWrapper } from "@/components/pages/SystemPageWrapper";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function TermsPage() {
     .filter((s) => s.trim().length > 0);
 
   return (
-    <>
+    <SystemPageWrapper slug="terms-and-conditions">
       <section className="bg-[#000000] text-white py-16 border-b border-white/10">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#D5F36A]">
@@ -47,6 +48,6 @@ export default async function TermsPage() {
           </div>
         </div>
       </SectionEntrance>
-    </>
+    </SystemPageWrapper>
   );
 }

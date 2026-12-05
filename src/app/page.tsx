@@ -39,6 +39,7 @@ import {
 import { SuccessMetricTicker } from "@/components/home/SuccessMetricTicker";
 import { FaqAccordion } from "@/components/home/FaqAccordion";
 import { LeadMagnetCard } from "@/components/home/LeadMagnetCard";
+import { SystemPageWrapper } from "@/components/pages/SystemPageWrapper";
 
 export const dynamic = "force-dynamic";
 
@@ -202,7 +203,7 @@ export default async function HomePage() {
   );
 
   return (
-    <>
+    <SystemPageWrapper slug="home">
       {/* 1. AUBERGINE HERO (PRD 8.2) */}
       <section className="bg-[#000000] text-white pt-16 pb-20 md:pt-24 md:pb-28 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -1008,6 +1009,6 @@ export default async function HomePage() {
           </ScrollReveal>
         </div>
       </SectionEntrance>
-    </>
+    </SystemPageWrapper>
   );
 }

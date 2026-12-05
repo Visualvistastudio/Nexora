@@ -4,6 +4,7 @@ import {
   getPublishedSolutions,
   getPublishedProjects,
   getPublishedArticles,
+  getPublishedCustomCmsPages,
 } from "@/lib/cms";
 import { getSafeSiteUrl } from "@/lib/site-url";
 
@@ -34,14 +35,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   let dynamicEntries: MetadataRoute.Sitemap = [];
   try {
-    const [services, solutions, projects, articles] = await Promise.all([
-      getPublishedServices(),
-      getPublishedSolutions(),
-      getPublishedProjects(false),
-      getPublishedArticles(),
-    ]);
+    const [services, solutions, projects, articles, customPages] =
+      await Promise.all([
+        getPublishedServices(),
+        getPublishedSolutions(),
+        getPublishedProjects(false),
+        getPublishedArticles(),
+        getPublishedCustomCmsPages(),
+      ]);
 
     dynamicEntries = [
+      ...customPages.map((p) => ({
+        url: `${baseUrl}${p.routePath}`,
+        lastModified: new Date(),
+        changeFrequency: "weekly" as const,
+        priority: 0.8,
+      })),
       ...services.map((s) => ({
         url: `${baseUrl}/services/${s.slug}`,
         lastModified: new Date(),

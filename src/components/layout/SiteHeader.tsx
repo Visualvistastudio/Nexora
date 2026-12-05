@@ -13,6 +13,7 @@ interface SiteHeaderProps {
   announcementEnabled?: boolean;
   announcementText?: string;
   announcementHref?: string;
+  extraLinks?: Array<{ label: string; href: string }>;
 }
 
 const NAV_LINKS = [
@@ -85,12 +86,19 @@ export function SiteHeader({
   announcementEnabled,
   announcementText,
   announcementHref,
+  extraLinks = [],
 }: SiteHeaderProps) {
   const pathname = usePathname();
   const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
   const [solutionsOpen, setSolutionsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const prefersReduced = useReducedMotion();
+
+  const navItems: Array<{
+    label: string;
+    href: string;
+    children?: Array<{ label: string; description: string; href: string }>;
+  }> = [...NAV_LINKS, ...extraLinks];
 
   const mobileOpen = openMenuPath === pathname;
 
@@ -152,7 +160,7 @@ export function SiteHeader({
             aria-label="Primary Navigation"
             className="hidden lg:flex items-center gap-1"
           >
-            {NAV_LINKS.map((item) => {
+            {navItems.map((item) => {
               const isActive =
                 item.href === "/"
                   ? pathname === "/"
@@ -354,6 +362,15 @@ export function SiteHeader({
               >
                 Contact
               </Link>
+              {extraLinks.map((extra) => (
+                <Link
+                  key={extra.href}
+                  href={extra.href}
+                  className="block px-4 py-3 rounded-xl text-[#D5F36A] hover:bg-white/[0.06] font-medium"
+                >
+                  {extra.label}
+                </Link>
+              ))}
               <div className="pt-3">
                 <Link
                   href="/start-a-project"

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ShoppingBag, Building2, ArrowUpRight } from "lucide-react";
 import { getPublishedSolutions } from "@/lib/cms";
 import { SectionEntrance, InteractiveBorder, HeadingReveal } from "@/components/motion/MotionPrimitives";
+import { SystemPageWrapper } from "@/components/pages/SystemPageWrapper";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function SolutionsIndexPage() {
   const solutions = await getPublishedSolutions();
 
   return (
-    <>
+    <SystemPageWrapper slug="solutions">
       <section className="bg-[#000000] text-white py-20 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
           <HeadingReveal immediate>
@@ -80,6 +81,6 @@ export default async function SolutionsIndexPage() {
           })}
         </div>
       </SectionEntrance>
-    </>
+    </SystemPageWrapper>
   );
 }

@@ -21,6 +21,8 @@ import {
   MailCheck,
   Send,
   Shield,
+  Wand2,
+  Plug,
 } from "lucide-react";
 import {
   AdminEnquiriesPanel,
@@ -36,10 +38,16 @@ import {
   type AdminUserRecord,
   type AdminInvitationRecord,
 } from "@/components/admin/AdminUsersPanel";
+import { AdminPagesManager } from "@/components/admin/AdminPagesManager";
+import type { CmsPageRow } from "@/components/admin/ElementorBuilder";
+import { AdminPluginsPanel } from "@/components/admin/AdminPluginsPanel";
+import type { SafeCmsPlugin } from "@/lib/plugins";
 import { cn } from "@/lib/cn";
 
 type AdminTab =
   | "overview"
+  | "pages"
+  | "plugins"
   | "enquiries"
   | ResourceType
   | "admins"
@@ -60,6 +68,8 @@ interface OverviewResponse {
   enquiries: EnquiryRecord[];
   adminUsers?: AdminUserRecord[];
   adminInvitations?: AdminInvitationRecord[];
+  pages?: CmsPageRow[];
+  plugins?: SafeCmsPlugin[];
   settings: Record<string, unknown> | null;
   analytics: {
     totalEvents: number;
@@ -80,6 +90,8 @@ const TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: "overview", label: "Overview & Analytics", icon: LayoutDashboard },
+  { id: "pages", label: "Pages (Elementor)", icon: Wand2 },
+  { id: "plugins", label: "Plugins & SMTP", icon: Plug },
   { id: "enquiries", label: "Enquiries (CRM)", icon: Inbox },
   { id: "projects", label: "Projects", icon: Briefcase },
   { id: "services", label: "Services", icon: Layers },
@@ -440,6 +452,22 @@ export function AdminDashboardClient({
           />
         ) : null}
 
+        {activeTab === "pages" ? (
+          <AdminPagesManager
+            pages={data.pages || []}
+            dbConnected={data.dbConnected}
+            onRefresh={refresh}
+          />
+        ) : null}
+
+        {activeTab === "plugins" ? (
+          <AdminPluginsPanel
+            plugins={data.plugins || []}
+            dbConnected={data.dbConnected}
+            onRefresh={refresh}
+          />
+        ) : null}
+
         {activeTab === "admins" ? (
           <AdminUsersPanel
             currentUser={data.user}
@@ -458,6 +486,8 @@ export function AdminDashboardClient({
         ) : null}
 
         {activeTab !== "overview" &&
+        activeTab !== "pages" &&
+        activeTab !== "plugins" &&
         activeTab !== "enquiries" &&
         activeTab !== "admins" &&
         activeTab !== "settings" ? (

@@ -93,9 +93,11 @@ export function AdminUsersPanel({
   dbConnected?: boolean;
   onRefresh: () => Promise<void>;
 }) {
+  const [addMode, setAddMode] = useState<"invite" | "direct">("invite");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
   const [inviteRole, setInviteRole] = useState<"ADMIN" | "EDITOR">("ADMIN");
+  const [directPassword, setDirectPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
@@ -128,6 +130,29 @@ export function AdminUsersPanel({
     setCopied(false);
 
     try {
+      if (addMode === "direct") {
+        const res = await fetch("/api/admin/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: inviteEmail,
+            name: inviteName,
+            password: directPassword,
+            role: inviteRole,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setErrorMsg(data.error || "Could not create admin account.");
+          return;
+        }
+        setInviteEmail("");
+        setInviteName("");
+        setDirectPassword("");
+        await onRefresh();
+        return;
+      }
+
       const res = await fetch("/api/admin/invitations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -270,19 +295,47 @@ export function AdminUsersPanel({
         </div>
       ) : null}
 
-      {/* Invite New Admin Card */}
+      {/* Invite / Create New Admin Card */}
       <div className="rounded-2xl border border-[#252525]/15 bg-white p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-display text-lg font-bold text-[#000000] flex items-center gap-2">
               <UserPlus className="w-5 h-5" />
-              <span>Invite a New Admin</span>
+              <span>Add or Invite Admin</span>
             </h3>
             <p className="text-xs sm:text-sm text-[#252525]/70 mt-1">
-              Invited members receive a private 7-day onboarding link to set their own
-              name and password before joining the dashboard.
+              Send a 7-day onboarding invitation link or add a new admin account
+              directly to the dashboard.
             </p>
           </div>
+          {canManageTeam && dbConnected ? (
+            <div className="flex items-center gap-1 bg-[#F7F5EF] p-1 rounded-full border border-[#252525]/15 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setAddMode("invite")}
+                className={cn(
+                  "px-3.5 py-1.5 rounded-full cursor-pointer",
+                  addMode === "invite"
+                    ? "bg-[#000000] text-[#D5F36A]"
+                    : "text-[#252525]/75"
+                )}
+              >
+                Invite via Link
+              </button>
+              <button
+                type="button"
+                onClick={() => setAddMode("direct")}
+                className={cn(
+                  "px-3.5 py-1.5 rounded-full cursor-pointer",
+                  addMode === "direct"
+                    ? "bg-[#000000] text-[#D5F36A]"
+                    : "text-[#252525]/75"
+                )}
+              >
+                Create Directly
+              </button>
+            </div>
+          ) : null}
         </div>
 
         {!dbConnected ? (
@@ -298,7 +351,7 @@ export function AdminUsersPanel({
             onSubmit={handleCreateInvite}
             className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
           >
-            <div className="md:col-span-5">
+            <div className={addMode === "direct" ? "md:col-span-3" : "md:col-span-5"}>
               <label className="block text-xs font-bold uppercase tracking-wider text-[#252525]/75 mb-1">
                 Email Address *
               </label>
@@ -313,16 +366,33 @@ export function AdminUsersPanel({
             </div>
             <div className="md:col-span-3">
               <label className="block text-xs font-bold uppercase tracking-wider text-[#252525]/75 mb-1">
-                Name (Optional)
+                {addMode === "direct" ? "Full Name *" : "Name (Optional)"}
               </label>
               <input
                 type="text"
+                required={addMode === "direct"}
                 value={inviteName}
                 onChange={(e) => setInviteName(e.target.value)}
                 placeholder="Full name"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#252525]/20 text-sm"
               />
             </div>
+            {addMode === "direct" ? (
+              <div className="md:col-span-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#252525]/75 mb-1">
+                  Password *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={directPassword}
+                  onChange={(e) => setDirectPassword(e.target.value)}
+                  placeholder="8+ chars"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#252525]/20 text-sm"
+                />
+              </div>
+            ) : null}
             <div className="md:col-span-2">
               <label className="block text-xs font-bold uppercase tracking-wider text-[#252525]/75 mb-1">
                 Role
@@ -344,7 +414,11 @@ export function AdminUsersPanel({
                 disabled={submitting}
                 className="w-full px-4 py-2.5 rounded-xl bg-[#000000] text-[#D5F36A] text-xs font-bold hover:bg-[#1A1A1A] cursor-pointer disabled:opacity-60"
               >
-                {submitting ? "Sending..." : "Send Invite"}
+                {submitting
+                  ? "Saving..."
+                  : addMode === "direct"
+                  ? "Add Admin"
+                  : "Send Invite"}
               </button>
             </div>
           </form>

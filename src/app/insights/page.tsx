@@ -7,6 +7,7 @@ import { SectionEntrance, HeadingReveal } from "@/components/motion/MotionPrimit
 import { AgencyButton } from "@/components/ui/SitePrimitives";
 import { InsightsBrowser } from "@/components/insights/InsightsClient";
 import { LeadMagnetCard } from "@/components/home/LeadMagnetCard";
+import { SystemPageWrapper } from "@/components/pages/SystemPageWrapper";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export default async function InsightsPage() {
   const featuredArticle = articles.find((a) => a.featured) || articles[0];
 
   return (
-    <>
+    <SystemPageWrapper slug="insights">
       <section className="bg-[#000000] text-white pt-16 pb-20 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
           <HeadingReveal immediate>
@@ -120,6 +121,6 @@ export default async function InsightsPage() {
           </AgencyButton>
         </div>
       </SectionEntrance>
-    </>
+    </SystemPageWrapper>
   );
 }

@@ -4,6 +4,7 @@ import { getPublishedProjects } from "@/lib/cms";
 import { SectionEntrance, HeadingReveal } from "@/components/motion/MotionPrimitives";
 import { AgencyButton } from "@/components/ui/SitePrimitives";
 import { WorkCatalogClient } from "@/components/work/WorkCatalogClient";
+import { SystemPageWrapper } from "@/components/pages/SystemPageWrapper";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function WorkPage() {
   const projects = await getPublishedProjects(false);
 
   return (
-    <>
+    <SystemPageWrapper slug="work">
       <section className="bg-[#000000] text-white pt-16 pb-20 md:pt-24 md:pb-24 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
           <HeadingReveal immediate>
@@ -55,6 +56,6 @@ export default async function WorkPage() {
           </AgencyButton>
         </div>
       </SectionEntrance>
-    </>
+    </SystemPageWrapper>
   );
 }

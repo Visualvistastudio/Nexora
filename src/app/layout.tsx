@@ -16,7 +16,7 @@ import { MotionProvider } from "@/components/motion/MotionPrimitives";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { AnalyticsAndConsent } from "@/components/analytics/CookieConsent";
-import { getSiteSettings } from "@/lib/cms";
+import { getSiteSettings, getPublishedCustomCmsPages } from "@/lib/cms";
 import { getSafeSiteUrl } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -88,6 +88,16 @@ export default async function RootLayout({
     };
   }
 
+  let customNavPages: Array<{ label: string; href: string }> = [];
+  try {
+    const customPages = await getPublishedCustomCmsPages();
+    customNavPages = customPages
+      .filter((p) => p.showInNav)
+      .map((p) => ({ label: p.title, href: p.routePath }));
+  } catch {
+    customNavPages = [];
+  }
+
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-white text-[#252525]">
@@ -103,6 +113,7 @@ export default async function RootLayout({
             announcementEnabled={settings.announcementEnabled}
             announcementText={settings.announcementText}
             announcementHref={settings.announcementHref}
+            extraLinks={customNavPages}
           />
           <main id="main-content" className="flex-1">
             {children}

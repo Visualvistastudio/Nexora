@@ -31,6 +31,7 @@ import {
   SectionHeader,
   ClassificationBadge,
 } from "@/components/ui/SitePrimitives";
+import { SystemPageWrapper } from "@/components/pages/SystemPageWrapper";
 
 export const dynamic = "force-dynamic";
 
@@ -145,7 +146,7 @@ export default async function AboutPage() {
     .filter((p) => p.trim().length > 0 && !p.startsWith("[Founder note:"));
 
   return (
-    <>
+    <SystemPageWrapper slug="about">
       {/* 1 & 2. Split Hero */}
       <section className="bg-[#000000] text-white pt-16 pb-20 md:pt-24 md:pb-28 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
@@ -543,6 +544,6 @@ export default async function AboutPage() {
           </AgencyButton>
         </div>
       </SectionEntrance>
-    </>
+    </SystemPageWrapper>
   );
 }

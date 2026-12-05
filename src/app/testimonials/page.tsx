@@ -14,6 +14,7 @@ import {
 } from "@/components/motion/MotionPrimitives";
 import { AgencyButton, ClassificationBadge } from "@/components/ui/SitePrimitives";
 import { TestimonialsBrowser } from "@/components/testimonials/TestimonialsClient";
+import { SystemPageWrapper } from "@/components/pages/SystemPageWrapper";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export default async function TestimonialsPage() {
   const featured = testimonials.filter((t) => t.featured);
 
   return (
-    <>
+    <SystemPageWrapper slug="testimonials">
       {/* Hero (PRD 14.2) */}
       <section className="bg-[#000000] text-white pt-16 pb-20 md:pt-24 md:pb-24 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
@@ -228,6 +229,6 @@ export default async function TestimonialsPage() {
           </AgencyButton>
         </div>
       </SectionEntrance>
-    </>
+    </SystemPageWrapper>
   );
 }
