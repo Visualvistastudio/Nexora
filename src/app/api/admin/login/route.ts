@@ -47,13 +47,41 @@ export async function POST(req: Request) {
         await ensureDatabaseSeededIfEmpty();
         const user = await prisma.adminUser.findUnique({ where: { email } });
         checkedDb = true;
-        if (user && verifyPassword(password, user.passwordHash)) {
-          authedUser = {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            role: user.role,
-          };
+        if (user) {
+          if (!user.isActive) {
+            return NextResponse.json(
+              {
+                error:
+                  "This admin account has been deactivated. Contact a workspace owner.",
+              },
+              { status: 403 }
+            );
+          }
+
+          const envEmail = (
+            process.env.ADMIN_EMAIL || "stackcodesign@gmail.com"
+          ).toLowerCase();
+          const envPassword = process.env.ADMIN_PASSWORD;
+          const matchesEnvOverride =
+            Boolean(envPassword) &&
+            safeTextEqual(email, envEmail) &&
+            safeTextEqual(password, envPassword || "");
+
+          if (verifyPassword(password, user.passwordHash) || matchesEnvOverride) {
+            await prisma.adminUser
+              .update({
+                where: { id: user.id },
+                data: { lastLoginAt: new Date() },
+              })
+              .catch(() => undefined);
+
+            authedUser = {
+              id: user.id,
+              email: user.email,
+              name: user.name,
+              role: user.role,
+            };
+          }
         }
       } catch {
         checkedDb = false;

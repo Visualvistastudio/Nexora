@@ -36,6 +36,8 @@ async function loadAdminDashboardData(session: SessionPayload) {
       enquiries,
       settings,
       events,
+      adminUsers,
+      adminInvitations,
     ] = await Promise.all([
       prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }),
@@ -52,7 +54,55 @@ async function loadAdminDashboardData(session: SessionPayload) {
         orderBy: [{ createdAt: "desc" }],
         take: 250,
       }),
+      prisma.adminUser.findMany({
+        orderBy: [{ joinedAt: "asc" }],
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          isActive: true,
+          invitedByEmail: true,
+          joinedAt: true,
+          lastLoginAt: true,
+          createdAt: true,
+        },
+      }),
+      prisma.adminInvitation.findMany({
+        orderBy: [{ createdAt: "desc" }],
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          invitedByEmail: true,
+          invitedByName: true,
+          expiresAt: true,
+          acceptedAt: true,
+          revokedAt: true,
+          createdAt: true,
+        },
+      }),
     ]);
+
+    // Refresh lastLoginAt for returning cookie sessions if inactive for >15 minutes.
+    const currentDbAdmin = adminUsers.find(
+      (u) => u.email.toLowerCase() === session.email.toLowerCase()
+    );
+    let updatedLastLoginAt: Date | null = null;
+    if (
+      currentDbAdmin &&
+      (!currentDbAdmin.lastLoginAt ||
+        Date.now() - currentDbAdmin.lastLoginAt.getTime() > 15 * 60 * 1000)
+    ) {
+      updatedLastLoginAt = new Date();
+      await prisma.adminUser
+        .update({
+          where: { id: currentDbAdmin.id },
+          data: { lastLoginAt: updatedLastLoginAt },
+        })
+        .catch(() => undefined);
+    }
 
     const eventSummary = events.reduce<Record<string, number>>((acc, ev) => {
       acc[ev.eventName] = (acc[ev.eventName] || 0) + 1;
@@ -61,7 +111,7 @@ async function loadAdminDashboardData(session: SessionPayload) {
 
     return {
       dbConnected: true,
-      user: { email: session.email, name: session.name },
+      user: { email: session.email, name: session.name, role: session.role },
       services: JSON.parse(JSON.stringify(services)),
       solutions: JSON.parse(JSON.stringify(solutions)),
       projects: JSON.parse(JSON.stringify(projects)),
@@ -75,6 +125,27 @@ async function loadAdminDashboardData(session: SessionPayload) {
         ...e,
         createdAt: e.createdAt.toISOString(),
         updatedAt: e.updatedAt.toISOString(),
+      })),
+      adminUsers: adminUsers.map((u) => {
+        const effectiveLastLogin =
+          updatedLastLoginAt && u.id === currentDbAdmin?.id
+            ? updatedLastLoginAt
+            : u.lastLoginAt;
+        return {
+          ...u,
+          joinedAt: u.joinedAt.toISOString(),
+          lastLoginAt: effectiveLastLogin
+            ? effectiveLastLogin.toISOString()
+            : null,
+          createdAt: u.createdAt.toISOString(),
+        };
+      }),
+      adminInvitations: adminInvitations.map((inv) => ({
+        ...inv,
+        expiresAt: inv.expiresAt.toISOString(),
+        acceptedAt: inv.acceptedAt ? inv.acceptedAt.toISOString() : null,
+        revokedAt: inv.revokedAt ? inv.revokedAt.toISOString() : null,
+        createdAt: inv.createdAt.toISOString(),
       })),
       settings: settings ? JSON.parse(JSON.stringify(settings)) : null,
       analytics: {
@@ -92,7 +163,7 @@ async function loadAdminDashboardData(session: SessionPayload) {
   } catch {
     return {
       dbConnected: false,
-      user: { email: session.email, name: session.name },
+      user: { email: session.email, name: session.name, role: session.role },
       services: JSON.parse(JSON.stringify(DEFAULT_SERVICES)),
       solutions: JSON.parse(JSON.stringify(DEFAULT_SOLUTIONS)),
       projects: JSON.parse(JSON.stringify(DEFAULT_PROJECTS)),
@@ -103,6 +174,8 @@ async function loadAdminDashboardData(session: SessionPayload) {
       faqs: JSON.parse(JSON.stringify(DEFAULT_FAQS)),
       metrics: [],
       enquiries: [],
+      adminUsers: [],
+      adminInvitations: [],
       settings: JSON.parse(
         JSON.stringify({
           ...DEFAULT_SITE_SETTINGS,

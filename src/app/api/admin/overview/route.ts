@@ -37,6 +37,8 @@ export async function GET() {
       enquiries,
       settings,
       events,
+      adminUsers,
+      adminInvitations,
     ] = await Promise.all([
       prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }),
@@ -52,6 +54,35 @@ export async function GET() {
       prisma.analyticsEvent.findMany({
         orderBy: [{ createdAt: "desc" }],
         take: 250,
+      }),
+      prisma.adminUser.findMany({
+        orderBy: [{ joinedAt: "asc" }],
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          isActive: true,
+          invitedByEmail: true,
+          joinedAt: true,
+          lastLoginAt: true,
+          createdAt: true,
+        },
+      }),
+      prisma.adminInvitation.findMany({
+        orderBy: [{ createdAt: "desc" }],
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          invitedByEmail: true,
+          invitedByName: true,
+          expiresAt: true,
+          acceptedAt: true,
+          revokedAt: true,
+          createdAt: true,
+        },
       }),
     ]);
 
@@ -73,6 +104,8 @@ export async function GET() {
       faqs,
       metrics,
       enquiries,
+      adminUsers,
+      adminInvitations,
       settings,
       analytics: {
         totalEvents: events.length,
@@ -94,6 +127,8 @@ export async function GET() {
       faqs: DEFAULT_FAQS,
       metrics: [],
       enquiries: [],
+      adminUsers: [],
+      adminInvitations: [],
       settings: {
         ...DEFAULT_SITE_SETTINGS,
         socialLinks: JSON.stringify(DEFAULT_SITE_SETTINGS.socialLinks),

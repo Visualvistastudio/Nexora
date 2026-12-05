@@ -141,9 +141,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error:
-            "Unable to deliver your enquiry because email transport is not configured on this server yet. Please email stackcodesign@gmail.com directly.",
-          emailDeliveryStatus: emailResult.status,
-          emailDeliveryDetail: emailResult.detail,
+            "Unable to deliver your enquiry right now. Please email stackcodesign@gmail.com directly.",
         },
         { status: 503 }
       );
@@ -154,9 +152,6 @@ export async function POST(req: Request) {
         success: true,
         referenceCode,
         destinationEmail,
-        emailDeliveryStatus: emailResult.status,
-        emailTransport: emailResult.transport,
-        emailDeliveryDetail: emailResult.detail,
         persistedToDb: Boolean(savedId),
       },
       { status: 201 }

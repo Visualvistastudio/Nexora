@@ -27,12 +27,13 @@ export async function seedDatabaseRecords(): Promise<void> {
 
   await prisma.adminUser.upsert({
     where: { email: adminEmail },
-    update: { name: "Nexora Admin" },
+    update: {},
     create: {
       email: adminEmail,
       name: "Nexora Admin",
       passwordHash: hashPassword(adminPassword),
-      role: "ADMIN",
+      role: "OWNER",
+      isActive: true,
     },
   });
 

@@ -17,12 +17,13 @@ async function main() {
   const adminPassword = process.env.ADMIN_PASSWORD || "nexora-admin-change-me";
   await prisma.adminUser.upsert({
     where: { email: adminEmail },
-    update: { name: "Nexora Admin" },
+    update: {},
     create: {
       email: adminEmail,
       name: "Nexora Admin",
       passwordHash: hashPassword(adminPassword),
-      role: "ADMIN",
+      role: "OWNER",
+      isActive: true,
     },
   });
 

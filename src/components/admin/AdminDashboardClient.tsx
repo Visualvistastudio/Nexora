@@ -20,6 +20,7 @@ import {
   ExternalLink,
   MailCheck,
   Send,
+  Shield,
 } from "lucide-react";
 import {
   AdminEnquiriesPanel,
@@ -30,17 +31,23 @@ import {
   type ResourceType,
 } from "@/components/admin/AdminContentManager";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
+import {
+  AdminUsersPanel,
+  type AdminUserRecord,
+  type AdminInvitationRecord,
+} from "@/components/admin/AdminUsersPanel";
 import { cn } from "@/lib/cn";
 
 type AdminTab =
   | "overview"
   | "enquiries"
   | ResourceType
+  | "admins"
   | "settings";
 
 interface OverviewResponse {
   dbConnected?: boolean;
-  user: { email: string; name: string };
+  user: { email: string; name: string; role?: string };
   services: Array<Record<string, unknown>>;
   solutions: Array<Record<string, unknown>>;
   projects: Array<Record<string, unknown>>;
@@ -51,6 +58,8 @@ interface OverviewResponse {
   faqs: Array<Record<string, unknown>>;
   metrics: Array<Record<string, unknown>>;
   enquiries: EnquiryRecord[];
+  adminUsers?: AdminUserRecord[];
+  adminInvitations?: AdminInvitationRecord[];
   settings: Record<string, unknown> | null;
   analytics: {
     totalEvents: number;
@@ -81,6 +90,7 @@ const TABS: Array<{
   { id: "articles", label: "Articles", icon: FileText },
   { id: "lead-magnets", label: "Lead Magnets", icon: Gift },
   { id: "faqs", label: "FAQs", icon: HelpCircle },
+  { id: "admins", label: "Admins & Invites", icon: Shield },
   { id: "settings", label: "Site Settings", icon: Settings },
 ];
 
@@ -287,48 +297,70 @@ export function AdminDashboardClient({
               ))}
             </div>
 
-            <div className="rounded-2xl border border-[#252525]/15 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <MailCheck className="w-5 h-5 text-[#000000]" />
-                  <h3 className="font-display text-lg font-bold text-[#000000]">
-                    SMTP &amp; Email Delivery Diagnostics
-                  </h3>
-                </div>
-                <p className="text-xs sm:text-sm text-[#252525]/75">
-                  Active transport:{" "}
-                  <strong className="text-[#000000]">
-                    {emailStatus?.activeTransport === "SMTP"
-                      ? `SMTP (${emailStatus.smtpHost}:${emailStatus.smtpPort} via ${emailStatus.smtpUser})`
-                      : emailStatus?.activeTransport === "RESEND"
-                      ? "Resend API"
-                      : "Not configured (set SMTP_PASS or RESEND_API_KEY)"}
-                  </strong>{" "}
-                  → Recipient:{" "}
-                  <strong className="text-[#000000]">
-                    {emailStatus?.destinationEmail || "stackcodesign@gmail.com"}
-                  </strong>
-                </p>
-                {testEmailResult ? (
-                  <p
-                    className={cn(
-                      "text-xs font-medium mt-1",
-                      testEmailResult.ok ? "text-emerald-700" : "text-red-700"
-                    )}
-                  >
-                    {testEmailResult.message}
+            <div className="rounded-2xl border border-[#252525]/15 bg-white p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <MailCheck className="w-5 h-5 text-[#000000]" />
+                    <h3 className="font-display text-lg font-bold text-[#000000]">
+                      SMTP &amp; Email Delivery Diagnostics
+                    </h3>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#252525]/75">
+                    Active transport:{" "}
+                    <strong className="text-[#000000]">
+                      {emailStatus?.activeTransport === "SMTP"
+                        ? `SMTP (${emailStatus.smtpHost}:${emailStatus.smtpPort} via ${emailStatus.smtpUser})`
+                        : emailStatus?.activeTransport === "RESEND"
+                        ? "Resend API"
+                        : "Not configured (set SMTP_PASS or RESEND_API_KEY)"}
+                    </strong>{" "}
+                    → Recipient:{" "}
+                    <strong className="text-[#000000]">
+                      {emailStatus?.destinationEmail || "stackcodesign@gmail.com"}
+                    </strong>
                   </p>
-                ) : null}
+                  {testEmailResult ? (
+                    <p
+                      className={cn(
+                        "text-xs font-medium mt-1",
+                        testEmailResult.ok ? "text-emerald-700" : "text-red-700"
+                      )}
+                    >
+                      {testEmailResult.message}
+                    </p>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  disabled={testingEmail}
+                  onClick={sendTestEmail}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{testingEmail ? "Sending..." : "Send Test Email"}</span>
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={testingEmail}
-                onClick={sendTestEmail}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#000000] text-[#D5F36A] text-xs font-bold shrink-0 cursor-pointer disabled:opacity-60"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>{testingEmail ? "Sending..." : "Send Test Email"}</span>
-              </button>
+              {emailStatus && emailStatus.activeTransport === "NONE" ? (
+                <div className="p-4 rounded-xl bg-[#F7F5EF] border border-[#252525]/15 text-xs text-[#252525]/85 space-y-1.5">
+                  <p className="font-bold text-[#000000]">
+                    Free SMTP Quick Setup (Gmail — 500 emails/day free):
+                  </p>
+                  <p>
+                    1. Enable 2-Step Verification on{" "}
+                    <strong>stackcodesign@gmail.com</strong> → create a 16-character
+                    App Password at{" "}
+                    <code className="font-mono">myaccount.google.com/apppasswords</code>.
+                  </p>
+                  <p>
+                    2. Set <code className="font-mono">SMTP_HOST=&quot;smtp.gmail.com&quot;</code>,{" "}
+                    <code className="font-mono">SMTP_PORT=&quot;465&quot;</code>,{" "}
+                    <code className="font-mono">SMTP_SECURE=&quot;true&quot;</code>,{" "}
+                    <code className="font-mono">SMTP_USER=&quot;stackcodesign@gmail.com&quot;</code>, and{" "}
+                    <code className="font-mono">SMTP_PASS</code> in your environment variables, then redeploy.
+                  </p>
+                </div>
+              ) : null}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -408,6 +440,16 @@ export function AdminDashboardClient({
           />
         ) : null}
 
+        {activeTab === "admins" ? (
+          <AdminUsersPanel
+            currentUser={data.user}
+            users={data.adminUsers || []}
+            invitations={data.adminInvitations || []}
+            dbConnected={data.dbConnected}
+            onRefresh={refresh}
+          />
+        ) : null}
+
         {activeTab === "settings" ? (
           <AdminSettingsPanel
             settings={data.settings as never}
@@ -417,6 +459,7 @@ export function AdminDashboardClient({
 
         {activeTab !== "overview" &&
         activeTab !== "enquiries" &&
+        activeTab !== "admins" &&
         activeTab !== "settings" ? (
           <AdminContentManager
             resource={activeTab}

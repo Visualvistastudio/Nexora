@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { prisma } from "@/lib/prisma";
 
 const SESSION_COOKIE_NAME = "nexora_admin_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -76,10 +77,41 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
   }
 }
 
+export function hashInviteToken(token: string): string {
+  return crypto.createHash("sha256").update(token.trim()).digest("hex");
+}
+
+export function generateInviteToken(): string {
+  return `nxinv_${crypto.randomBytes(24).toString("base64url")}`;
+}
+
 export async function getAdminSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  const session = verifySessionToken(token);
+  if (!session) return null;
+
+  if (process.env.DATABASE_URL && session.userId !== "env-admin") {
+    try {
+      const dbUser = await prisma.adminUser.findUnique({
+        where: { email: session.email },
+        select: { id: true, name: true, role: true, isActive: true },
+      });
+      if (!dbUser || !dbUser.isActive) {
+        return null;
+      }
+      return {
+        ...session,
+        userId: dbUser.id,
+        name: dbUser.name,
+        role: dbUser.role,
+      };
+    } catch {
+      // Keep fallback session active when DB is unavailable / uninitialized
+    }
+  }
+
+  return session;
 }
 
 export { SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS };

@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { Mail, ArrowUpRight, Lock } from "lucide-react";
+import { Mail, ArrowUpRight } from "lucide-react";
 import { NexoraLogo } from "@/components/layout/SiteHeader";
 import type { ParsedSiteSettings } from "@/lib/cms";
 
@@ -186,13 +186,6 @@ export function SiteFooter({ settings }: { settings: ParsedSiteSettings }) {
             </Link>
             <Link href="/cookie-policy" className="hover:text-white transition-colors">
               Cookie Policy
-            </Link>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1 hover:text-[#D5F36A] transition-colors"
-            >
-              <Lock className="w-3 h-3" />
-              <span>CMS</span>
             </Link>
           </div>
         </div>

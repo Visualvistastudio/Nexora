@@ -20,21 +20,47 @@ interface EnquiryEmailPayload {
   recipientEmail?: string;
 }
 
+export interface AdminInvitationEmailPayload {
+  recipientEmail: string;
+  recipientName: string;
+  invitedByName: string;
+  invitedByEmail: string;
+  role: string;
+  inviteUrl: string;
+  expiresAt: Date;
+}
+
 export interface EmailSendResult {
   status: "SENT" | "SKIPPED_NO_KEY" | "FAILED";
   transport: "SMTP" | "RESEND" | "NONE";
   detail: string;
 }
 
-export function getEmailTransportStatus() {
-  const smtpPass =
-    process.env.SMTP_PASS?.trim() || process.env.GMAIL_APP_PASSWORD?.trim();
+function getSmtpConfig() {
+  const smtpHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+  const parsedPort = Number(process.env.SMTP_PORT?.trim() || "465");
+  const smtpPort =
+    Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 465;
+  const rawSecure = process.env.SMTP_SECURE?.trim().toLowerCase();
+  const smtpSecure = rawSecure ? rawSecure === "true" : smtpPort === 465;
   const smtpUser =
     process.env.SMTP_USER?.trim() ||
     process.env.ENQUIRY_NOTIFICATION_EMAIL?.trim() ||
     "stackcodesign@gmail.com";
-  const smtpHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
-  const smtpPort = Number(process.env.SMTP_PORT?.trim() || "465");
+  const rawPass =
+    process.env.SMTP_PASS?.trim() || process.env.GMAIL_APP_PASSWORD?.trim() || "";
+  // Gmail presents 16-char App Passwords with spaces; strip whitespace automatically for Gmail SMTP.
+  const smtpPass = smtpHost.toLowerCase().includes("gmail.com")
+    ? rawPass.replace(/\s+/g, "")
+    : rawPass;
+  const smtpFrom =
+    process.env.SMTP_FROM?.trim() || `Nexora Studio <${smtpUser}>`;
+
+  return { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass, smtpFrom };
+}
+
+export function getEmailTransportStatus() {
+  const { smtpHost, smtpPort, smtpUser, smtpPass } = getSmtpConfig();
   const resendKey = process.env.RESEND_API_KEY?.trim();
 
   return {
@@ -63,7 +89,131 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function buildEmailContent(payload: EnquiryEmailPayload, destination: string) {
+async function deliverEmail({
+  to,
+  replyTo,
+  subject,
+  html,
+  text,
+}: {
+  to: string;
+  replyTo?: string;
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<EmailSendResult> {
+  const { smtpHost, smtpPort, smtpSecure, smtpUser, smtpPass, smtpFrom } =
+    getSmtpConfig();
+
+  // 1. Free SMTP transport (Gmail SMTP / Brevo SMTP / Zoho / custom SMTP)
+  if (smtpPass) {
+    try {
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpSecure,
+        auth: {
+          user: smtpUser,
+          pass: smtpPass,
+        },
+      });
+
+      const info = await transporter.sendMail({
+        from: smtpFrom,
+        to,
+        replyTo: replyTo || undefined,
+        subject,
+        html,
+        text,
+      });
+
+      return {
+        status: "SENT",
+        transport: "SMTP",
+        detail: `Delivered via SMTP (${smtpHost}:${smtpPort}) to ${to} (Message ID: ${info.messageId})`,
+      };
+    } catch (error) {
+      return {
+        status: "FAILED",
+        transport: "SMTP",
+        detail:
+          error instanceof Error
+            ? `SMTP error (${smtpHost}:${smtpPort}): ${error.message}`
+            : "Unknown SMTP delivery error",
+      };
+    }
+  }
+
+  // 2. Fallback to Resend API if RESEND_API_KEY is configured
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL?.trim() ||
+    "Nexora Studio <onboarding@resend.dev>";
+
+  if (apiKey) {
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [to],
+          reply_to: replyTo || undefined,
+          subject,
+          html,
+          text,
+        }),
+      });
+
+      const data = (await response.json().catch(() => ({}))) as {
+        id?: string;
+        message?: string;
+      };
+
+      if (!response.ok) {
+        return {
+          status: "FAILED",
+          transport: "RESEND",
+          detail: data?.message || `Resend returned HTTP ${response.status}`,
+        };
+      }
+
+      return {
+        status: "SENT",
+        transport: "RESEND",
+        detail: data?.id
+          ? `Dispatched via Resend to ${to} (Resend ID: ${data.id})`
+          : `Dispatched via Resend to ${to}`,
+      };
+    } catch (error) {
+      return {
+        status: "FAILED",
+        transport: "RESEND",
+        detail:
+          error instanceof Error
+            ? error.message
+            : "Unknown Resend transport error",
+      };
+    }
+  }
+
+  console.info(
+    `[Nexora Email Fallback] No mail transport credentials configured. Intended recipient: ${to}\n${text}`
+  );
+  return {
+    status: "SKIPPED_NO_KEY",
+    transport: "NONE",
+    detail: `No SMTP_PASS or RESEND_API_KEY configured in server environment variables for ${to}.`,
+  };
+}
+
+function buildEnquiryEmailContent(
+  payload: EnquiryEmailPayload,
+  destination: string
+) {
   const subject = `[Nexora Enquiry ${payload.referenceCode}] ${payload.company} — ${payload.businessType}`;
 
   const conditionalEntries = Object.entries(payload.conditionalDetails || {})
@@ -138,123 +288,61 @@ export async function sendEnquiryNotification(
     process.env.ENQUIRY_NOTIFICATION_EMAIL ||
     "stackcodesign@gmail.com";
 
-  const { subject, html, text } = buildEmailContent(payload, destination);
+  const { subject, html, text } = buildEnquiryEmailContent(payload, destination);
+  return deliverEmail({
+    to: destination,
+    replyTo: payload.email,
+    subject,
+    html,
+    text,
+  });
+}
 
-  // 1. Prefer SMTP (Nodemailer / Gmail SMTP) when SMTP_PASS or GMAIL_APP_PASSWORD is set
-  const smtpPass =
-    process.env.SMTP_PASS?.trim() || process.env.GMAIL_APP_PASSWORD?.trim();
-  const smtpUser =
-    process.env.SMTP_USER?.trim() || "stackcodesign@gmail.com";
-  const smtpHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
-  const smtpPort = Number(process.env.SMTP_PORT?.trim() || "465");
-  const smtpSecure =
-    process.env.SMTP_SECURE !== undefined
-      ? process.env.SMTP_SECURE === "true"
-      : smtpPort === 465;
-  const smtpFrom =
-    process.env.SMTP_FROM?.trim() || `Nexora Studio <${smtpUser}>`;
+export async function sendAdminInvitationEmail(
+  payload: AdminInvitationEmailPayload
+): Promise<EmailSendResult> {
+  const greetingName = payload.recipientName?.trim() || "there";
+  const expiryLabel = payload.expiresAt.toUTCString();
+  const subject = "You're invited to join Nexora Studio CMS";
 
-  if (smtpPass) {
-    try {
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpSecure,
-        auth: {
-          user: smtpUser,
-          pass: smtpPass,
-        },
-      });
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;background:#F7F5EF;padding:28px;color:#252525;">
+      <div style="background:#000000;color:#FFFFFF;padding:24px;border-radius:12px;">
+        <p style="margin:0 0 6px;font-size:12px;letter-spacing:0.12em;color:#D5F36A;text-transform:uppercase;">Nexora Admin Invitation</p>
+        <h1 style="margin:0;font-size:22px;line-height:1.3;">Join Nexora Studio CMS as ${escapeHtml(payload.role)}</h1>
+      </div>
+      <div style="background:#FFFFFF;margin-top:20px;padding:24px;border:1px solid #25252522;border-radius:12px;font-size:14px;line-height:1.6;">
+        <p style="margin-top:0;">Hi ${escapeHtml(greetingName)},</p>
+        <p><strong>${escapeHtml(payload.invitedByName || payload.invitedByEmail)}</strong> invited you to collaborate in the Nexora Admin Dashboard.</p>
+        <p style="margin:24px 0;">
+          <a href="${escapeHtml(payload.inviteUrl)}" style="display:inline-block;background:#D5F36A;color:#000000;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:999px;">
+            Accept Invitation &amp; Set Password
+          </a>
+        </p>
+        <p style="font-size:12px;color:#555555;">Or copy and paste this link into your browser:<br />
+          <span style="word-break:break-all;color:#000000;">${escapeHtml(payload.inviteUrl)}</span>
+        </p>
+        <p style="font-size:12px;color:#555555;margin-bottom:0;">This invitation expires on ${escapeHtml(expiryLabel)}.</p>
+      </div>
+    </div>
+  `;
 
-      const info = await transporter.sendMail({
-        from: smtpFrom,
-        to: destination,
-        replyTo: payload.email,
-        subject,
-        html,
-        text,
-      });
+  const text = [
+    `Hi ${greetingName},`,
+    "",
+    `${payload.invitedByName || payload.invitedByEmail} invited you to join Nexora Studio CMS as ${payload.role}.`,
+    "",
+    "Accept your invitation and set your password:",
+    payload.inviteUrl,
+    "",
+    `Expires: ${expiryLabel}`,
+  ].join("\n");
 
-      return {
-        status: "SENT",
-        transport: "SMTP",
-        detail: `Delivered via SMTP (${smtpHost}:${smtpPort}) to ${destination} (Message ID: ${info.messageId})`,
-      };
-    } catch (error) {
-      return {
-        status: "FAILED",
-        transport: "SMTP",
-        detail:
-          error instanceof Error
-            ? `SMTP error (${smtpHost}:${smtpPort}): ${error.message}`
-            : "Unknown SMTP delivery error",
-      };
-    }
-  }
-
-  // 2. Fallback to Resend API if RESEND_API_KEY is configured
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const fromEmail =
-    process.env.RESEND_FROM_EMAIL?.trim() ||
-    "Nexora Agency <onboarding@resend.dev>";
-
-  if (apiKey) {
-    try {
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [destination],
-          reply_to: payload.email,
-          subject,
-          html,
-          text,
-        }),
-      });
-
-      const data = (await response.json().catch(() => ({}))) as {
-        id?: string;
-        message?: string;
-      };
-
-      if (!response.ok) {
-        return {
-          status: "FAILED",
-          transport: "RESEND",
-          detail: data?.message || `Resend returned HTTP ${response.status}`,
-        };
-      }
-
-      return {
-        status: "SENT",
-        transport: "RESEND",
-        detail: data?.id
-          ? `Dispatched via Resend to ${destination} (Resend ID: ${data.id})`
-          : `Dispatched via Resend to ${destination}`,
-      };
-    } catch (error) {
-      return {
-        status: "FAILED",
-        transport: "RESEND",
-        detail:
-          error instanceof Error
-            ? error.message
-            : "Unknown Resend transport error",
-      };
-    }
-  }
-
-  // 3. Neither SMTP_PASS nor RESEND_API_KEY configured
-  console.info(
-    `[Nexora Email Fallback] Neither SMTP_PASS nor RESEND_API_KEY is configured. Intended recipient: ${destination}\n${text}`
-  );
-  return {
-    status: "SKIPPED_NO_KEY",
-    transport: "NONE",
-    detail: `No SMTP_PASS (Gmail App Password) or RESEND_API_KEY set in environment variables for ${destination}.`,
-  };
+  return deliverEmail({
+    to: payload.recipientEmail,
+    replyTo: payload.invitedByEmail,
+    subject,
+    html,
+    text,
+  });
 }

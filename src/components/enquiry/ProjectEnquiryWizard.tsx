@@ -162,8 +162,6 @@ export function ProjectEnquiryWizard({
   const [submittedResult, setSubmittedResult] = useState<{
     referenceCode: string;
     destinationEmail: string;
-    emailDeliveryStatus: string;
-    emailDeliveryDetail?: string;
   } | null>(null);
 
   const markStarted = () => {
@@ -360,8 +358,6 @@ export function ProjectEnquiryWizard({
       setSubmittedResult({
         referenceCode: data.referenceCode,
         destinationEmail: data.destinationEmail || notificationEmail,
-        emailDeliveryStatus: data.emailDeliveryStatus,
-        emailDeliveryDetail: data.emailDeliveryDetail,
       });
     } catch {
       setSubmitError(
@@ -397,14 +393,6 @@ export function ProjectEnquiryWizard({
             </strong>
             .
           </p>
-          {submittedResult.emailDeliveryStatus !== "SENT" ? (
-            <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 max-w-lg mx-auto">
-              Saved in CMS ({submittedResult.referenceCode}). Live email forwarding
-              requires <code className="font-mono font-bold">SMTP_PASS</code> or{" "}
-              <code className="font-mono font-bold">RESEND_API_KEY</code> in
-              server environment variables.
-            </p>
-          ) : null}
         </div>
         <div className="rounded-2xl border border-[#252525]/15 bg-[#F7F5EF] p-5 max-w-lg mx-auto text-left text-sm space-y-2">
           <p className="font-bold text-[#000000]">What happens next?</p>
