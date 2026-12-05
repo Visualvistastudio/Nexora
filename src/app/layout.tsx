@@ -16,7 +16,16 @@ import { MotionProvider } from "@/components/motion/MotionPrimitives";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { AnalyticsAndConsent } from "@/components/analytics/CookieConsent";
-import { getSiteSettings, getPublishedCustomCmsPages } from "@/lib/cms";
+import {
+  getSiteSettings,
+  getPublishedCustomCmsPages,
+  getPublishedThemeChrome,
+} from "@/lib/cms";
+import {
+  DEFAULT_FOOTER_CONFIG,
+  DEFAULT_HEADER_CONFIG,
+  DEFAULT_PRIMARY_MENU_ITEMS,
+} from "@/lib/studio/theme-defaults";
 import { getSafeSiteUrl } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -98,6 +107,25 @@ export default async function RootLayout({
     customNavPages = [];
   }
 
+  let themeChrome = {
+    header: DEFAULT_HEADER_CONFIG,
+    footer: DEFAULT_FOOTER_CONFIG,
+    menusBySlug: { "primary-navigation": DEFAULT_PRIMARY_MENU_ITEMS } as Record<
+      string,
+      typeof DEFAULT_PRIMARY_MENU_ITEMS
+    >,
+  };
+  try {
+    themeChrome = await getPublishedThemeChrome("/");
+  } catch {
+    // Keep clean defaults when database is unavailable
+  }
+
+  const headerMenu =
+    themeChrome.menusBySlug[themeChrome.header.menuSlug] ||
+    themeChrome.menusBySlug["primary-navigation"] ||
+    DEFAULT_PRIMARY_MENU_ITEMS;
+
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-white text-[#252525]">
@@ -114,11 +142,17 @@ export default async function RootLayout({
             announcementText={settings.announcementText}
             announcementHref={settings.announcementHref}
             extraLinks={customNavPages}
+            headerConfig={themeChrome.header}
+            menuItems={headerMenu}
           />
           <main id="main-content" className="flex-1">
             {children}
           </main>
-          <SiteFooter settings={settings} />
+          <SiteFooter
+            settings={settings}
+            footerConfig={themeChrome.footer}
+            menusBySlug={themeChrome.menusBySlug}
+          />
           <AnalyticsAndConsent gaId={process.env.NEXT_PUBLIC_GA_ID} />
         </MotionProvider>
       </body>

@@ -15,6 +15,19 @@ import {
   type ParsedCmsPage,
 } from "@/lib/page-builder";
 import { resolveStudioDocument } from "@/lib/studio/convert";
+import {
+  DEFAULT_FOOTER_CONFIG,
+  DEFAULT_HEADER_CONFIG,
+  DEFAULT_PRIMARY_MENU_ITEMS,
+  matchesThemeConditions,
+} from "@/lib/studio/theme-defaults";
+import type {
+  BuilderComponentRecord,
+  FooterConfig,
+  HeaderConfig,
+  NavMenuItem,
+  ThemeCondition,
+} from "@/lib/studio/theme-types";
 
 export interface ParsedService {
   id: string;
@@ -625,17 +638,119 @@ export async function getPublishedCustomCmsPages(): Promise<ParsedCmsPage[]> {
   }, []);
 }
 
+export async function getPublishedBuilderComponentsMap(): Promise<
+  Record<string, BuilderComponentRecord>
+> {
+  return withSafeDb(async () => {
+    const rows = await prisma.builderComponent.findMany({
+      where: { status: "PUBLISHED" },
+    });
+    const map: Record<string, BuilderComponentRecord> = {};
+    for (const row of rows) {
+      map[row.id] = {
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        category: row.category,
+        description: row.description,
+        masterNode: parseJson(row.masterNodeJson, {
+          id: "fallback",
+          type: "card",
+          name: row.name,
+          content: {},
+          styles: {},
+          children: [],
+        }),
+        exposedProps: parseJson(row.exposedPropsJson, []),
+        variants: parseJson(row.variantsJson, []),
+        status: row.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
+      };
+    }
+    return map;
+  }, {});
+}
+
+export async function getPublishedThemeChrome(pathname = "/"): Promise<{
+  header: HeaderConfig;
+  footer: FooterConfig;
+  menusBySlug: Record<string, NavMenuItem[]>;
+}> {
+  const defaultMenus = { "primary-navigation": DEFAULT_PRIMARY_MENU_ITEMS };
+  return withSafeDb(async () => {
+    const [templates, menus] = await Promise.all([
+      prisma.builderTemplate.findMany({
+        where: { status: "PUBLISHED" },
+        orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+      }),
+      prisma.navMenu.findMany(),
+    ]);
+
+    const menusBySlug: Record<string, NavMenuItem[]> = { ...defaultMenus };
+    for (const m of menus) {
+      menusBySlug[m.slug] = parseJson<NavMenuItem[]>(m.itemsJson, []);
+    }
+
+    const headerCandidates = templates.filter((t) => t.type === "HEADER");
+    const matchedHeader =
+      headerCandidates.find((t) =>
+        matchesThemeConditions(
+          parseJson<ThemeCondition[]>(t.conditionsJson, []),
+          pathname,
+          t.isDefault
+        )
+      ) || headerCandidates.find((t) => t.isDefault);
+
+    const footerCandidates = templates.filter((t) => t.type === "FOOTER");
+    const matchedFooter =
+      footerCandidates.find((t) =>
+        matchesThemeConditions(
+          parseJson<ThemeCondition[]>(t.conditionsJson, []),
+          pathname,
+          t.isDefault
+        )
+      ) || footerCandidates.find((t) => t.isDefault);
+
+    const header: HeaderConfig = matchedHeader
+      ? {
+          ...DEFAULT_HEADER_CONFIG,
+          ...parseJson<Partial<HeaderConfig>>(
+            matchedHeader.publishedConfigJson,
+            {}
+          ),
+        }
+      : DEFAULT_HEADER_CONFIG;
+
+    const footer: FooterConfig = matchedFooter
+      ? {
+          ...DEFAULT_FOOTER_CONFIG,
+          ...parseJson<Partial<FooterConfig>>(
+            matchedFooter.publishedConfigJson,
+            {}
+          ),
+        }
+      : DEFAULT_FOOTER_CONFIG;
+
+    return { header, footer, menusBySlug };
+  }, {
+    header: DEFAULT_HEADER_CONFIG,
+    footer: DEFAULT_FOOTER_CONFIG,
+    menusBySlug: defaultMenus,
+  });
+}
+
 export async function getElementorLiveContext() {
-  const [settings, services, projects] = await Promise.all([
+  const [settings, services, projects, componentsMap] = await Promise.all([
     getSiteSettings(),
     getPublishedServices(),
     getPublishedProjects(false),
+    getPublishedBuilderComponentsMap(),
   ]);
 
   return {
     budgetOptions: settings.budgetOptions,
     timelineOptions: settings.timelineOptions,
     notificationEmail: settings.notificationEmail,
+    componentsMap,
     services: services.map((s) => ({
       slug: s.slug,
       name: s.name,

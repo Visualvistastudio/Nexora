@@ -32,11 +32,13 @@ import type {
   BuilderWidget,
   BuilderWidgetType,
 } from "@/lib/page-builder";
+import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
 
 export interface ElementorLiveContext {
   budgetOptions?: string[];
   timelineOptions?: string[];
   notificationEmail?: string;
+  componentsMap?: Record<string, BuilderComponentRecord>;
   services?: Array<{
     slug: string;
     name: string;

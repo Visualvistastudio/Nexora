@@ -3,6 +3,7 @@ import type {
   BuilderWidget,
   BuilderWidgetStyle,
 } from "@/lib/page-builder";
+import { DEFAULT_PROJECTS } from "@/lib/default-data";
 import { makeNodeId } from "@/lib/studio/tree";
 import type {
   StudioDocument,
@@ -134,6 +135,95 @@ export function v1WidgetToStudioNode(widget: BuilderWidget): StudioNode {
         gap: 24,
       },
       children: childCards,
+    };
+  }
+
+  if (widget.type === "projects-grid") {
+    const limit = Math.max(1, Math.min(6, Number(widget.content?.limit || 3)));
+    const projects = DEFAULT_PROJECTS.slice(0, limit);
+    const projectCards: StudioNode[] = projects.map((proj) => ({
+      id: makeNodeId("pcrd"),
+      type: "card",
+      name: `Project Card: ${proj.name}`,
+      content: { linkUrl: "" },
+      styles: {
+        display: "flex",
+        flexDirection: "column",
+        gap: 12,
+        paddingTop: 20,
+        paddingRight: 20,
+        paddingBottom: 20,
+        paddingLeft: 20,
+        backgroundMode: "solid",
+        backgroundColor: "#FFFFFF",
+        borderWidth: 1,
+        borderStyle: "solid",
+        borderColor: "rgba(37, 37, 37, 0.14)",
+        borderRadius: "24px",
+        hoverEffect: "lift",
+        entranceAnimation: "fade-up",
+      },
+      children: [
+        {
+          id: makeNodeId("pimg"),
+          type: "image",
+          name: "Project Image",
+          content: {
+            url: proj.coverImage || "/images/work/velora-beauty.svg",
+            alt: proj.name,
+            caption: "",
+            aspect: "16:9",
+            objectFit: "cover",
+          },
+          styles: { borderRadius: "16px", overflow: "hidden" },
+          children: [],
+        },
+        {
+          id: makeNodeId("phdg"),
+          type: "heading",
+          name: "Project Title",
+          content: {
+            tag: "h3",
+            eyebrow: `${proj.industry} · ${proj.platform}`.toUpperCase(),
+            text: proj.name,
+          },
+          styles: { fontFamily: "display", fontSize: "base", fontWeight: "bold" },
+          children: [],
+        },
+        {
+          id: makeNodeId("ptxt"),
+          type: "text",
+          name: "Project Description",
+          content: { text: proj.shortDescription },
+          styles: { fontSize: "sm" },
+          children: [],
+        },
+        {
+          id: makeNodeId("pbtn"),
+          type: "button",
+          name: "Project CTA",
+          content: {
+            label: "View Case Study",
+            href: `/work/${proj.slug}`,
+            variant: "outline-dark",
+          },
+          styles: { marginTop: 4 },
+          children: [],
+        },
+      ],
+    }));
+
+    return {
+      id: widget.id || makeNodeId("pgrd"),
+      type: "grid",
+      name: "Projects Case Studies Grid",
+      content: { columns: Math.min(3, projectCards.length), preset: "3-col" },
+      styles: {
+        display: "grid",
+        gridColumns: Math.min(3, projectCards.length),
+        gap: 24,
+      },
+      children: projectCards,
     };
   }
 

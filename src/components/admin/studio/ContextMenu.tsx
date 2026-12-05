@@ -13,6 +13,8 @@ import {
   RotateCcw,
   CornerLeftUp,
   Pencil,
+  PackagePlus,
+  ExternalLink,
 } from "lucide-react";
 import type { StudioNode } from "@/lib/studio/types";
 
@@ -32,6 +34,8 @@ interface ContextMenuProps {
   onCopyStyle: () => void;
   onPasteStyle: () => void;
   onResetStyle: () => void;
+  onSaveAsComponent?: () => void;
+  onEditMasterComponent?: () => void;
   onToggleHide: () => void;
   onToggleLock: () => void;
   onSelectParent: () => void;
@@ -54,6 +58,8 @@ export function ContextMenu({
   onCopyStyle,
   onPasteStyle,
   onResetStyle,
+  onSaveAsComponent,
+  onEditMasterComponent,
   onToggleHide,
   onToggleLock,
   onSelectParent,
@@ -135,14 +141,19 @@ export function ContextMenu({
       >
         <ClipboardPaste className="w-3.5 h-3.5" /> Paste Styles
       </button>
-      <button
-        type="button"
-        disabled={Boolean(node.locked)}
-        onClick={onResetStyle}
-        className={itemCls}
-      >
+      <button type="button" onClick={onResetStyle} className={itemCls} disabled={Boolean(node.locked)}>
         <RotateCcw className="w-3.5 h-3.5" /> Reset Styling
       </button>
+
+      {node.type === "component-instance" && onEditMasterComponent ? (
+        <button type="button" onClick={onEditMasterComponent} className={itemCls}>
+          <ExternalLink className="w-3.5 h-3.5" /> Edit Master Component
+        </button>
+      ) : onSaveAsComponent ? (
+        <button type="button" onClick={onSaveAsComponent} className={itemCls}>
+          <PackagePlus className="w-3.5 h-3.5" /> Save as Component
+        </button>
+      ) : null}
 
       <div className="my-1 border-t border-[#252525]/10" />
 

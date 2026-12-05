@@ -22,6 +22,7 @@ export type StudioNodeType =
   | "enquiry-form"
   | "services-grid"
   | "projects-grid"
+  | "component-instance"
   | "html";
 
 export type StudioBackgroundMode =
@@ -101,8 +102,14 @@ export interface StudioStyleProps {
   // Motion & Transforms
   rotate?: number;
   scale?: number;
-  hoverEffect?: "none" | "lift" | "scale" | "glow";
-  entranceAnimation?: "none" | "fade-in" | "fade-up" | "zoom-in" | "slide-left";
+  hoverEffect?: "none" | "lift" | "scale" | "glow" | "tilt" | "border-accent";
+  entranceAnimation?:
+    | "none"
+    | "fade-in"
+    | "fade-up"
+    | "fade-down"
+    | "zoom-in"
+    | "slide-left";
   animationDurationMs?: number;
   animationDelayMs?: number;
 }

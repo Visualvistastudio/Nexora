@@ -2,6 +2,7 @@
 
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowUpRight,
   ChevronDown,
@@ -38,6 +39,7 @@ import {
   scopeCustomCss,
 } from "@/lib/studio/style-resolver";
 import { isContainerNodeType } from "@/lib/studio/tree";
+import { resolveComponentInstanceNode } from "@/lib/studio/components-runtime";
 import type {
   StudioBreakpoint,
   StudioDocument,
@@ -552,7 +554,16 @@ function StudioLeafWidget({
               }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={alt} className={cn("w-full h-full", fit)} />
+              <img
+                src={url}
+                alt={alt}
+                className={cn(
+                  "w-full h-full",
+                  fit,
+                  (Boolean(c.hoverZoom) || effectiveStyle.hoverEffect === "scale") &&
+                    "transition-transform duration-500 hover:scale-105"
+                )}
+              />
             </div>
           ) : (
             <div className="p-8 rounded-2xl border border-dashed border-[#252525]/30 text-xs text-center opacity-70">
@@ -1078,7 +1089,74 @@ function StudioLeafWidget({
         />
       );
     }
+
+    case "component-instance": {
+      const compId = String(c.componentId || "");
+      const compDef = compId ? liveContext?.componentsMap?.[compId] : undefined;
+      if (!compDef) {
+        return (
+          <div className="p-6 rounded-2xl border border-dashed border-[#252525]/30 bg-[#F7F5EF] text-center space-y-1">
+            <p className="text-xs font-bold text-[#000000]">
+              {String(c.componentName || "Unlinked Component Instance")}
+            </p>
+            <p className="text-[11px] text-[#252525]/65">
+              Select a Master Component from the Inspector to bind live content &amp; styling.
+            </p>
+          </div>
+        );
+      }
+      const hydrated = resolveComponentInstanceNode(node, compDef);
+      return (
+        <StudioNodeView
+          node={hydrated}
+          parentDarkContext={isDarkContext}
+          liveContext={liveContext}
+        />
+      );
+    }
   }
+}
+
+function MotionEntranceWrapper({
+  children,
+  entrance,
+  durationMs,
+  delayMs,
+  isEditor,
+}: {
+  children: React.ReactNode;
+  entrance?: StudioStyleProps["entranceAnimation"];
+  durationMs?: number;
+  delayMs?: number;
+  isEditor: boolean;
+}) {
+  const prefersReduced = useReducedMotion();
+  if (isEditor || prefersReduced || !entrance || entrance === "none") {
+    return <>{children}</>;
+  }
+
+  const initialMap = {
+    "fade-in": { opacity: 0 },
+    "fade-up": { opacity: 0, y: 24 },
+    "fade-down": { opacity: 0, y: -24 },
+    "zoom-in": { opacity: 0, scale: 0.94 },
+    "slide-left": { opacity: 0, x: 28 },
+  } as const;
+
+  const initial = initialMap[entrance] || { opacity: 0 };
+  const duration = Math.max(0.15, Math.min(2.5, (durationMs || 550) / 1000));
+  const delay = Math.max(0, Math.min(2, (delayMs || 0) / 1000));
+
+  return (
+    <motion.div
+      initial={initial}
+      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={{ duration, delay, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </motion.div>
+  );
 }
 
 function StudioNodeView({
@@ -1112,11 +1190,15 @@ function StudioNodeView({
 
   const hoverClass =
     effectiveStyle.hoverEffect === "lift"
-      ? "transition-transform duration-200 hover:-translate-y-1"
+      ? "transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl"
       : effectiveStyle.hoverEffect === "scale"
-      ? "transition-transform duration-200 hover:scale-[1.02]"
+      ? "transition-transform duration-300 hover:scale-[1.03]"
       : effectiveStyle.hoverEffect === "glow"
-      ? "transition-shadow duration-200 hover:shadow-[0_14px_34px_rgba(213,243,106,0.22)]"
+      ? "transition-shadow duration-300 hover:shadow-[0_14px_34px_rgba(213,243,106,0.28)]"
+      : effectiveStyle.hoverEffect === "tilt"
+      ? "transition-transform duration-300 hover:[transform:perspective(900px)_rotateX(3deg)_rotateY(-4deg)_translateY(-4px)]"
+      : effectiveStyle.hoverEffect === "border-accent"
+      ? "transition-colors duration-200 hover:!border-[#D5F36A]"
       : "";
 
   const liveVisClass = isEditor ? "" : buildLiveVisibilityClasses(node);
@@ -1391,53 +1473,60 @@ function StudioNodeView({
       node.type === "card" ? String(node.content?.linkUrl || "").trim() : "";
 
     return (
-      <div
-        id={node.advanced?.cssId || undefined}
-        data-studio-node={node.id}
-        {...safeAttrs}
-        style={css}
-        {...editorInteractiveProps}
-        onDragOver={(e) => {
-          if (!isEditor) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setDropActive(true);
-        }}
-        onDragLeave={() => setDropActive(false)}
-        onDrop={(e) => {
-          if (!interactive) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setDropActive(false);
-          const payload = parseDragPayload(e);
-          if (payload) {
-            interactive.onDropPayload(node.id, null, payload);
-          }
-        }}
-        className={cn(
-          "relative min-w-0 [overflow-wrap:anywhere] transition-all",
-          containerClasses,
-          cardDefaultStyle,
-          hoverClass,
-          liveVisClass,
-          customClasses,
-          isEditor &&
-            (isSelected
-              ? "outline-2 outline-[#D5F36A] outline-offset-2"
-              : "hover:outline hover:outline-1 hover:outline-[#D5F36A]/55"),
-          isEditor && dropActive && "outline-2 outline-dashed outline-[#3B82F6]",
-          isEditor && hiddenAtCurrentVp && "opacity-40"
-        )}
+      <MotionEntranceWrapper
+        entrance={effectiveStyle.entranceAnimation}
+        durationMs={effectiveStyle.animationDurationMs}
+        delayMs={effectiveStyle.animationDelayMs}
+        isEditor={isEditor}
       >
-        {selectionToolbar}
-        {!isEditor && cardLinkUrl ? (
-          <Link href={cardLinkUrl} className="contents">
-            {bodyContent}
-          </Link>
-        ) : (
-          bodyContent
-        )}
-      </div>
+        <div
+          id={node.advanced?.cssId || undefined}
+          data-studio-node={node.id}
+          {...safeAttrs}
+          style={css}
+          {...editorInteractiveProps}
+          onDragOver={(e) => {
+            if (!isEditor) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setDropActive(true);
+          }}
+          onDragLeave={() => setDropActive(false)}
+          onDrop={(e) => {
+            if (!interactive) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setDropActive(false);
+            const payload = parseDragPayload(e);
+            if (payload) {
+              interactive.onDropPayload(node.id, null, payload);
+            }
+          }}
+          className={cn(
+            "relative min-w-0 [overflow-wrap:anywhere] transition-all",
+            containerClasses,
+            cardDefaultStyle,
+            hoverClass,
+            liveVisClass,
+            customClasses,
+            isEditor &&
+              (isSelected
+                ? "outline-2 outline-[#D5F36A] outline-offset-2"
+                : "hover:outline hover:outline-1 hover:outline-[#D5F36A]/55"),
+            isEditor && dropActive && "outline-2 outline-dashed outline-[#3B82F6]",
+            isEditor && hiddenAtCurrentVp && "opacity-40"
+          )}
+        >
+          {selectionToolbar}
+          {!isEditor && cardLinkUrl ? (
+            <Link href={cardLinkUrl} className="contents">
+              {bodyContent}
+            </Link>
+          ) : (
+            bodyContent
+          )}
+        </div>
+      </MotionEntranceWrapper>
     );
   }
 
@@ -1455,40 +1544,47 @@ function StudioNodeView({
   );
 
   return (
-    <div
-      id={node.advanced?.cssId || undefined}
-      data-studio-node={node.id}
-      {...safeAttrs}
-      {...editorInteractiveProps}
-      onDragOver={(e) => {
-        if (!isEditor) return;
-        e.preventDefault();
-        e.stopPropagation();
-        setDropActive(true);
-      }}
-      onDragLeave={() => setDropActive(false)}
-      onDrop={(e) => {
-        if (!interactive) return;
-        e.preventDefault();
-        e.stopPropagation();
-        setDropActive(false);
-        const payload = parseDragPayload(e);
-        const parentId = interactive.parentMap.get(node.id) ?? null;
-        if (payload) {
-          interactive.onDropPayload(parentId, null, payload);
-        }
-      }}
-      className={cn(leafOuterCls, isEditor && dropActive && "ring-2 ring-[#3B82F6]")}
+    <MotionEntranceWrapper
+      entrance={effectiveStyle.entranceAnimation}
+      durationMs={effectiveStyle.animationDurationMs}
+      delayMs={effectiveStyle.animationDelayMs}
+      isEditor={isEditor}
     >
-      {selectionToolbar}
-      <StudioLeafWidget
-        node={node}
-        effectiveStyle={effectiveStyle}
-        isDarkContext={parentDarkContext}
-        interactive={interactive}
-        liveContext={liveContext}
-      />
-    </div>
+      <div
+        id={node.advanced?.cssId || undefined}
+        data-studio-node={node.id}
+        {...safeAttrs}
+        {...editorInteractiveProps}
+        onDragOver={(e) => {
+          if (!isEditor) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setDropActive(true);
+        }}
+        onDragLeave={() => setDropActive(false)}
+        onDrop={(e) => {
+          if (!interactive) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setDropActive(false);
+          const payload = parseDragPayload(e);
+          const parentId = interactive.parentMap.get(node.id) ?? null;
+          if (payload) {
+            interactive.onDropPayload(parentId, null, payload);
+          }
+        }}
+        className={cn(leafOuterCls, isEditor && dropActive && "ring-2 ring-[#3B82F6]")}
+      >
+        {selectionToolbar}
+        <StudioLeafWidget
+          node={node}
+          effectiveStyle={effectiveStyle}
+          isDarkContext={parentDarkContext}
+          interactive={interactive}
+          liveContext={liveContext}
+        />
+      </div>
+    </MotionEntranceWrapper>
   );
 }
 

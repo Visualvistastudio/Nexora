@@ -1,192 +1,247 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
-import { Mail, ArrowUpRight } from "lucide-react";
+import { Mail, ArrowUpRight, ArrowUp } from "lucide-react";
 import { NexoraLogo } from "@/components/layout/SiteHeader";
+import { cn } from "@/lib/cn";
 import type { ParsedSiteSettings } from "@/lib/cms";
+import { DEFAULT_FOOTER_CONFIG } from "@/lib/studio/theme-defaults";
+import type { FooterConfig, NavMenuItem } from "@/lib/studio/theme-types";
 
-export function SiteFooter({ settings }: { settings: ParsedSiteSettings }) {
-  const socialEntries = Object.entries(settings.socialLinks || {}).filter(
-    ([, url]) => Boolean(url && url.trim().length > 0)
-  );
+export function SiteFooter({
+  settings,
+  footerConfig,
+  menusBySlug,
+}: {
+  settings: ParsedSiteSettings;
+  footerConfig?: FooterConfig;
+  menusBySlug?: Record<string, NavMenuItem[]>;
+}) {
+  const cfg: FooterConfig = { ...DEFAULT_FOOTER_CONFIG, ...(footerConfig || {}) };
+  const bgColor = cfg.backgroundColor || "#000000";
+  const textColor = cfg.textColor || "#FFFFFF";
+  const accentColor = cfg.accentColor || "#D5F36A";
+  const isDarkBg =
+    bgColor.toLowerCase() === "#000000" || bgColor.toLowerCase() === "#252525";
+
+  const socialItems =
+    cfg.socialLinks && cfg.socialLinks.length > 0
+      ? cfg.socialLinks.filter((s) => s.url?.trim())
+      : Object.entries(settings.socialLinks || {})
+          .filter(([, url]) => Boolean(url && url.trim().length > 0))
+          .map(([network, url], idx) => ({
+            id: `soc-${idx}`,
+            network,
+            url: url || "",
+          }));
+
+  const emailToShow = cfg.contactEmail || settings.contactEmail;
+  const phoneToShow = cfg.contactPhone || settings.contactPhone;
+  const addressToShow = cfg.businessAddress || settings.businessAddress;
+  const descriptionToShow = cfg.description || settings.footerDescription;
+  const columns = cfg.columns || [];
+
+  const totalGridCols = Math.min(5, 1 + columns.length);
+  const gridClass =
+    totalGridCols <= 2
+      ? "lg:grid-cols-2"
+      : totalGridCols === 3
+      ? "lg:grid-cols-3"
+      : totalGridCols === 4
+      ? "lg:grid-cols-4"
+      : "lg:grid-cols-5";
 
   return (
-    <footer className="bg-[#000000] text-white border-t border-white/15">
+    <footer
+      style={{
+        backgroundColor: bgColor,
+        backgroundImage: cfg.gradientCss || undefined,
+        color: textColor,
+      }}
+      className={cn(
+        "border-t",
+        isDarkBg ? "border-white/15" : "border-[#252525]/15"
+      )}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-20">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8">
+        <div className={cn("grid grid-cols-1 md:grid-cols-2 gap-10 lg:gap-8", gridClass)}>
           {/* Brand Column */}
-          <div className="lg:col-span-4 space-y-5">
-            <Link href="/" className="inline-block">
-              <NexoraLogo light />
-            </Link>
-            <p className="text-sm leading-relaxed text-white/75 max-w-sm">
-              {settings.footerDescription}
+          <div className="space-y-5">
+            {cfg.logoMode !== "none" ? (
+              <Link href="/" className="inline-block">
+                {cfg.logoMode === "image" && cfg.logoImageUrl?.trim() ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={cfg.logoImageUrl}
+                    alt={cfg.logoAlt || cfg.companyName || settings.agencyName}
+                    style={{ width: `${cfg.logoWidthPx || 132}px` }}
+                    className="object-contain max-h-12"
+                  />
+                ) : cfg.logoMode === "text" ? (
+                  <span
+                    style={{ color: textColor }}
+                    className="font-display text-2xl font-extrabold tracking-tight"
+                  >
+                    {cfg.companyName || settings.agencyName}
+                  </span>
+                ) : (
+                  <NexoraLogo
+                    light={isDarkBg}
+                    companyName={cfg.companyName || settings.agencyName}
+                  />
+                )}
+              </Link>
+            ) : null}
+
+            <p className="text-sm leading-relaxed opacity-75 max-w-sm">
+              {descriptionToShow}
             </p>
+
             <div className="pt-1 space-y-2 text-sm">
-              <a
-                href={`mailto:${settings.contactEmail}`}
-                className="inline-flex items-center gap-2 text-[#D5F36A] hover:underline"
-              >
-                <Mail className="w-4 h-4" />
-                <span>{settings.contactEmail}</span>
-              </a>
-              {settings.contactPhone ? (
-                <p className="text-white/70">{settings.contactPhone}</p>
+              {emailToShow ? (
+                <a
+                  href={`mailto:${emailToShow}`}
+                  style={{ color: accentColor }}
+                  className="inline-flex items-center gap-2 hover:underline"
+                >
+                  <Mail className="w-4 h-4" />
+                  <span>{emailToShow}</span>
+                </a>
               ) : null}
-              {settings.businessAddress ? (
-                <p className="text-white/70">{settings.businessAddress}</p>
-              ) : null}
+              {phoneToShow ? <p className="opacity-70">{phoneToShow}</p> : null}
+              {addressToShow ? <p className="opacity-70">{addressToShow}</p> : null}
             </div>
-            {socialEntries.length > 0 ? (
-              <div className="flex flex-wrap gap-3 pt-2">
-                {socialEntries.map(([network, url]) => (
+
+            {cfg.showSocialLinks && socialItems.length > 0 ? (
+              <div className="flex flex-wrap gap-2.5 pt-2">
+                {socialItems.map((soc) => (
                   <a
-                    key={network}
-                    href={url}
+                    key={soc.id}
+                    href={soc.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3.5 py-1.5 rounded-full border border-white/20 text-xs uppercase tracking-wider text-white/80 hover:border-[#D5F36A] hover:text-[#D5F36A] transition-colors"
+                    className="px-3.5 py-1.5 rounded-full border border-current/20 text-xs uppercase tracking-wider opacity-80 hover:opacity-100 transition-opacity"
                   >
-                    {network}
+                    {soc.network}
                   </a>
                 ))}
               </div>
             ) : null}
           </div>
 
-          {/* Navigation */}
-          <div className="lg:col-span-2 space-y-3">
-            <h3 className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#D5F36A]">
-              Explore
-            </h3>
-            <ul className="space-y-2.5 text-sm text-white/75">
-              <li>
-                <Link href="/" className="hover:text-white transition-colors">
-                  Home
-                </Link>
-              </li>
-              <li>
-                <Link href="/about" className="hover:text-white transition-colors">
-                  About
-                </Link>
-              </li>
-              <li>
-                <Link href="/work" className="hover:text-white transition-colors">
-                  Our Work
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/testimonials"
-                  className="hover:text-white transition-colors"
-                >
-                  Testimonials
-                </Link>
-              </li>
-              <li>
-                <Link href="/insights" className="hover:text-white transition-colors">
-                  Insights
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="hover:text-white transition-colors">
-                  Contact
-                </Link>
-              </li>
-            </ul>
-          </div>
+          {/* Dynamic Footer Columns */}
+          {columns.map((col) => {
+            if (col.type === "cta") {
+              return (
+                <div key={col.id}>
+                  <div className="rounded-2xl border border-current/15 bg-white/[0.04] p-6 space-y-4">
+                    {col.ctaEyebrow ? (
+                      <p className="font-accent text-xl text-[#E7A17B]">
+                        {col.ctaEyebrow}
+                      </p>
+                    ) : null}
+                    <p className="font-display text-lg font-bold leading-snug">
+                      {col.ctaHeading || "Start a project tailored to your goals."}
+                    </p>
+                    <Link
+                      href={col.ctaButtonHref || "/start-a-project"}
+                      style={{
+                        backgroundColor: accentColor,
+                        color: "#000000",
+                      }}
+                      className="inline-flex items-center justify-center gap-2 w-full py-3 px-5 rounded-full text-sm font-bold hover:opacity-90 transition-opacity"
+                    >
+                      <span>{col.ctaButtonLabel || "Start a Project"}</span>
+                      <ArrowUpRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+                </div>
+              );
+            }
 
-          {/* Solutions & Core Services */}
-          <div className="lg:col-span-3 space-y-3">
-            <h3 className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#D5F36A]">
-              Solutions &amp; Services
-            </h3>
-            <ul className="space-y-2.5 text-sm text-white/75">
-              <li>
-                <Link
-                  href="/solutions/ecommerce-growth"
-                  className="hover:text-white transition-colors"
-                >
-                  E-commerce Growth
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/solutions/business-growth"
-                  className="hover:text-white transition-colors"
-                >
-                  Business Growth
-                </Link>
-              </li>
-              <li>
-                <Link href="/services" className="hover:text-white transition-colors">
-                  All Agency Services
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/services/shopify-development"
-                  className="hover:text-white transition-colors"
-                >
-                  Shopify Development
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/services/klaviyo-automation"
-                  className="hover:text-white transition-colors"
-                >
-                  Klaviyo Automation
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/services/wordpress-development"
-                  className="hover:text-white transition-colors"
-                >
-                  WordPress Development
-                </Link>
-              </li>
-            </ul>
-          </div>
+            if (col.type === "custom-html") {
+              return (
+                <div key={col.id} className="space-y-3">
+                  <h3
+                    style={{ color: accentColor }}
+                    className="font-display text-xs font-bold uppercase tracking-[0.14em]"
+                  >
+                    {col.title}
+                  </h3>
+                  <div
+                    className="text-sm opacity-80"
+                    dangerouslySetInnerHTML={{
+                      __html: (col.html || "").replace(
+                        /<script[\s\S]*?>[\s\S]*?<\/script>/gi,
+                        ""
+                      ),
+                    }}
+                  />
+                </div>
+              );
+            }
 
-          {/* CTA Card */}
-          <div className="lg:col-span-3">
-            <div className="rounded-2xl border border-white/15 bg-white/[0.04] p-6 space-y-4">
-              <p className="font-accent text-xl text-[#E7A17B]">
-                Let&apos;s map your next stage
-              </p>
-              <p className="font-display text-lg font-bold leading-snug">
-                Start a project tailored to your business goals.
-              </p>
-              <Link
-                href="/start-a-project"
-                className="inline-flex items-center justify-center gap-2 w-full py-3 px-5 rounded-full bg-[#D5F36A] text-[#000000] text-sm font-bold hover:bg-white transition-colors"
-              >
-                <span>Start a Project</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
+            const linksList =
+              col.type === "menu" && col.menuSlug && menusBySlug?.[col.menuSlug]
+                ? menusBySlug[col.menuSlug]
+                    .filter((m) => !m.hidden)
+                    .map((m) => ({
+                      id: m.id,
+                      label: m.label,
+                      href: m.href,
+                      openInNewTab: m.openInNewTab,
+                    }))
+                : col.links || [];
+
+            return (
+              <div key={col.id} className="space-y-3">
+                <h3
+                  style={{ color: accentColor }}
+                  className="font-display text-xs font-bold uppercase tracking-[0.14em]"
+                >
+                  {col.title}
+                </h3>
+                <ul className="space-y-2.5 text-sm opacity-75">
+                  {linksList.map((lk) => (
+                    <li key={lk.id}>
+                      <Link
+                        href={lk.href}
+                        target={lk.openInNewTab ? "_blank" : undefined}
+                        rel={lk.openInNewTab ? "noopener noreferrer" : undefined}
+                        className="hover:opacity-100 hover:underline transition-opacity"
+                      >
+                        {lk.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
 
-        <div className="mt-14 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-white/60">
+        <div className="mt-14 pt-8 border-t border-current/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs opacity-65">
           <p>
-            &copy; {new Date().getFullYear()} {settings.agencyName}. All rights
-            reserved.
+            {cfg.copyrightText ||
+              `© ${new Date().getFullYear()} ${cfg.companyName || settings.agencyName}. All rights reserved.`}
           </p>
           <div className="flex flex-wrap items-center gap-5">
-            <Link href="/privacy-policy" className="hover:text-white transition-colors">
-              Privacy Policy
-            </Link>
-            <Link
-              href="/terms-and-conditions"
-              className="hover:text-white transition-colors"
-            >
-              Terms &amp; Conditions
-            </Link>
-            <Link href="/cookie-policy" className="hover:text-white transition-colors">
-              Cookie Policy
-            </Link>
+            {(cfg.legalLinks || []).map((lk) => (
+              <Link key={lk.id} href={lk.href} className="hover:opacity-100 transition-opacity">
+                {lk.label}
+              </Link>
+            ))}
+            {cfg.showBackToTop ? (
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                className="inline-flex items-center gap-1 hover:opacity-100 cursor-pointer"
+              >
+                <ArrowUp className="w-3 h-3" />
+                <span>Top</span>
+              </button>
+            ) : null}
           </div>
         </div>
       </div>

@@ -445,6 +445,21 @@ export const STUDIO_WIDGET_REGISTRY: StudioWidgetDefinition[] = [
         html: "<div style=\"padding:16px;border-radius:12px;border:1px solid #e5e5e5;\">Custom HTML Block</div>",
       }),
   },
+  {
+    type: "component-instance",
+    label: "Reusable Component",
+    category: "Cards",
+    description: "Linked instance syncing design updates from Master Component",
+    isContainer: false,
+    defaultName: "Component Instance",
+    createDefault: (name = "Component Instance") =>
+      baseNode("component-instance", name, {
+        componentId: "",
+        componentName: name,
+        variantId: "",
+        propValues: {},
+      }),
+  },
 ];
 
 export function getWidgetDefinition(type: StudioNodeType): StudioWidgetDefinition | undefined {

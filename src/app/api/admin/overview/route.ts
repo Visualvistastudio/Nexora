@@ -46,6 +46,9 @@ export async function GET() {
       adminInvitations,
       pages,
       pluginRows,
+      templates,
+      menus,
+      components,
     ] = await Promise.all([
       prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }),
@@ -97,6 +100,15 @@ export async function GET() {
       prisma.cmsPlugin.findMany({
         orderBy: [{ isBuiltIn: "desc" }, { createdAt: "asc" }],
       }),
+      prisma.builderTemplate.findMany({
+        orderBy: [{ type: "asc" }, { priority: "asc" }, { createdAt: "asc" }],
+      }),
+      prisma.navMenu.findMany({
+        orderBy: [{ createdAt: "asc" }],
+      }),
+      prisma.builderComponent.findMany({
+        orderBy: [{ createdAt: "desc" }],
+      }),
     ]);
 
     const eventSummary = events.reduce<Record<string, number>>((acc, ev) => {
@@ -121,6 +133,9 @@ export async function GET() {
       adminInvitations,
       pages,
       plugins: pluginRows.map(sanitizePluginForClient),
+      templates,
+      menus,
+      components,
       settings,
       analytics: {
         totalEvents: events.length,
@@ -146,6 +161,9 @@ export async function GET() {
       adminInvitations: [],
       pages: getDefaultSystemCmsPages(),
       plugins: getDefaultSafePlugins(),
+      templates: [],
+      menus: [],
+      components: [],
       settings: {
         ...DEFAULT_SITE_SETTINGS,
         socialLinks: JSON.stringify(DEFAULT_SITE_SETTINGS.socialLinks),

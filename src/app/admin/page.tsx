@@ -45,6 +45,9 @@ async function loadAdminDashboardData(session: SessionPayload) {
       adminInvitations,
       pages,
       pluginRows,
+      templates,
+      menus,
+      components,
     ] = await Promise.all([
       prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }),
@@ -95,6 +98,15 @@ async function loadAdminDashboardData(session: SessionPayload) {
       }),
       prisma.cmsPlugin.findMany({
         orderBy: [{ isBuiltIn: "desc" }, { createdAt: "asc" }],
+      }),
+      prisma.builderTemplate.findMany({
+        orderBy: [{ type: "asc" }, { priority: "asc" }, { createdAt: "asc" }],
+      }),
+      prisma.navMenu.findMany({
+        orderBy: [{ createdAt: "asc" }],
+      }),
+      prisma.builderComponent.findMany({
+        orderBy: [{ createdAt: "desc" }],
       }),
     ]);
 
@@ -167,6 +179,22 @@ async function loadAdminDashboardData(session: SessionPayload) {
         updatedAt: p.updatedAt.toISOString(),
       })),
       plugins: pluginRows.map(sanitizePluginForClient),
+      templates: templates.map((t) => ({
+        ...t,
+        publishedAt: t.publishedAt ? t.publishedAt.toISOString() : null,
+        createdAt: t.createdAt.toISOString(),
+        updatedAt: t.updatedAt.toISOString(),
+      })),
+      menus: menus.map((m) => ({
+        ...m,
+        createdAt: m.createdAt.toISOString(),
+        updatedAt: m.updatedAt.toISOString(),
+      })),
+      components: components.map((c) => ({
+        ...c,
+        createdAt: c.createdAt.toISOString(),
+        updatedAt: c.updatedAt.toISOString(),
+      })),
       settings: settings ? JSON.parse(JSON.stringify(settings)) : null,
       analytics: {
         totalEvents: events.length,
@@ -198,6 +226,9 @@ async function loadAdminDashboardData(session: SessionPayload) {
       adminInvitations: [],
       pages: JSON.parse(JSON.stringify(getDefaultSystemCmsPages())),
       plugins: getDefaultSafePlugins(),
+      templates: [],
+      menus: [],
+      components: [],
       settings: JSON.parse(
         JSON.stringify({
           ...DEFAULT_SITE_SETTINGS,

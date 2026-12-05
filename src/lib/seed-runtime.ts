@@ -14,6 +14,13 @@ import {
   createStarterSectionsForSystemPage,
 } from "@/lib/page-builder";
 import { BUILT_IN_PLUGINS } from "@/lib/plugins";
+import {
+  DEFAULT_FOOTER_CONFIG,
+  DEFAULT_HEADER_CONFIG,
+  DEFAULT_PRIMARY_MENU_ITEMS,
+} from "@/lib/studio/theme-defaults";
+import { createStudioNode } from "@/lib/studio/registry";
+import { extractExposedPropsFromNode } from "@/lib/studio/components-runtime";
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -275,6 +282,98 @@ export async function ensureBuiltInPagesAndPlugins(): Promise<void> {
         isBuiltIn: plugin.isBuiltIn,
         enabled: plugin.defaultEnabled,
         configJson: JSON.stringify(plugin.defaultConfig),
+      },
+    });
+  }
+
+  // Seed default Primary Navigation Menu (never overwrite if admin edited it)
+  await prisma.navMenu.upsert({
+    where: { slug: "primary-navigation" },
+    update: {},
+    create: {
+      name: "Primary Website Navigation",
+      slug: "primary-navigation",
+      location: "HEADER",
+      itemsJson: JSON.stringify(DEFAULT_PRIMARY_MENU_ITEMS),
+    },
+  });
+
+  // Seed default Global Header & Footer templates in Theme Builder
+  const headerJson = JSON.stringify(DEFAULT_HEADER_CONFIG);
+  await prisma.builderTemplate.upsert({
+    where: { slug: "primary-header" },
+    update: {},
+    create: {
+      name: "Primary Website Header",
+      slug: "primary-header",
+      type: "HEADER",
+      isDefault: true,
+      priority: 10,
+      conditionsJson: JSON.stringify([
+        { id: "cond-hdr-all", mode: "INCLUDE", target: "ALL" },
+      ]),
+      draftConfigJson: headerJson,
+      publishedConfigJson: headerJson,
+      status: "PUBLISHED",
+      publishedAt: new Date(),
+    },
+  });
+
+  const footerJson = JSON.stringify(DEFAULT_FOOTER_CONFIG);
+  await prisma.builderTemplate.upsert({
+    where: { slug: "primary-footer" },
+    update: {},
+    create: {
+      name: "Primary Website Footer",
+      slug: "primary-footer",
+      type: "FOOTER",
+      isDefault: true,
+      priority: 10,
+      conditionsJson: JSON.stringify([
+        { id: "cond-ftr-all", mode: "INCLUDE", target: "ALL" },
+      ]),
+      draftConfigJson: footerJson,
+      publishedConfigJson: footerJson,
+      status: "PUBLISHED",
+      publishedAt: new Date(),
+    },
+  });
+
+  // Seed starter reusable component if none exist yet
+  const compCount = await prisma.builderComponent.count();
+  if (compCount === 0) {
+    const starterCard = createStudioNode("card", "Reusable Service Card");
+    await prisma.builderComponent.create({
+      data: {
+        name: "Reusable Service Card",
+        slug: "reusable-service-card",
+        category: "Cards",
+        description:
+          "Master service card component whose styling updates sync across every linked page instance.",
+        masterNodeJson: JSON.stringify(starterCard),
+        exposedPropsJson: JSON.stringify(extractExposedPropsFromNode(starterCard)),
+        variantsJson: JSON.stringify([
+          {
+            id: "var-dark",
+            name: "Obsidian Dark Card",
+            rootStyleOverrides: {
+              backgroundMode: "solid",
+              backgroundColor: "#000000",
+              textColor: "#FFFFFF",
+              borderColor: "rgba(213, 243, 106, 0.35)",
+            },
+          },
+          {
+            id: "var-lime",
+            name: "Lime Featured Card",
+            rootStyleOverrides: {
+              backgroundMode: "solid",
+              backgroundColor: "#D5F36A",
+              textColor: "#000000",
+            },
+          },
+        ]),
+        status: "PUBLISHED",
       },
     });
   }

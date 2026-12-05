@@ -13,10 +13,14 @@ import {
   Monitor,
   Tablet,
   Smartphone,
+  PackagePlus,
+  Unlink,
+  ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { resolveEffectiveStyle } from "@/lib/studio/style-resolver";
 import { isContainerNodeType } from "@/lib/studio/tree";
+import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
 import type {
   StudioAdvancedProps,
   StudioBreakpoint,
@@ -53,6 +57,13 @@ interface NodeInspectorProps {
   hasCopiedStyle: boolean;
   onRequestAddChild?: () => void;
   onUploadFile: (file: File) => Promise<string | null>;
+  componentsList?: BuilderComponentRecord[];
+  onSaveAsComponent?: (node: StudioNode) => void;
+  onEditMasterComponent?: (componentId: string) => void;
+  onDetachComponent?: (
+    instanceNode: StudioNode,
+    componentDef: BuilderComponentRecord
+  ) => void;
 }
 
 export function NodeInspector({
@@ -68,6 +79,10 @@ export function NodeInspector({
   hasCopiedStyle,
   onRequestAddChild,
   onUploadFile,
+  componentsList = [],
+  onSaveAsComponent,
+  onEditMasterComponent,
+  onDetachComponent,
 }: NodeInspectorProps) {
   const [uploading, setUploading] = useState(false);
 
@@ -173,7 +188,7 @@ export function NodeInspector({
         ))}
       </div>
 
-      {/* Node Header + Lock Indicator */}
+      {/* Node Header + Lock + Save Component Indicator */}
       <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#252525]/10">
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-wider text-[#252525]/55">
@@ -183,6 +198,17 @@ export function NodeInspector({
             {node.name}
           </p>
         </div>
+        {onSaveAsComponent && node.type !== "component-instance" ? (
+          <button
+            type="button"
+            title="Save as Reusable Master Component"
+            onClick={() => onSaveAsComponent(node)}
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-[#252525]/15 text-[10px] font-bold text-[#000000] hover:border-[#000000] hover:bg-[#F7F5EF] cursor-pointer"
+          >
+            <PackagePlus className="w-3.5 h-3.5" />
+            <span>Save Component</span>
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={() =>
@@ -521,6 +547,15 @@ export function NodeInspector({
                   </select>
                 </div>
               </div>
+              <label className="flex items-center gap-2 text-xs text-[#252525]">
+                <input
+                  type="checkbox"
+                  disabled={Boolean(node.locked)}
+                  checked={Boolean(c.hoverZoom)}
+                  onChange={(e) => setContentField("hoverZoom", e.target.checked)}
+                />
+                <span>Smooth Image Hover Zoom</span>
+              </label>
             </>
           ) : null}
 
@@ -851,6 +886,139 @@ export function NodeInspector({
                 onChange={(e) => setContentField("html", e.target.value)}
                 className={cn(inputCls, "font-mono")}
               />
+            </div>
+          ) : null}
+
+          {node.type === "component-instance" ? (
+            <div className="space-y-3">
+              <div>
+                <label className={labelCls}>Linked Master Component</label>
+                <select
+                  disabled={Boolean(node.locked)}
+                  value={String(c.componentId || "")}
+                  onChange={(e) => {
+                    const selected = componentsList.find(
+                      (cmp) => cmp.id === e.target.value
+                    );
+                    if (!selected) return;
+                    onUpdateNode((prev) => ({
+                      ...prev,
+                      name: selected.name,
+                      content: {
+                        ...(prev.content || {}),
+                        componentId: selected.id,
+                        componentName: selected.name,
+                        variantId: "",
+                        propValues: {},
+                      },
+                    }));
+                  }}
+                  className={inputCls}
+                >
+                  <option value="">Choose Reusable Component...</option>
+                  {componentsList.map((cmp) => (
+                    <option key={cmp.id} value={cmp.id}>
+                      {cmp.name} ({cmp.category})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {(() => {
+                const activeComp = componentsList.find(
+                  (cmp) => cmp.id === String(c.componentId || "")
+                );
+                if (!activeComp) return null;
+                const propValues = (c.propValues || {}) as Record<string, string>;
+
+                return (
+                  <div className="space-y-3 pt-2 border-t border-[#252525]/10">
+                    {activeComp.variants.length > 0 ? (
+                      <div>
+                        <label className={labelCls}>Component Variant</label>
+                        <select
+                          value={String(c.variantId || "")}
+                          onChange={(e) =>
+                            setContentField("variantId", e.target.value)
+                          }
+                          className={inputCls}
+                        >
+                          <option value="">Default Master Styling</option>
+                          {activeComp.variants.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : null}
+
+                    {activeComp.exposedProps.length > 0 ? (
+                      <div className="space-y-2.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+                          Instance Content Overrides
+                        </p>
+                        {activeComp.exposedProps.map((prop) => {
+                          const val =
+                            propValues[prop.key] ?? prop.defaultValue ?? "";
+                          return (
+                            <div key={prop.id}>
+                              <label className={labelCls}>{prop.label}</label>
+                              {prop.fieldType === "textarea" ? (
+                                <textarea
+                                  rows={2}
+                                  value={val}
+                                  onChange={(e) =>
+                                    setContentField("propValues", {
+                                      ...propValues,
+                                      [prop.key]: e.target.value,
+                                    })
+                                  }
+                                  className={inputCls}
+                                />
+                              ) : (
+                                <input
+                                  value={val}
+                                  onChange={(e) =>
+                                    setContentField("propValues", {
+                                      ...propValues,
+                                      [prop.key]: e.target.value,
+                                    })
+                                  }
+                                  className={inputCls}
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+
+                    <div className="flex flex-col gap-2 pt-2">
+                      {onEditMasterComponent ? (
+                        <button
+                          type="button"
+                          onClick={() => onEditMasterComponent(activeComp.id)}
+                          className="w-full py-2 px-3 rounded-xl bg-[#000000] text-[#D5F36A] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-[#1A1A1A] cursor-pointer"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Edit Master Component</span>
+                        </button>
+                      ) : null}
+                      {onDetachComponent ? (
+                        <button
+                          type="button"
+                          onClick={() => onDetachComponent(node, activeComp)}
+                          className="w-full py-1.5 px-3 rounded-xl border border-[#252525]/25 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:border-[#000000] cursor-pointer"
+                        >
+                          <Unlink className="w-3.5 h-3.5" />
+                          <span>Detach Instance</span>
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           ) : null}
         </div>
@@ -1317,7 +1485,66 @@ export function NodeInspector({
                   <option value="lift">Card Lift</option>
                   <option value="scale">Subtle Scale</option>
                   <option value="glow">Lime Glow</option>
+                  <option value="tilt">3D Hover Tilt</option>
+                  <option value="border-accent">Accent Border</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#252525]/10">
+              <div>
+                <label className={labelCls}>Entrance</label>
+                <select
+                  value={effectiveStyle.entranceAnimation || "none"}
+                  onChange={(e) =>
+                    setStyleProp(
+                      "entranceAnimation",
+                      e.target.value as StudioStyleProps["entranceAnimation"]
+                    )
+                  }
+                  className={inputCls}
+                >
+                  <option value="none">None</option>
+                  <option value="fade-in">Fade In</option>
+                  <option value="fade-up">Fade Up</option>
+                  <option value="fade-down">Fade Down</option>
+                  <option value="zoom-in">Zoom In</option>
+                  <option value="slide-left">Slide Left</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Duration ms</label>
+                <input
+                  type="number"
+                  min={150}
+                  max={2500}
+                  step={50}
+                  value={effectiveStyle.animationDurationMs ?? 550}
+                  onChange={(e) =>
+                    setStyleProp(
+                      "animationDurationMs",
+                      Number(e.target.value || 550)
+                    )
+                  }
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Delay ms</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={2000}
+                  step={50}
+                  value={effectiveStyle.animationDelayMs ?? 0}
+                  onChange={(e) =>
+                    setStyleProp(
+                      "animationDelayMs",
+                      Number(e.target.value || 0)
+                    )
+                  }
+                  className={inputCls}
+                />
               </div>
             </div>
           </div>
