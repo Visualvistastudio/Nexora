@@ -13,7 +13,11 @@ import {
   DEFAULT_FAQS,
 } from "@/lib/default-data";
 import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
-import { sanitizePluginForClient } from "@/lib/plugins";
+import {
+  sanitizePluginForClient,
+  getDefaultSafePlugins,
+} from "@/lib/plugins";
+import { getDefaultSystemCmsPages } from "@/lib/page-builder";
 
 export const dynamic = "force-dynamic";
 
@@ -191,8 +195,8 @@ async function loadAdminDashboardData(session: SessionPayload) {
       enquiries: [],
       adminUsers: [],
       adminInvitations: [],
-      pages: [],
-      plugins: [],
+      pages: JSON.parse(JSON.stringify(getDefaultSystemCmsPages())),
+      plugins: getDefaultSafePlugins(),
       settings: JSON.parse(
         JSON.stringify({
           ...DEFAULT_SITE_SETTINGS,

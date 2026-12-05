@@ -400,8 +400,21 @@ export function AdminPagesManager({
                         {page.status}
                       </button>
                       {page.pageType === "SYSTEM" ? (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black text-white">
-                          Mode: {page.renderMode}
+                        <span
+                          className={cn(
+                            "text-[10px] font-semibold px-2 py-0.5 rounded-full",
+                            page.renderMode === "BUILDER_FULL"
+                              ? "bg-[#D5F36A] text-[#000000]"
+                              : page.renderMode === "BUILDER_APPEND"
+                              ? "bg-[#E7A17B] text-[#000000]"
+                              : "bg-black text-white"
+                          )}
+                        >
+                          {page.renderMode === "BUILDER_FULL"
+                            ? "Elementor Live"
+                            : page.renderMode === "BUILDER_APPEND"
+                            ? "Elementor Appended"
+                            : "Built-In Layout"}
                         </span>
                       ) : null}
                     </div>

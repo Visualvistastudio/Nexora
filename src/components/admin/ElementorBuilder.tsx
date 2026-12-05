@@ -27,6 +27,7 @@ import {
   createDefaultWidget,
   createSectionWithLayout,
   createStarterTemplateSection,
+  createStarterSectionsForSystemPage,
   makeId,
   parseBuilderSections,
   type BuilderSection,
@@ -74,10 +75,13 @@ export function ElementorBuilder({
   onSaved: () => Promise<void>;
   onClose: () => void;
 }) {
-  const initialSections = useMemo(
-    () => parseBuilderSections(page.elementsJson),
-    [page.elementsJson]
-  );
+  const initialSections = useMemo(() => {
+    const parsed = parseBuilderSections(page.elementsJson);
+    if (parsed.length === 0 && page.pageType === "SYSTEM") {
+      return createStarterSectionsForSystemPage(page.slug);
+    }
+    return parsed;
+  }, [page.elementsJson, page.pageType, page.slug]);
 
   const [sections, setSections] = useState<BuilderSection[]>(initialSections);
   const [history, setHistory] = useState<BuilderSection[][]>([initialSections]);
@@ -264,11 +268,23 @@ export function ElementorBuilder({
     }
   };
 
-  const handleSave = async (nextStatus?: "DRAFT" | "PUBLISHED") => {
+  const handleSave = async (
+    nextStatus?: "DRAFT" | "PUBLISHED",
+    overrideMode?: string
+  ) => {
     setSaving(true);
     setSaveNotice("");
     setSaveError("");
     const targetStatus = nextStatus || status;
+    // Automatically publish Elementor edits live when clicking Publish on a DEFAULT built-in page.
+    const nextRenderMode =
+      overrideMode ||
+      (page.pageType === "SYSTEM" &&
+      targetStatus === "PUBLISHED" &&
+      renderMode === "DEFAULT"
+        ? "BUILDER_FULL"
+        : renderMode);
+
     try {
       const res = await fetch("/api/admin/pages", {
         method: "PATCH",
@@ -276,7 +292,9 @@ export function ElementorBuilder({
         body: JSON.stringify({
           id: page.id,
           title,
-          ...(page.pageType !== "SYSTEM" ? { slug, showInNav } : { renderMode }),
+          ...(page.pageType !== "SYSTEM"
+            ? { slug, showInNav }
+            : { renderMode: nextRenderMode }),
           elements: sections,
           status: targetStatus,
           seoTitle,
@@ -289,10 +307,13 @@ export function ElementorBuilder({
         return;
       }
       setStatus(targetStatus);
+      setRenderMode(nextRenderMode);
       if (data?.page?.slug) setSlug(data.page.slug);
       setSaveNotice(
         targetStatus === "PUBLISHED"
-          ? "Page published & live on website."
+          ? nextRenderMode === "DEFAULT" && page.pageType === "SYSTEM"
+            ? "Restored original built-in page layout."
+            : "Page published & live on website."
           : "Draft saved cleanly."
       );
       await onSaved();
@@ -562,6 +583,34 @@ export function ElementorBuilder({
 
         {/* Save & Publish Controls */}
         <div className="flex items-center gap-2 shrink-0">
+          {page.pageType === "SYSTEM" ? (
+            <select
+              aria-label="Page Render Mode"
+              value={renderMode}
+              onChange={(e) => setRenderMode(e.target.value)}
+              className="hidden lg:block px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/20 text-[11px] font-bold text-white"
+            >
+              <option value="DEFAULT" className="bg-[#1C1C1E]">
+                Mode: Built-In Default
+              </option>
+              <option value="BUILDER_FULL" className="bg-[#1C1C1E]">
+                Mode: Elementor Live
+              </option>
+              <option value="BUILDER_APPEND" className="bg-[#1C1C1E]">
+                Mode: Append Below Default
+              </option>
+            </select>
+          ) : null}
+          {page.pageType === "SYSTEM" && renderMode !== "DEFAULT" ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleSave("PUBLISHED", "DEFAULT")}
+              className="hidden xl:inline-flex items-center px-3 py-1.5 rounded-lg border border-amber-400/50 text-[11px] font-bold text-amber-200 hover:bg-amber-500/20 cursor-pointer"
+            >
+              Restore Built-In
+            </button>
+          ) : null}
           <a
             href={liveHref}
             target="_blank"
@@ -1945,6 +1994,80 @@ function WidgetContentFields({
         </div>
       );
     }
+
+    case "enquiry-form":
+      return (
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="block text-white/70 font-semibold mb-1">
+              Form Heading
+            </label>
+            <input
+              value={String(c.heading || "")}
+              onChange={(e) => onChange({ heading: e.target.value })}
+              className="w-full px-3 py-2 rounded-lg bg-white/[0.06] border border-white/15"
+            />
+          </div>
+          <div>
+            <label className="block text-white/70 font-semibold mb-1">
+              Subheading Note
+            </label>
+            <input
+              value={String(c.subheading || "")}
+              onChange={(e) => onChange({ subheading: e.target.value })}
+              className="w-full px-3 py-2 rounded-lg bg-white/[0.06] border border-white/15"
+            />
+          </div>
+        </div>
+      );
+
+    case "services-grid":
+      return (
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="block text-white/70 font-semibold mb-1">
+              Max Services Shown
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={12}
+              value={Number(c.limit || 6)}
+              onChange={(e) => onChange({ limit: Number(e.target.value) })}
+              className="w-full px-3 py-2 rounded-lg bg-white/[0.06] border border-white/15"
+            />
+          </div>
+          <div>
+            <label className="block text-white/70 font-semibold mb-1">
+              Card Link Label
+            </label>
+            <input
+              value={String(c.ctaLabel || "Explore Service")}
+              onChange={(e) => onChange({ ctaLabel: e.target.value })}
+              className="w-full px-3 py-2 rounded-lg bg-white/[0.06] border border-white/15"
+            />
+          </div>
+        </div>
+      );
+
+    case "projects-grid":
+      return (
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="block text-white/70 font-semibold mb-1">
+              Max Portfolio Projects Shown
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={9}
+              value={Number(c.limit || 3)}
+              onChange={(e) => onChange({ limit: Number(e.target.value) })}
+              className="w-full px-3 py-2 rounded-lg bg-white/[0.06] border border-white/15"
+            />
+          </div>
+        </div>
+      );
 
     case "html":
       return (

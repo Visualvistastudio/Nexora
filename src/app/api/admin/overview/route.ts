@@ -11,7 +11,11 @@ import {
   DEFAULT_FAQS,
 } from "@/lib/default-data";
 import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
-import { sanitizePluginForClient } from "@/lib/plugins";
+import {
+  sanitizePluginForClient,
+  getDefaultSafePlugins,
+} from "@/lib/plugins";
+import { getDefaultSystemCmsPages } from "@/lib/page-builder";
 
 export async function GET() {
   const session = await getAdminSession();
@@ -140,8 +144,8 @@ export async function GET() {
       enquiries: [],
       adminUsers: [],
       adminInvitations: [],
-      pages: [],
-      plugins: [],
+      pages: getDefaultSystemCmsPages(),
+      plugins: getDefaultSafePlugins(),
       settings: {
         ...DEFAULT_SITE_SETTINGS,
         socialLinks: JSON.stringify(DEFAULT_SITE_SETTINGS.socialLinks),

@@ -1,5 +1,8 @@
 import React from "react";
-import { getPublishedCmsPageBySlug } from "@/lib/cms";
+import {
+  getPublishedCmsPageBySlug,
+  getElementorLiveContext,
+} from "@/lib/cms";
 import { ElementorPageRenderer } from "@/components/pages/ElementorPageRenderer";
 
 /**
@@ -17,15 +20,27 @@ export async function SystemPageWrapper({
   const mode = cmsPage?.renderMode || "DEFAULT";
   const hasSections = Boolean(cmsPage && cmsPage.sections.length > 0);
 
-  if (mode === "BUILDER_FULL" && hasSections && cmsPage) {
-    return <ElementorPageRenderer sections={cmsPage.sections} />;
-  }
-
-  if (mode === "BUILDER_APPEND" && hasSections && cmsPage) {
+  if (
+    (mode === "BUILDER_FULL" || mode === "BUILDER_APPEND") &&
+    hasSections &&
+    cmsPage
+  ) {
+    const liveContext = await getElementorLiveContext();
+    if (mode === "BUILDER_FULL") {
+      return (
+        <ElementorPageRenderer
+          sections={cmsPage.sections}
+          liveContext={liveContext}
+        />
+      );
+    }
     return (
       <>
         {children}
-        <ElementorPageRenderer sections={cmsPage.sections} />
+        <ElementorPageRenderer
+          sections={cmsPage.sections}
+          liveContext={liveContext}
+        />
       </>
     );
   }

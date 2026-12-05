@@ -1,6 +1,9 @@
 import { PrismaClient } from "@prisma/client";
 import crypto from "crypto";
-import { SYSTEM_PAGE_DEFINITIONS } from "../src/lib/page-builder";
+import {
+  SYSTEM_PAGE_DEFINITIONS,
+  createStarterSectionsForSystemPage,
+} from "../src/lib/page-builder";
 import { BUILT_IN_PLUGINS } from "../src/lib/plugins";
 
 const prisma = new PrismaClient();
@@ -1788,7 +1791,9 @@ Replacing a vague 'Message us' box with a structured, thoughtful multi-step enqu
         routePath: def.routePath,
         pageType: "SYSTEM",
         renderMode: "DEFAULT",
-        elementsJson: "[]",
+        elementsJson: JSON.stringify(
+          createStarterSectionsForSystemPage(def.slug)
+        ),
         showInNav: false,
         status: "PUBLISHED",
         seoTitle: `${def.title} | Nexora`,

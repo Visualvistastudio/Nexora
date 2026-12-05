@@ -565,3 +565,31 @@ export async function getPublishedCustomCmsPages(): Promise<ParsedCmsPage[]> {
     }));
   }, []);
 }
+
+export async function getElementorLiveContext() {
+  const [settings, services, projects] = await Promise.all([
+    getSiteSettings(),
+    getPublishedServices(),
+    getPublishedProjects(false),
+  ]);
+
+  return {
+    budgetOptions: settings.budgetOptions,
+    timelineOptions: settings.timelineOptions,
+    notificationEmail: settings.notificationEmail,
+    services: services.map((s) => ({
+      slug: s.slug,
+      name: s.name,
+      category: s.category,
+      shortDescription: s.shortDescription,
+    })),
+    projects: projects.map((p) => ({
+      slug: p.slug,
+      name: p.name,
+      industry: p.industry,
+      platform: p.platform,
+      shortDescription: p.shortDescription,
+      coverImage: p.coverImage,
+    })),
+  };
+}

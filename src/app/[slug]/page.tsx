@@ -1,7 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPublishedCmsPageBySlug } from "@/lib/cms";
+import {
+  getPublishedCmsPageBySlug,
+  getElementorLiveContext,
+} from "@/lib/cms";
 import { ElementorPageRenderer } from "@/components/pages/ElementorPageRenderer";
 
 export const dynamic = "force-dynamic";
@@ -33,5 +36,11 @@ export default async function CustomCmsPage({
     notFound();
   }
 
-  return <ElementorPageRenderer sections={page.sections} />;
+  const liveContext = await getElementorLiveContext();
+  return (
+    <ElementorPageRenderer
+      sections={page.sections}
+      liveContext={liveContext}
+    />
+  );
 }

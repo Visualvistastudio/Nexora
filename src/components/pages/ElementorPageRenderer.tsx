@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -17,14 +17,41 @@ import {
   ArrowUp,
   ArrowDown,
   GripVertical,
+  MailCheck,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { ProjectEnquiryWizard } from "@/components/enquiry/ProjectEnquiryWizard";
+import {
+  DEFAULT_SITE_SETTINGS,
+  DEFAULT_SERVICES,
+  DEFAULT_PROJECTS,
+} from "@/lib/default-data";
 import type {
   BuilderColumn,
   BuilderSection,
   BuilderWidget,
   BuilderWidgetType,
 } from "@/lib/page-builder";
+
+export interface ElementorLiveContext {
+  budgetOptions?: string[];
+  timelineOptions?: string[];
+  notificationEmail?: string;
+  services?: Array<{
+    slug: string;
+    name: string;
+    category: string;
+    shortDescription: string;
+  }>;
+  projects?: Array<{
+    slug: string;
+    name: string;
+    industry: string;
+    platform: string;
+    shortDescription: string;
+    coverImage?: string;
+  }>;
+}
 
 export interface ElementorInteractiveProps {
   selectedSectionId: string | null;
@@ -150,10 +177,12 @@ function WidgetView({
   widget,
   isDarkSection,
   isEditor,
+  liveContext,
 }: {
   widget: BuilderWidget;
   isDarkSection: boolean;
   isEditor: boolean;
+  liveContext?: ElementorLiveContext;
 }) {
   const st = widget.style || {};
   const alignClass =
@@ -292,6 +321,8 @@ function WidgetView({
       const btnStyles: Record<string, string> = {
         lime: "bg-[#D5F36A] text-[#000000] border border-[#D5F36A] hover:bg-white hover:text-[#000000]",
         black:
+          "bg-[#000000] text-[#D5F36A] border border-[#000000] hover:bg-[#1A1A1A]",
+        aubergine:
           "bg-[#000000] text-[#D5F36A] border border-[#000000] hover:bg-[#1A1A1A]",
         "outline-dark":
           "bg-transparent text-[#252525] border border-[#252525]/35 hover:bg-[#000000] hover:text-[#D5F36A]",
@@ -662,6 +693,191 @@ function WidgetView({
       return <FaqWidgetView items={items} isDarkSection={isDarkSection} />;
     }
 
+    case "enquiry-form": {
+      if (isEditor) {
+        return (
+          <div className="rounded-3xl border border-[#252525]/20 bg-white text-[#252525] p-6 sm:p-8 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-full bg-[#000000] text-[#D5F36A] flex items-center justify-center">
+                <MailCheck className="w-5 h-5" />
+              </span>
+              <div>
+                <h4 className="font-display text-lg font-bold text-[#000000]">
+                  {String(c.heading || "Interactive 6-Step Project Enquiry Form")}
+                </h4>
+                <p className="text-xs text-[#252525]/70">
+                  {String(
+                    c.subheading ||
+                      "Full interactive discovery wizard renders live for visitors."
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-6 gap-2 pt-2">
+              {["Contact", "Business", "Challenge", "Services", "Project", "Review"].map(
+                (stepLabel, idx) => (
+                  <div
+                    key={stepLabel}
+                    className={cn(
+                      "py-2 px-1 rounded-lg text-center text-[10px] font-bold border",
+                      idx === 0
+                        ? "bg-[#000000] text-[#D5F36A] border-[#000000]"
+                        : "bg-[#F7F5EF] text-[#252525]/70 border-[#252525]/15"
+                    )}
+                  >
+                    {idx + 1}. {stepLabel}
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="rounded-3xl border border-[#252525]/15 bg-white text-[#252525] p-6 sm:p-10">
+          <Suspense fallback={<div className="py-10 text-center text-sm">Loading project brief...</div>}>
+            <ProjectEnquiryWizard
+              budgetOptions={
+                liveContext?.budgetOptions || DEFAULT_SITE_SETTINGS.budgetOptions
+              }
+              timelineOptions={
+                liveContext?.timelineOptions ||
+                DEFAULT_SITE_SETTINGS.timelineOptions
+              }
+              notificationEmail={
+                liveContext?.notificationEmail || "stackcodesign@gmail.com"
+              }
+            />
+          </Suspense>
+        </div>
+      );
+    }
+
+    case "services-grid": {
+      const limit = Math.max(1, Math.min(12, Number(c.limit || 6)));
+      const list = (liveContext?.services || DEFAULT_SERVICES).slice(0, limit);
+      const ctaLabel = String(c.ctaLabel || "Explore Service");
+      return (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {list.map((svc) => (
+            <div
+              key={svc.slug}
+              className={cn(
+                "rounded-2xl border p-6 flex flex-col justify-between gap-4",
+                isDarkSection
+                  ? "border-white/15 bg-white/[0.04]"
+                  : "border-[#252525]/15 bg-white"
+              )}
+            >
+              <div>
+                <h4
+                  className={cn(
+                    "font-display text-lg font-bold",
+                    isDarkSection ? "text-white" : "text-[#000000]"
+                  )}
+                >
+                  {svc.name}
+                </h4>
+                <p
+                  className={cn(
+                    "mt-2 text-sm leading-relaxed",
+                    isDarkSection ? "text-white/75" : "text-[#252525]/75"
+                  )}
+                >
+                  {svc.shortDescription}
+                </p>
+              </div>
+              {isEditor ? (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#D5F36A]">
+                  {ctaLabel} →
+                </span>
+              ) : (
+                <Link
+                  href={`/services/${svc.slug}`}
+                  className={cn(
+                    "inline-flex items-center gap-1 text-xs font-bold hover:underline",
+                    isDarkSection ? "text-[#D5F36A]" : "text-[#000000]"
+                  )}
+                >
+                  <span>{ctaLabel}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    case "projects-grid": {
+      const limit = Math.max(1, Math.min(9, Number(c.limit || 3)));
+      const list = (liveContext?.projects || DEFAULT_PROJECTS).slice(0, limit);
+      return (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {list.map((proj) => (
+            <div
+              key={proj.slug}
+              className={cn(
+                "rounded-2xl border overflow-hidden flex flex-col justify-between",
+                isDarkSection
+                  ? "border-white/15 bg-white/[0.04]"
+                  : "border-[#252525]/15 bg-white"
+              )}
+            >
+              {proj.coverImage ? (
+                <div className="aspect-[16/10] bg-[#F7F5EF] border-b border-[#252525]/10">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={proj.coverImage}
+                    alt={proj.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ) : null}
+              <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider opacity-65">
+                    {proj.industry} · {proj.platform}
+                  </p>
+                  <h4
+                    className={cn(
+                      "mt-1 font-display text-lg font-bold",
+                      isDarkSection ? "text-white" : "text-[#000000]"
+                    )}
+                  >
+                    {proj.name}
+                  </h4>
+                  <p
+                    className={cn(
+                      "mt-1.5 text-xs leading-relaxed",
+                      isDarkSection ? "text-white/75" : "text-[#252525]/75"
+                    )}
+                  >
+                    {proj.shortDescription}
+                  </p>
+                </div>
+                {isEditor ? (
+                  <span className="pt-2 text-xs font-bold">View Case Study →</span>
+                ) : (
+                  <Link
+                    href={`/work/${proj.slug}`}
+                    className={cn(
+                      "pt-2 inline-flex items-center gap-1 text-xs font-bold hover:underline",
+                      isDarkSection ? "text-[#D5F36A]" : "text-[#000000]"
+                    )}
+                  >
+                    <span>View Case Study</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
     case "html": {
       const html = String(c.html || "");
       if (isEditor) {
@@ -684,9 +900,11 @@ function WidgetView({
 export function ElementorPageRenderer({
   sections,
   interactive,
+  liveContext,
 }: {
   sections: BuilderSection[];
   interactive?: ElementorInteractiveProps;
+  liveContext?: ElementorLiveContext;
 }) {
   const isEditor = Boolean(interactive);
 
@@ -1023,6 +1241,7 @@ export function ElementorPageRenderer({
                               widget={widget}
                               isDarkSection={isDark}
                               isEditor={isEditor}
+                              liveContext={liveContext}
                             />
                           </div>
                         );

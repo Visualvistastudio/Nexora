@@ -9,7 +9,10 @@ import {
   DEFAULT_LEAD_MAGNETS,
   DEFAULT_FAQS,
 } from "@/lib/default-data";
-import { SYSTEM_PAGE_DEFINITIONS } from "@/lib/page-builder";
+import {
+  SYSTEM_PAGE_DEFINITIONS,
+  createStarterSectionsForSystemPage,
+} from "@/lib/page-builder";
 import { BUILT_IN_PLUGINS } from "@/lib/plugins";
 
 function hashPassword(password: string): string {
@@ -225,22 +228,37 @@ export async function seedDatabaseRecords(): Promise<void> {
 
 export async function ensureBuiltInPagesAndPlugins(): Promise<void> {
   for (const def of SYSTEM_PAGE_DEFINITIONS) {
-    await prisma.cmsPage.upsert({
+    const starterJson = JSON.stringify(
+      createStarterSectionsForSystemPage(def.slug)
+    );
+    const existing = await prisma.cmsPage.findUnique({
       where: { slug: def.slug },
-      update: {},
-      create: {
-        title: def.title,
-        slug: def.slug,
-        routePath: def.routePath,
-        pageType: "SYSTEM",
-        renderMode: "DEFAULT",
-        elementsJson: "[]",
-        showInNav: false,
-        status: "PUBLISHED",
-        seoTitle: `${def.title} | Nexora`,
-        seoDescription: def.seoDescription,
-      },
+      select: { id: true, renderMode: true, elementsJson: true },
     });
+    if (!existing) {
+      await prisma.cmsPage.create({
+        data: {
+          title: def.title,
+          slug: def.slug,
+          routePath: def.routePath,
+          pageType: "SYSTEM",
+          renderMode: "DEFAULT",
+          elementsJson: starterJson,
+          showInNav: false,
+          status: "PUBLISHED",
+          seoTitle: `${def.title} | Nexora`,
+          seoDescription: def.seoDescription,
+        },
+      });
+    } else if (
+      existing.renderMode === "DEFAULT" &&
+      (!existing.elementsJson || existing.elementsJson.trim() === "[]")
+    ) {
+      await prisma.cmsPage.update({
+        where: { id: existing.id },
+        data: { elementsJson: starterJson },
+      });
+    }
   }
 
   for (const plugin of BUILT_IN_PLUGINS) {
@@ -273,13 +291,7 @@ export async function ensureDatabaseSeededIfEmpty(): Promise<void> {
         await seedDatabaseRecords();
         return;
       }
-      const [pageCount, pluginCount] = await Promise.all([
-        prisma.cmsPage.count(),
-        prisma.cmsPlugin.count(),
-      ]);
-      if (pageCount === 0 || pluginCount === 0) {
-        await ensureBuiltInPagesAndPlugins();
-      }
+      await ensureBuiltInPagesAndPlugins();
     } catch {
       // Ignore if DB is read-only / unconfigured
     }

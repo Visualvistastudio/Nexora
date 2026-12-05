@@ -181,3 +181,20 @@ export function sanitizePluginForClient(row: {
         : row.updatedAt,
   };
 }
+
+export function getDefaultSafePlugins(): SafeCmsPlugin[] {
+  return BUILT_IN_PLUGINS.map((p) =>
+    sanitizePluginForClient({
+      id: `default-${p.slug}`,
+      slug: p.slug,
+      name: p.name,
+      description: p.description,
+      category: p.category,
+      version: p.version,
+      author: p.author,
+      isBuiltIn: p.isBuiltIn,
+      enabled: p.defaultEnabled,
+      configJson: JSON.stringify(p.defaultConfig),
+    })
+  );
+}
