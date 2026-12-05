@@ -20,18 +20,42 @@ import {
 import type { ElementorLiveContext } from "@/components/pages/ElementorPageRenderer";
 import { resolveStudioDocument } from "@/lib/studio/convert";
 import { slugify } from "@/lib/json";
+import {
+  ThemeChromeBuilder,
+  type RawNavMenuRow,
+  type RawTemplateRow,
+} from "@/components/admin/studio/ThemeChromeBuilder";
+import { MenuManagerPanel } from "@/components/admin/studio/MenuManagerPanel";
+import {
+  ComponentsManagerPanel,
+  toParsedComponent,
+  type RawComponentRow,
+} from "@/components/admin/studio/ComponentsManagerPanel";
+import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
 
 export function AdminPagesManager({
   pages,
+  templates = [],
+  menus = [],
+  components = [],
   liveContext,
   dbConnected = true,
   onRefresh,
 }: {
   pages: CmsPageRow[];
+  templates?: RawTemplateRow[];
+  menus?: RawNavMenuRow[];
+  components?: RawComponentRow[];
   liveContext?: ElementorLiveContext;
   dbConnected?: boolean;
   onRefresh: () => Promise<void>;
 }) {
+  const [studioArea, setStudioArea] = useState<
+    "pages" | "theme" | "menus" | "components"
+  >("pages");
+  const [editingComponentId, setEditingComponentId] = useState<string | null>(
+    null
+  );
   const [editingPage, setEditingPage] = useState<CmsPageRow | null>(null);
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<
@@ -181,14 +205,36 @@ export function AdminPagesManager({
     }
   };
 
+  const parsedComponents = useMemo(
+    () => components.map(toParsedComponent),
+    [components]
+  );
+
+  const enrichedLiveContext = useMemo<ElementorLiveContext>(() => {
+    const componentsMap: Record<string, BuilderComponentRecord> = {};
+    for (const c of parsedComponents) {
+      componentsMap[c.id] = c;
+    }
+    return {
+      ...(liveContext || {}),
+      componentsMap,
+    };
+  }, [liveContext, parsedComponents]);
+
   if (editingPage) {
     const fresh = pages.find((p) => p.id === editingPage.id) || editingPage;
     return (
       <ElementorBuilder
         page={fresh}
         allPages={pages}
-        liveContext={liveContext}
+        liveContext={enrichedLiveContext}
+        componentsList={parsedComponents}
         onSelectPage={(next) => setEditingPage(next)}
+        onEditMasterComponent={(compId) => {
+          setEditingPage(null);
+          setStudioArea("components");
+          setEditingComponentId(compId);
+        }}
         onSaved={onRefresh}
         onClose={() => setEditingPage(null)}
       />
@@ -197,6 +243,56 @@ export function AdminPagesManager({
 
   return (
     <div className="space-y-6">
+      {/* Studio Builder Area Navigation */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#252525]/15 pb-3">
+        {(
+          [
+            { id: "pages", label: `Pages (${pages.length})` },
+            { id: "theme", label: "Header & Footer Builder" },
+            { id: "menus", label: "Menus & Mega Menus" },
+            { id: "components", label: `Master Components (${components.length})` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setStudioArea(tab.id)}
+            className={cn(
+              "px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer",
+              studioArea === tab.id
+                ? "bg-[#000000] text-[#D5F36A]"
+                : "bg-white border border-[#252525]/15 text-[#252525] hover:border-[#000000]"
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {studioArea === "theme" ? (
+        <ThemeChromeBuilder
+          templates={templates}
+          menus={menus}
+          onRefresh={onRefresh}
+          onJumpToMenus={() => setStudioArea("menus")}
+        />
+      ) : null}
+
+      {studioArea === "menus" ? (
+        <MenuManagerPanel menus={menus} onRefresh={onRefresh} />
+      ) : null}
+
+      {studioArea === "components" ? (
+        <ComponentsManagerPanel
+          components={components}
+          editingComponentId={editingComponentId}
+          onSelectEditComponent={setEditingComponentId}
+          onRefresh={onRefresh}
+        />
+      ) : null}
+
+      {studioArea === "pages" ? (
+        <>
       {errorMsg ? (
         <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
@@ -487,6 +583,8 @@ export function AdminPagesManager({
           </div>
         )}
       </div>
+        </>
+      ) : null}
     </div>
   );
 }

@@ -40,6 +40,11 @@ import {
 } from "@/components/admin/AdminUsersPanel";
 import { AdminPagesManager } from "@/components/admin/AdminPagesManager";
 import type { CmsPageRow } from "@/components/admin/ElementorBuilder";
+import type {
+  RawNavMenuRow,
+  RawTemplateRow,
+} from "@/components/admin/studio/ThemeChromeBuilder";
+import type { RawComponentRow } from "@/components/admin/studio/ComponentsManagerPanel";
 import { AdminPluginsPanel } from "@/components/admin/AdminPluginsPanel";
 import type { SafeCmsPlugin } from "@/lib/plugins";
 import { cn } from "@/lib/cn";
@@ -70,6 +75,9 @@ interface OverviewResponse {
   adminInvitations?: AdminInvitationRecord[];
   pages?: CmsPageRow[];
   plugins?: SafeCmsPlugin[];
+  templates?: RawTemplateRow[];
+  menus?: RawNavMenuRow[];
+  components?: RawComponentRow[];
   settings: Record<string, unknown> | null;
   analytics: {
     totalEvents: number;
@@ -455,6 +463,9 @@ export function AdminDashboardClient({
         {activeTab === "pages" ? (
           <AdminPagesManager
             pages={data.pages || []}
+            templates={data.templates || []}
+            menus={data.menus || []}
+            components={data.components || []}
             dbConnected={data.dbConnected}
             onRefresh={refresh}
             liveContext={{

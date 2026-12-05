@@ -64,6 +64,11 @@ import { NodeInspector } from "@/components/admin/studio/NodeInspector";
 import { ContextMenu } from "@/components/admin/studio/ContextMenu";
 import { RevisionHistoryPanel } from "@/components/admin/studio/RevisionHistoryPanel";
 import type { ElementorLiveContext } from "@/components/pages/ElementorPageRenderer";
+import {
+  detachComponentInstance,
+  extractExposedPropsFromNode,
+} from "@/lib/studio/components-runtime";
+import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
 
 export interface CmsPageRow {
   id: string;
@@ -92,14 +97,18 @@ export function StudioBuilder({
   page,
   allPages = [],
   liveContext,
+  componentsList = [],
   onSelectPage,
+  onEditMasterComponent,
   onSaved,
   onClose,
 }: {
   page: CmsPageRow;
   allPages?: CmsPageRow[];
   liveContext?: ElementorLiveContext;
+  componentsList?: BuilderComponentRecord[];
   onSelectPage?: (nextPage: CmsPageRow) => void;
+  onEditMasterComponent?: (componentId: string) => void;
   onSaved: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -326,6 +335,98 @@ export function StudioBuilder({
       commitDoc(duplicateNode(doc.root, nodeId));
     },
     [commitDoc, doc.root]
+  );
+
+  const handleSaveAsComponent = useCallback(
+    async (node: StudioNode) => {
+      const name = window.prompt(
+        "Save as Reusable Master Component Name:",
+        node.name || "Reusable Component"
+      );
+      if (!name?.trim()) return;
+      setError("");
+      setNotice("");
+      try {
+        const masterSnapshot = cloneSubtree(node, true);
+        const exposedProps = extractExposedPropsFromNode(masterSnapshot);
+        const res = await fetch("/api/admin/components", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: name.trim(),
+            category: node.type === "section" ? "Sections" : "Cards",
+            description: `Saved from "${page.title}" (${node.type})`,
+            masterNode: masterSnapshot,
+            exposedProps,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.component?.id) {
+          setError(data?.error || "Could not save reusable component.");
+          return;
+        }
+        await onSaved();
+        // Convert placed element cleanly into a linked Component Instance pointing to the new Master
+        const initialProps: Record<string, string> = {};
+        for (const prop of exposedProps) {
+          initialProps[prop.key] = prop.defaultValue;
+        }
+        commitDoc(
+          updateNode(doc.root, node.id, () => ({
+            id: node.id,
+            type: "component-instance",
+            name: name.trim(),
+            content: {
+              componentId: String(data.component.id),
+              componentName: name.trim(),
+              variantId: "",
+              propValues: initialProps,
+            },
+            styles: {},
+            children: [],
+          }))
+        );
+        setNotice(
+          `Saved "${name.trim()}" to Master Components and linked this element as an instance.`
+        );
+      } catch {
+        setError("Network error while saving component.");
+      }
+    },
+    [commitDoc, doc.root, onSaved, page.title]
+  );
+
+  const handleInsertComponentInstance = useCallback(
+    (comp: BuilderComponentRecord) => {
+      const initialProps: Record<string, string> = {};
+      for (const prop of comp.exposedProps || []) {
+        initialProps[prop.key] = prop.defaultValue;
+      }
+      const instanceNode = createStudioNode("component-instance", comp.name);
+      instanceNode.content = {
+        componentId: comp.id,
+        componentName: comp.name,
+        variantId: "",
+        propValues: initialProps,
+      };
+      let nextRoot = doc.root;
+      let targetId = insertTargetParentId;
+      if (!targetId || !findNodeById(nextRoot, targetId)) {
+        const sec = createStudioNode("section", "Components Section");
+        nextRoot = [...nextRoot, sec];
+        targetId = sec.id;
+      }
+      const foundTarget = findNodeById(nextRoot, targetId);
+      const containerId =
+        foundTarget && isContainerNodeType(foundTarget.type)
+          ? foundTarget.id
+          : findParentNode(nextRoot, targetId)?.id || nextRoot[0]?.id || null;
+      nextRoot = insertNode(nextRoot, containerId, null, instanceNode);
+      commitDoc(nextRoot);
+      setSelectedNodeId(instanceNode.id);
+      setLeftTab("inspector");
+    },
+    [commitDoc, doc.root, insertTargetParentId]
   );
 
   const handleSave = useCallback(
@@ -825,6 +926,36 @@ export function StudioBuilder({
                     </div>
                   ))}
                 </div>
+
+                {componentsList.length > 0 ? (
+                  <div className="pt-3 border-t border-[#252525]/15 space-y-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+                      Saved Reusable Components ({componentsList.length})
+                    </p>
+                    <div className="space-y-1.5">
+                      {componentsList.map((comp) => (
+                        <button
+                          key={comp.id}
+                          type="button"
+                          onClick={() => handleInsertComponentInstance(comp)}
+                          className="w-full p-2.5 rounded-xl border border-[#252525]/15 bg-white hover:border-[#000000] text-left cursor-pointer flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-display text-xs font-bold text-[#000000] truncate">
+                              {comp.name}
+                            </p>
+                            <p className="text-[10px] text-[#252525]/60 truncate">
+                              Linked Master · {comp.exposedProps.length} props
+                            </p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-[#D5F36A] text-[#000000] text-[9px] font-extrabold shrink-0">
+                            Insert
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -863,6 +994,23 @@ export function StudioBuilder({
                     setLeftTab("widgets");
                   }}
                   onUploadFile={handleUploadFile}
+                  componentsList={componentsList}
+                  onSaveAsComponent={(n) => void handleSaveAsComponent(n)}
+                  onEditMasterComponent={
+                    onEditMasterComponent
+                      ? (id) => {
+                          if (confirmLeaveIfDirty()) onEditMasterComponent(id);
+                        }
+                      : undefined
+                  }
+                  onDetachComponent={(instNode, compDef) => {
+                    const detached = detachComponentInstance(instNode, compDef);
+                    commitDoc(
+                      updateNode(doc.root, instNode.id, () => detached)
+                    );
+                    setSelectedNodeId(detached.id);
+                    setNotice(`Detached "${compDef.name}" into standalone editable nodes.`);
+                  }}
                 />
               ) : (
                 <div className="p-4 rounded-xl bg-[#F7F5EF] border border-[#252525]/15 text-xs text-[#252525]/70 space-y-2">
@@ -1224,6 +1372,21 @@ export function StudioBuilder({
             );
             setContextMenu(null);
           }}
+          onSaveAsComponent={() => {
+            void handleSaveAsComponent(ctxNode);
+            setContextMenu(null);
+          }}
+          onEditMasterComponent={
+            ctxNode.type === "component-instance" && onEditMasterComponent
+              ? () => {
+                  const compId = String(ctxNode.content?.componentId || "");
+                  setContextMenu(null);
+                  if (compId && confirmLeaveIfDirty()) {
+                    onEditMasterComponent(compId);
+                  }
+                }
+              : undefined
+          }
           onToggleHide={() => {
             commitDoc(
               updateNode(doc.root, ctxNode.id, (prev) => ({
