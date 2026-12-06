@@ -70,6 +70,23 @@ export function formatCssLength(num: string, unit: string): string | undefined {
   return clean;
 }
 
+function mergeResponsiveLayer(
+  base: StudioStyleProps,
+  layer?: Partial<StudioStyleProps>
+): StudioStyleProps {
+  if (!layer || Object.keys(layer).length === 0) return base;
+  const next: StudioStyleProps = { ...base, ...layer };
+  if (layer.gapCss && !layer.rowGapCss && !layer.columnGapCss) {
+    next.rowGapCss = undefined;
+    next.columnGapCss = undefined;
+    next.gap = undefined;
+  } else if ((layer.rowGapCss || layer.columnGapCss) && !layer.gapCss) {
+    next.gapCss = undefined;
+    next.gap = undefined;
+  }
+  return next;
+}
+
 /** Merges desktop styles with responsive tablet/mobile/custom overrides without mutation. */
 export function resolveEffectiveStyle(
   node: StudioNode,
@@ -80,13 +97,10 @@ export function resolveEffectiveStyle(
   let merged: StudioStyleProps = { ...base };
 
   if (viewport === "tablet") {
-    merged = { ...merged, ...(node.responsive?.tablet || {}) };
+    merged = mergeResponsiveLayer(merged, node.responsive?.tablet);
   } else if (viewport === "mobile") {
-    merged = {
-      ...merged,
-      ...(node.responsive?.tablet || {}),
-      ...(node.responsive?.mobile || {}),
-    };
+    merged = mergeResponsiveLayer(merged, node.responsive?.tablet);
+    merged = mergeResponsiveLayer(merged, node.responsive?.mobile);
   }
 
   if (
@@ -98,7 +112,7 @@ export function resolveEffectiveStyle(
       .filter((bp) => bp.maxWidthPx >= activeCustomMaxWidthPx)
       .sort((a, b) => b.maxWidthPx - a.maxWidthPx);
     for (const bp of matching) {
-      merged = { ...merged, ...(bp.styles || {}) };
+      merged = mergeResponsiveLayer(merged, bp.styles);
     }
   }
 
@@ -271,19 +285,19 @@ export function buildNodeCssProperties(
   if (!options?.isSectionRoot) {
     if (style.display) {
       css.display = style.display;
-      if (style.display === "flex") {
-        css.flexDirection = style.flexDirection || "column";
-        if (style.justifyContent) css.justifyContent = style.justifyContent;
-        if (style.alignItems) css.alignItems = style.alignItems;
-        if (style.alignContent && style.alignContent !== "normal") {
-          css.alignContent = style.alignContent;
-        }
-        if (style.flexWrap) css.flexWrap = style.flexWrap;
-      }
       if (style.display === "grid" && style.gridColumns) {
         css.gridTemplateColumns = `repeat(${Math.max(1, style.gridColumns)}, minmax(0, 1fr))`;
       }
     }
+    if (style.flexDirection) {
+      css.flexDirection = style.flexDirection;
+    } else if (style.display === "flex") {
+      css.flexDirection = "column";
+    }
+    if (style.justifyContent) css.justifyContent = style.justifyContent;
+    if (style.alignItems) css.alignItems = style.alignItems;
+    if (style.alignContent) css.alignContent = style.alignContent;
+    if (style.flexWrap) css.flexWrap = style.flexWrap;
     applyGapCss(css, style);
   }
 

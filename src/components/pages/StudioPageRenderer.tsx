@@ -1791,7 +1791,7 @@ export function StudioPageRenderer({
   liveContext?: ElementorLiveContext;
 }) {
   const isEditor = Boolean(interactive);
-  const rootNodes = document?.root || [];
+  const rootNodes = useMemo(() => document?.root || [], [document?.root]);
 
   const scopedCss = useMemo(
     () => collectScopedCss(rootNodes, document?.pageSettings?.pageCss, !isEditor),
