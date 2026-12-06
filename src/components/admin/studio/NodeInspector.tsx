@@ -22,6 +22,7 @@ import { cn } from "@/lib/cn";
 import { resolveEffectiveStyle } from "@/lib/studio/style-resolver";
 import { isContainerNodeType } from "@/lib/studio/tree";
 import { FlexLayoutControls } from "@/components/admin/studio/FlexLayoutControls";
+import { DynamicBindingSelect } from "@/components/admin/studio/DynamicBindingSelect";
 import type { StructuralFlexPresetId } from "@/lib/studio/layout-presets";
 import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
 import type {
@@ -73,6 +74,7 @@ interface NodeInspectorProps {
     instanceNode: StudioNode,
     componentDef: BuilderComponentRecord
   ) => void;
+  dynamicTypes?: Array<{ key: string; pluralName: string }>;
 }
 
 export function NodeInspector({
@@ -96,6 +98,7 @@ export function NodeInspector({
   onSaveAsComponent,
   onEditMasterComponent,
   onDetachComponent,
+  dynamicTypes = [],
 }: NodeInspectorProps) {
   const [uploading, setUploading] = useState(false);
 
@@ -475,6 +478,7 @@ export function NodeInspector({
                   onChange={(e) => setContentField("eyebrow", e.target.value)}
                   className={inputCls}
                 />
+                <DynamicBindingSelect node={node} targetProp="eyebrow" kind="text" onUpdateNode={onUpdateNode} />
               </div>
               <div>
                 <label className={labelCls}>Heading Text</label>
@@ -485,6 +489,7 @@ export function NodeInspector({
                   onChange={(e) => setContentField("text", e.target.value)}
                   className={inputCls}
                 />
+                <DynamicBindingSelect node={node} targetProp="text" kind="text" onUpdateNode={onUpdateNode} />
               </div>
               <div>
                 <label className={labelCls}>HTML Tag</label>
@@ -513,6 +518,7 @@ export function NodeInspector({
                 onChange={(e) => setContentField("text", e.target.value)}
                 className={inputCls}
               />
+              <DynamicBindingSelect node={node} targetProp="text" kind="text" onUpdateNode={onUpdateNode} />
             </div>
           ) : null}
 
@@ -526,6 +532,7 @@ export function NodeInspector({
                   onChange={(e) => setContentField("label", e.target.value)}
                   className={inputCls}
                 />
+                <DynamicBindingSelect node={node} targetProp="label" kind="text" onUpdateNode={onUpdateNode} />
               </div>
               <div>
                 <label className={labelCls}>Destination URL</label>
@@ -535,6 +542,7 @@ export function NodeInspector({
                   onChange={(e) => setContentField("href", e.target.value)}
                   className={inputCls}
                 />
+                <DynamicBindingSelect node={node} targetProp="href" kind="url" onUpdateNode={onUpdateNode} />
                 <select
                   disabled={Boolean(node.locked)}
                   value=""
@@ -606,6 +614,7 @@ export function NodeInspector({
                     />
                   </label>
                 </div>
+                <DynamicBindingSelect node={node} targetProp="url" kind="image" onUpdateNode={onUpdateNode} />
               </div>
               <div>
                 <label className={labelCls}>Alt Text (Accessibility)</label>
@@ -615,6 +624,7 @@ export function NodeInspector({
                   onChange={(e) => setContentField("alt", e.target.value)}
                   className={inputCls}
                 />
+                <DynamicBindingSelect node={node} targetProp="alt" kind="text" onUpdateNode={onUpdateNode} />
               </div>
               <div>
                 <label className={labelCls}>Caption</label>
@@ -784,6 +794,7 @@ export function NodeInspector({
                   onChange={(e) => setContentField("heading", e.target.value)}
                   className={inputCls}
                 />
+                <DynamicBindingSelect node={node} targetProp="heading" kind="text" onUpdateNode={onUpdateNode} />
               </div>
               <div>
                 <label className={labelCls}>Description</label>
@@ -794,6 +805,7 @@ export function NodeInspector({
                   onChange={(e) => setContentField("description", e.target.value)}
                   className={inputCls}
                 />
+                <DynamicBindingSelect node={node} targetProp="description" kind="text" onUpdateNode={onUpdateNode} />
               </div>
               <div>
                 <label className={labelCls}>Button Label</label>
@@ -965,6 +977,171 @@ export function NodeInspector({
               >
                 + Add FAQ Item
               </button>
+            </div>
+          ) : null}
+
+          {node.type === "dynamic-collection" ? (
+            <div className="space-y-3">
+              <div>
+                <label className={labelCls}>Content Source</label>
+                <select
+                  disabled={Boolean(node.locked)}
+                  value={String(c.contentType || "projects")}
+                  onChange={(e) => setContentField("contentType", e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="projects">Portfolio Projects</option>
+                  <option value="services">Agency Services</option>
+                  <option value="articles">Insights & Blog Articles</option>
+                  <option value="solutions">Growth Solutions</option>
+                  <option value="testimonials">Client Testimonials</option>
+                  <option value="team">Team Members</option>
+                  {dynamicTypes.map((dt) => (
+                    <option key={dt.key} value={dt.key}>
+                      Custom: {dt.pluralName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Layout Mode</label>
+                  <select
+                    disabled={Boolean(node.locked)}
+                    value={String(c.layout || "grid")}
+                    onChange={(e) => setContentField("layout", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="grid">Grid</option>
+                    <option value="masonry">Masonry</option>
+                    <option value="carousel">Carousel</option>
+                    <option value="list">List Rows</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Sort Order</label>
+                  <select
+                    disabled={Boolean(node.locked)}
+                    value={String(c.sortBy || "default")}
+                    onChange={(e) => setContentField("sortBy", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="default">Display Order</option>
+                    <option value="title-asc">Title (A → Z)</option>
+                    <option value="title-desc">Title (Z → A)</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className={labelCls}>Desktop Cols</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={4}
+                    disabled={Boolean(node.locked)}
+                    value={Number(c.columnsDesktop || 3)}
+                    onChange={(e) => setContentField("columnsDesktop", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Tablet Cols</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={3}
+                    disabled={Boolean(node.locked)}
+                    value={Number(c.columnsTablet || 2)}
+                    onChange={(e) => setContentField("columnsTablet", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Items Limit</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={24}
+                    disabled={Boolean(node.locked)}
+                    value={Number(c.limit || 6)}
+                    onChange={(e) => setContentField("limit", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <label className="flex items-center gap-1.5 text-[11px] text-[#252525]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(c.showSearch)}
+                    onChange={(e) => setContentField("showSearch", e.target.checked)}
+                  />
+                  <span>Search Box</span>
+                </label>
+                <label className="flex items-center gap-1.5 text-[11px] text-[#252525]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(c.showFilters)}
+                    onChange={(e) => setContentField("showFilters", e.target.checked)}
+                  />
+                  <span>Filter Pills</span>
+                </label>
+                <label className="flex items-center gap-1.5 text-[11px] text-[#252525]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(c.showLoadMore)}
+                    onChange={(e) => setContentField("showLoadMore", e.target.checked)}
+                  />
+                  <span>Load More Btn</span>
+                </label>
+                <label className="flex items-center gap-1.5 text-[11px] text-[#252525]">
+                  <input
+                    type="checkbox"
+                    checked={c.showImage !== false}
+                    onChange={(e) => setContentField("showImage", e.target.checked)}
+                  />
+                  <span>Show Image</span>
+                </label>
+                <label className="flex items-center gap-1.5 text-[11px] text-[#252525]">
+                  <input
+                    type="checkbox"
+                    checked={c.showBadge !== false}
+                    onChange={(e) => setContentField("showBadge", e.target.checked)}
+                  />
+                  <span>Show Badge</span>
+                </label>
+                <label className="flex items-center gap-1.5 text-[11px] text-[#252525]">
+                  <input
+                    type="checkbox"
+                    checked={c.showExcerpt !== false}
+                    onChange={(e) => setContentField("showExcerpt", e.target.checked)}
+                  />
+                  <span>Show Excerpt</span>
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Card Hover Style</label>
+                  <select
+                    value={String(c.cardHoverEffect || "lift")}
+                    onChange={(e) => setContentField("cardHoverEffect", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="lift">Subtle Lift</option>
+                    <option value="border-lime">Lime Border Glow</option>
+                    <option value="none">None</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>CTA Label</label>
+                  <input
+                    value={String(c.ctaText || "Explore Details")}
+                    onChange={(e) => setContentField("ctaText", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+              </div>
             </div>
           ) : null}
 

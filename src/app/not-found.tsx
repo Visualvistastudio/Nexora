@@ -1,7 +1,20 @@
 import React from "react";
 import { AgencyButton } from "@/components/ui/SitePrimitives";
+import {
+  getElementorLiveContext,
+  getPublishedSpecialTemplate,
+} from "@/lib/cms";
+import { StudioPageRenderer } from "@/components/pages/StudioPageRenderer";
 
-export default function NotFoundPage() {
+export const dynamic = "force-dynamic";
+
+export default async function NotFoundPage() {
+  const tpl = await getPublishedSpecialTemplate("ERROR_404", "/404");
+  if (tpl?.document && tpl.document.root.length > 0) {
+    const liveContext = await getElementorLiveContext();
+    return <StudioPageRenderer document={tpl.document} liveContext={liveContext} />;
+  }
+
   return (
     <section className="bg-[#000000] text-white min-h-[70vh] flex items-center justify-center px-4 py-20">
       <div className="max-w-xl text-center space-y-5">

@@ -16,6 +16,8 @@ import { MotionProvider } from "@/components/motion/MotionPrimitives";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { AnalyticsAndConsent } from "@/components/analytics/CookieConsent";
+import { FrontEndAdminBar } from "@/components/admin/FrontEndAdminBar";
+import { getAdminSession } from "@/lib/auth";
 import {
   getSiteSettings,
   getPublishedCustomCmsPages,
@@ -126,10 +128,21 @@ export default async function RootLayout({
     themeChrome.menusBySlug["primary-navigation"] ||
     DEFAULT_PRIMARY_MENU_ITEMS;
 
+  const adminSession = await getAdminSession().catch(() => null);
+
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-white text-[#252525]">
         <MotionProvider>
+          {adminSession ? (
+            <FrontEndAdminBar
+              user={{
+                email: adminSession.email,
+                name: adminSession.name,
+                role: adminSession.role || "ADMIN",
+              }}
+            />
+          ) : null}
           <a
             href="#main-content"
             className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#D5F36A] focus:text-[#000000] focus:font-bold"
@@ -144,6 +157,7 @@ export default async function RootLayout({
             extraLinks={customNavPages}
             headerConfig={themeChrome.header}
             menuItems={headerMenu}
+            hasAdminBar={Boolean(adminSession)}
           />
           <main id="main-content" className="flex-1">
             {children}

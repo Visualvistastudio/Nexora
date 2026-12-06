@@ -5,6 +5,7 @@ import { getAdminSession } from "@/lib/auth";
 import { handleAdminMutationError } from "@/lib/api-errors";
 import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
 import { slugify } from "@/lib/json";
+import { authorizeAdminAction, logBuilderAudit } from "@/lib/permissions";
 
 const createMenuSchema = z.object({
   name: z.string().trim().min(2, "Menu name is required.").max(100),
@@ -39,10 +40,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await authorizeAdminAction("menu:edit", { entityType: "MENU" });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const body = await req.json().catch(() => null);
   const parsed = createMenuSchema.safeParse(body);
@@ -69,6 +69,14 @@ export async function POST(req: Request) {
         itemsJson: JSON.stringify(parsed.data.items),
       },
     });
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "CREATE",
+      entityType: "MENU",
+      entityId: menu.id,
+      summary: `Created navigation menu "${menu.name}"`,
+    });
     return NextResponse.json({ menu }, { status: 201 });
   } catch (error) {
     console.error("Create menu error:", error);
@@ -77,10 +85,9 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await authorizeAdminAction("menu:edit", { entityType: "MENU" });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const body = await req.json().catch(() => null);
   const parsed = patchMenuSchema.safeParse(body);
@@ -112,6 +119,14 @@ export async function PATCH(req: Request) {
       where: { id: existing.id },
       data: updateData,
     });
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "UPDATE",
+      entityType: "MENU",
+      entityId: menu.id,
+      summary: `Updated navigation menu "${menu.name}"`,
+    });
     return NextResponse.json({ menu });
   } catch (error) {
     console.error("Update menu error:", error);
@@ -120,10 +135,9 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await authorizeAdminAction("menu:edit", { entityType: "MENU" });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
@@ -143,6 +157,14 @@ export async function DELETE(req: Request) {
       );
     }
     await prisma.navMenu.delete({ where: { id } });
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "DELETE",
+      entityType: "MENU",
+      entityId: id,
+      summary: `Deleted navigation menu "${existing.name}"`,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Delete menu error:", error);

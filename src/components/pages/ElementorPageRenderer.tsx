@@ -33,26 +33,79 @@ import type {
   BuilderWidgetType,
 } from "@/lib/page-builder";
 import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
+import type { DynamicActiveRecord } from "@/lib/studio/data-binding";
 
 export interface ElementorLiveContext {
   budgetOptions?: string[];
   timelineOptions?: string[];
   notificationEmail?: string;
   componentsMap?: Record<string, BuilderComponentRecord>;
+  siteFields?: Record<string, string>;
+  activeRecord?: DynamicActiveRecord | null;
   services?: Array<{
+    id?: string;
     slug: string;
     name: string;
     category: string;
     shortDescription: string;
+    heroImage?: string;
   }>;
   projects?: Array<{
+    id?: string;
     slug: string;
     name: string;
+    classification?: string;
     industry: string;
     platform: string;
     shortDescription: string;
     coverImage?: string;
   }>;
+  solutions?: Array<{
+    id?: string;
+    slug: string;
+    name: string;
+    audience: string;
+    badge?: string;
+    shortDescription: string;
+    heroImage?: string;
+  }>;
+  articles?: Array<{
+    id?: string;
+    slug: string;
+    title: string;
+    category: string;
+    author: string;
+    summary: string;
+    coverImage?: string;
+  }>;
+  testimonials?: Array<{
+    id: string;
+    customerName: string;
+    company: string;
+    role: string;
+    quoteText: string;
+    profileImage?: string;
+    audienceSegment: string;
+  }>;
+  teamMembers?: Array<{
+    id: string;
+    name: string;
+    jobTitle: string;
+    category: string;
+    biography: string;
+    profileImage?: string;
+  }>;
+  customEntriesByType?: Record<
+    string,
+    Array<{
+      id: string;
+      slug: string;
+      title: string;
+      summary: string;
+      featuredImage?: string;
+      data?: Record<string, unknown>;
+    }>
+  >;
 }
 
 export interface ElementorInteractiveProps {

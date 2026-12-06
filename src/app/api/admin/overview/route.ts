@@ -16,6 +16,11 @@ import {
   getDefaultSafePlugins,
 } from "@/lib/plugins";
 import { getDefaultSystemCmsPages } from "@/lib/page-builder";
+import { getPermissionsMap, hasPermission } from "@/lib/permissions";
+import {
+  BUILT_IN_CONTENT_TYPES,
+  WEBSITE_ROUTE_INVENTORY,
+} from "@/lib/studio/universal-registry";
 
 export async function GET() {
   const session = await getAdminSession();
@@ -49,6 +54,10 @@ export async function GET() {
       templates,
       menus,
       components,
+      dynamicTypes,
+      dynamicEntries,
+      recordLayouts,
+      auditLogs,
     ] = await Promise.all([
       prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }),
@@ -109,6 +118,21 @@ export async function GET() {
       prisma.builderComponent.findMany({
         orderBy: [{ createdAt: "desc" }],
       }),
+      prisma.dynamicContentType.findMany({
+        orderBy: [{ createdAt: "asc" }],
+      }),
+      prisma.dynamicContentEntry.findMany({
+        orderBy: [{ updatedAt: "desc" }],
+      }),
+      prisma.contentRecordLayout.findMany({
+        orderBy: [{ updatedAt: "desc" }],
+      }),
+      hasPermission(session.role, "audit:read")
+        ? prisma.builderAuditLog.findMany({
+            orderBy: [{ createdAt: "desc" }],
+            take: 80,
+          })
+        : Promise.resolve([]),
     ]);
 
     const eventSummary = events.reduce<Record<string, number>>((acc, ev) => {
@@ -136,6 +160,13 @@ export async function GET() {
       templates,
       menus,
       components,
+      dynamicTypes,
+      dynamicEntries,
+      recordLayouts,
+      auditLogs,
+      permissions: getPermissionsMap(session.role),
+      routeInventory: WEBSITE_ROUTE_INVENTORY,
+      builtInContentTypes: BUILT_IN_CONTENT_TYPES,
       settings,
       analytics: {
         totalEvents: events.length,
@@ -164,6 +195,13 @@ export async function GET() {
       templates: [],
       menus: [],
       components: [],
+      dynamicTypes: [],
+      dynamicEntries: [],
+      recordLayouts: [],
+      auditLogs: [],
+      permissions: getPermissionsMap(session.role),
+      routeInventory: WEBSITE_ROUTE_INVENTORY,
+      builtInContentTypes: BUILT_IN_CONTENT_TYPES,
       settings: {
         ...DEFAULT_SITE_SETTINGS,
         socialLinks: JSON.stringify(DEFAULT_SITE_SETTINGS.socialLinks),

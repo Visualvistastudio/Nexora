@@ -9,8 +9,11 @@ import {
   getPublishedServices,
   getPublishedTestimonials,
   getPublishedMetrics,
+  getPublishedDynamicVisualForRecord,
+  getElementorLiveContext,
 } from "@/lib/cms";
 import { PROJECT_CLASSIFICATIONS } from "@/lib/constants";
+import { StudioPageRenderer } from "@/components/pages/StudioPageRenderer";
 import {
   SectionEntrance,
   HeadingReveal,
@@ -47,6 +50,26 @@ export default async function CaseStudyPage({
   const { slug } = await params;
   const project = await getProjectBySlug(slug);
   if (!project) notFound();
+
+  const visual = await getPublishedDynamicVisualForRecord({
+    contentType: "projects",
+    recordId: project.id,
+    templateType: "SINGLE_PROJECT",
+    pathname: `/work/${project.slug}`,
+  });
+
+  if (visual.document && visual.document.root.length > 0) {
+    const liveContext = await getElementorLiveContext({
+      activeRecord: {
+        contentType: "projects",
+        id: project.id,
+        slug: project.slug,
+        title: project.name,
+        raw: project as unknown as Record<string, unknown>,
+      },
+    });
+    return <StudioPageRenderer document={visual.document} liveContext={liveContext} />;
+  }
 
   const [allProjects, allServices, projectTestimonials, projectMetrics] =
     await Promise.all([
@@ -93,12 +116,22 @@ export default async function CaseStudyPage({
               </div>
 
               <HeadingReveal immediate>
-                <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight">
+                <h1
+                  data-quick-edit-resource="projects"
+                  data-quick-edit-id={project.id}
+                  data-quick-edit-field="name"
+                  className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight"
+                >
                   {project.name}
                 </h1>
               </HeadingReveal>
 
-              <p className="mt-5 text-lg text-white/80 leading-relaxed max-w-2xl">
+              <p
+                data-quick-edit-resource="projects"
+                data-quick-edit-id={project.id}
+                data-quick-edit-field="shortDescription"
+                className="mt-5 text-lg text-white/80 leading-relaxed max-w-2xl"
+              >
                 {project.shortDescription}
               </p>
 

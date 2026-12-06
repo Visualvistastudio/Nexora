@@ -72,8 +72,15 @@ export type StudioNodeType =
   | "enquiry-form"
   | "services-grid"
   | "projects-grid"
+  | "dynamic-collection"
   | "component-instance"
   | "html";
+
+export interface DynamicFieldBinding {
+  source: "record" | "site";
+  field: string;
+  fallback?: string;
+}
 
 export type StudioBackgroundMode =
   | "none"
@@ -204,6 +211,7 @@ export interface StudioNode {
   type: StudioNodeType;
   name: string;
   content: Record<string, unknown>;
+  bindings?: Record<string, DynamicFieldBinding>;
   styles: StudioStyleProps;
   responsive?: {
     tablet?: Partial<StudioStyleProps>;

@@ -6,6 +6,7 @@ import { handleAdminMutationError } from "@/lib/api-errors";
 import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
 import { slugify } from "@/lib/json";
 import { SECRET_CONFIG_KEYS, sanitizePluginForClient } from "@/lib/plugins";
+import { authorizeAdminAction, logBuilderAudit } from "@/lib/permissions";
 
 const createPluginSchema = z.object({
   name: z.string().trim().min(2, "Plugin name is required.").max(80),
@@ -50,16 +51,11 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (session.role === "EDITOR") {
-    return NextResponse.json(
-      { error: "Only Owners and Admins can install new plugins." },
-      { status: 403 }
-    );
-  }
+  const auth = await authorizeAdminAction("plugins:manage", {
+    entityType: "PLUGIN",
+  });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const body = await req.json().catch(() => null);
   const parsed = createPluginSchema.safeParse(body);
@@ -92,6 +88,14 @@ export async function POST(req: Request) {
         configJson: JSON.stringify(parsed.data.config),
       },
     });
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "CREATE",
+      entityType: "PLUGIN",
+      entityId: row.id,
+      summary: `Installed plugin "${row.name}"`,
+    });
     return NextResponse.json(
       { plugin: sanitizePluginForClient(row) },
       { status: 201 }
@@ -103,16 +107,11 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (session.role === "EDITOR") {
-    return NextResponse.json(
-      { error: "Only Owners and Admins can configure plugins." },
-      { status: 403 }
-    );
-  }
+  const auth = await authorizeAdminAction("plugins:manage", {
+    entityType: "PLUGIN",
+  });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const body = await req.json().catch(() => null);
   const parsed = patchPluginSchema.safeParse(body);
@@ -193,6 +192,15 @@ export async function PATCH(req: Request) {
       },
     });
 
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "UPDATE",
+      entityType: "PLUGIN",
+      entityId: updated.id,
+      summary: `Updated plugin "${updated.name}" (${updated.enabled ? "enabled" : "disabled"})`,
+    });
+
     return NextResponse.json({ plugin: sanitizePluginForClient(updated) });
   } catch (error) {
     console.error("Update plugin error:", error);
@@ -201,16 +209,11 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (session.role === "EDITOR") {
-    return NextResponse.json(
-      { error: "Only Owners and Admins can uninstall plugins." },
-      { status: 403 }
-    );
-  }
+  const auth = await authorizeAdminAction("plugins:manage", {
+    entityType: "PLUGIN",
+  });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
@@ -234,6 +237,14 @@ export async function DELETE(req: Request) {
     }
 
     await prisma.cmsPlugin.delete({ where: { id } });
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "DELETE",
+      entityType: "PLUGIN",
+      entityId: id,
+      summary: `Uninstalled plugin (${id})`,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Delete plugin error:", error);

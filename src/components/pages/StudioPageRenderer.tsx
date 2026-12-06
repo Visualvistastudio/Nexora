@@ -43,6 +43,8 @@ import {
 } from "@/lib/studio/style-resolver";
 import { isContainerNodeType } from "@/lib/studio/tree";
 import { resolveComponentInstanceNode } from "@/lib/studio/components-runtime";
+import { resolveBoundNodeContent } from "@/lib/studio/data-binding";
+import { DynamicCollectionBlock } from "@/components/pages/DynamicCollectionBlock";
 import type {
   StudioBreakpoint,
   StudioDocument,
@@ -278,7 +280,15 @@ function StudioLeafWidget({
   liveContext?: ElementorLiveContext;
 }) {
   const isEditor = Boolean(interactive);
-  const c = node.content || {};
+  const c = useMemo(
+    () =>
+      resolveBoundNodeContent(
+        node,
+        liveContext?.activeRecord,
+        liveContext?.siteFields
+      ),
+    [node, liveContext?.activeRecord, liveContext?.siteFields]
+  );
   const css = buildNodeCssProperties(effectiveStyle);
   const fontFamilyClass =
     effectiveStyle.fontFamily === "accent"
@@ -1181,6 +1191,20 @@ function StudioLeafWidget({
       );
     }
 
+    case "dynamic-collection": {
+      return (
+        <DynamicCollectionBlock
+          node={node}
+          c={c}
+          isDarkContext={isDarkContext}
+          isEditor={isEditor}
+          viewport={interactive?.viewport}
+          liveContext={liveContext}
+          css={css}
+        />
+      );
+    }
+
     case "html": {
       const html = sanitizeHtmlSnippet(String(c.html || ""));
       if (isEditor) {
@@ -1746,6 +1770,7 @@ function StudioNodeView({
       <div
         id={node.advanced?.cssId || undefined}
         data-studio-node={node.id}
+        data-studio-node-type={node.type}
         {...safeAttrs}
         {...editorInteractiveProps}
         onDragOver={(e) => {

@@ -6,6 +6,12 @@ import { handleAdminMutationError } from "@/lib/api-errors";
 import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
 import { slugify } from "@/lib/json";
 import {
+  authorizeAdminAction,
+  hasConcurrentConflict,
+  hasPermission,
+  logBuilderAudit,
+} from "@/lib/permissions";
+import {
   RESERVED_PAGE_SLUGS,
   createStarterPageSections,
   type BuilderSection,
@@ -50,6 +56,12 @@ const patchPageSchema = z.object({
   status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
   seoTitle: z.string().trim().max(160).optional(),
   seoDescription: z.string().trim().max(320).optional(),
+  headerTemplateId: z.string().nullable().optional(),
+  footerTemplateId: z.string().nullable().optional(),
+  pageRole: z.string().trim().max(60).optional(),
+  contentTypeKey: z.string().trim().max(60).optional(),
+  expectedUpdatedAt: z.string().optional(),
+  forceOverwrite: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -71,10 +83,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await authorizeAdminAction("page:edit", { entityType: "PAGE" });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const body = await req.json().catch(() => null);
   const parsed = createPageSchema.safeParse(body);
@@ -169,6 +180,15 @@ export async function POST(req: Request) {
       },
     });
 
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "CREATE",
+      entityType: "PAGE",
+      entityId: page.id,
+      summary: `Created page "${page.title}" (${page.routePath})`,
+    });
+
     return NextResponse.json({ page }, { status: 201 });
   } catch (error) {
     console.error("Create CMS page error:", error);
@@ -177,8 +197,8 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
+  const preSession = await getAdminSession();
+  if (!preSession) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -191,6 +211,28 @@ export async function PATCH(req: Request) {
     );
   }
 
+  const requiredAction =
+    parsed.data.action === "publish" ? "page:publish" : "page:edit";
+  const auth = await authorizeAdminAction(requiredAction, {
+    entityType: "PAGE",
+    entityId: parsed.data.id,
+  });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
+
+  if (
+    parsed.data.pageCss !== undefined &&
+    !hasPermission(session.role, "code:edit")
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Permission denied: custom page CSS/code editing requires ADMIN or OWNER permissions.",
+      },
+      { status: 403 }
+    );
+  }
+
   try {
     const existing = await prisma.cmsPage.findUnique({
       where: { id: parsed.data.id },
@@ -199,9 +241,42 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Page not found." }, { status: 404 });
     }
 
-    const updateData: Record<string, unknown> = { schemaVersion: 2 };
+    if (
+      hasConcurrentConflict(
+        parsed.data.expectedUpdatedAt,
+        existing.updatedAt,
+        parsed.data.forceOverwrite
+      )
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Concurrent modification detected: this page was modified in another tab or session.",
+          conflict: true,
+          latestRecord: existing,
+        },
+        { status: 409 }
+      );
+    }
+
+    const updateData: Record<string, unknown> = {
+      schemaVersion: 2,
+      lastEditedBy: session.email,
+    };
     if (parsed.data.title !== undefined) updateData.title = parsed.data.title;
     if (parsed.data.pageCss !== undefined) updateData.pageCss = parsed.data.pageCss;
+    if (parsed.data.headerTemplateId !== undefined) {
+      updateData.headerTemplateId = parsed.data.headerTemplateId;
+    }
+    if (parsed.data.footerTemplateId !== undefined) {
+      updateData.footerTemplateId = parsed.data.footerTemplateId;
+    }
+    if (parsed.data.pageRole !== undefined) {
+      updateData.pageRole = parsed.data.pageRole;
+    }
+    if (parsed.data.contentTypeKey !== undefined) {
+      updateData.contentTypeKey = parsed.data.contentTypeKey;
+    }
 
     let latestDraftJson =
       parseStudioDocumentJson(existing.draftDocumentJson) !== null
@@ -312,6 +387,20 @@ export async function PATCH(req: Request) {
       });
     }
 
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action:
+        parsed.data.action === "publish"
+          ? "PUBLISH"
+          : parsed.data.action === "unpublish"
+            ? "UNPUBLISH"
+            : "UPDATE",
+      entityType: "PAGE",
+      entityId: page.id,
+      summary: `${parsed.data.action || "Updated"} page "${page.title}" (${page.routePath})`,
+    });
+
     return NextResponse.json({ page });
   } catch (error) {
     console.error("Update CMS page error:", error);
@@ -320,10 +409,9 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await authorizeAdminAction("page:delete", { entityType: "PAGE" });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
@@ -353,6 +441,14 @@ export async function DELETE(req: Request) {
       where: { entityType: "PAGE", entityId: id },
     });
     await prisma.cmsPage.delete({ where: { id } });
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "DELETE",
+      entityType: "PAGE",
+      entityId: id,
+      summary: `Deleted custom page (${id})`,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Delete CMS page error:", error);

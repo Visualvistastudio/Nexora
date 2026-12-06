@@ -21,6 +21,7 @@ import {
 } from "@/lib/studio/theme-defaults";
 import { createStudioNode } from "@/lib/studio/registry";
 import { extractExposedPropsFromNode } from "@/lib/studio/components-runtime";
+import { buildDefaultDynamicTemplate } from "@/lib/studio/data-binding";
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -374,6 +375,37 @@ export async function ensureBuiltInPagesAndPlugins(): Promise<void> {
           },
         ]),
         status: "PUBLISHED",
+      },
+    });
+  }
+
+  // Seed default Dynamic Templates as non-destructive DRAFTs so existing layouts remain intact
+  // until an administrator edits and publishes the Studio template cleanly.
+  const dynamicDefaults = [
+    { slug: "single-project-template", name: "Default Portfolio Project Template", type: "SINGLE_PROJECT", target: "WORK" },
+    { slug: "single-service-template", name: "Default Service Page Template", type: "SINGLE_SERVICE", target: "SERVICES" },
+    { slug: "single-post-template", name: "Default Blog Post Template", type: "SINGLE_POST", target: "INSIGHTS" },
+    { slug: "single-solution-template", name: "Default Solution Page Template", type: "SINGLE_SOLUTION", target: "SOLUTIONS" },
+    { slug: "global-error-404-template", name: "Global 404 Page Template", type: "ERROR_404", target: "ALL" },
+  ] as const;
+
+  for (const dt of dynamicDefaults) {
+    const docJson = JSON.stringify(buildDefaultDynamicTemplate(dt.type));
+    await prisma.builderTemplate.upsert({
+      where: { slug: dt.slug },
+      update: {},
+      create: {
+        name: dt.name,
+        slug: dt.slug,
+        type: dt.type,
+        isDefault: true,
+        priority: 20,
+        conditionsJson: JSON.stringify([
+          { id: `cond-${dt.slug}`, mode: "INCLUDE", target: dt.target },
+        ]),
+        draftConfigJson: docJson,
+        publishedConfigJson: "",
+        status: "DRAFT",
       },
     });
   }

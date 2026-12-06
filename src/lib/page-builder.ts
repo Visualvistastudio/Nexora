@@ -82,6 +82,10 @@ export interface ParsedCmsPage {
   sections: BuilderSection[];
   document?: StudioDocument;
   pageCss?: string;
+  headerTemplateId?: string;
+  footerTemplateId?: string;
+  pageRole?: string;
+  contentTypeKey?: string;
   showInNav: boolean;
   status: "DRAFT" | "PUBLISHED";
   seoTitle: string;
@@ -113,6 +117,24 @@ export const SYSTEM_PAGE_DEFINITIONS: Array<{
     slug: "solutions",
     routePath: "/solutions",
     seoDescription: "Growth solutions for E-commerce Brands and B2B organisations.",
+  },
+  {
+    title: "E-commerce Growth Solution",
+    slug: "solutions-ecommerce-growth",
+    routePath: "/solutions/ecommerce-growth",
+    seoDescription: "Shopify storefronts, CRO, Klaviyo retention & paid scaling.",
+  },
+  {
+    title: "Business Growth Solution",
+    slug: "solutions-business-growth",
+    routePath: "/solutions/business-growth",
+    seoDescription: "High-converting B2B websites, authority positioning & lead generation.",
+  },
+  {
+    title: "Search & Archive",
+    slug: "search",
+    routePath: "/search",
+    seoDescription: "Search Nexora services, case studies, insights, and resources.",
   },
   {
     title: "Our Work",
@@ -174,6 +196,8 @@ export const RESERVED_PAGE_SLUGS = new Set([
   "admin",
   "api",
   "preview",
+  "collections",
+  "search",
   "_next",
   "sitemap.xml",
   "robots.txt",
@@ -749,6 +773,8 @@ export function createStarterSectionsForSystemPage(slug: string): BuilderSection
       ];
 
     case "solutions":
+    case "solutions-ecommerce-growth":
+    case "solutions-business-growth":
       return [
         wrapSection("Solutions Hero", "black", [
           makeHeading("FLAGSHIP GROWTH SOLUTIONS", "Connected systems built around how your customers buy.", "h1"),
@@ -770,6 +796,15 @@ export function createStarterSectionsForSystemPage(slug: string): BuilderSection
           ],
         }),
         wrapSection("Next Step", "white", [createDefaultWidget("cta-banner")]),
+      ];
+
+    case "search":
+      return [
+        wrapSection("Search Header", "black", [
+          makeHeading("SEARCH DIRECTORY", "Search Nexora capabilities, work & insights.", "h1"),
+          makeText("Find relevant services, portfolio case studies, guides, and solutions."),
+        ]),
+        wrapSection("Explore Featured Services", "ivory", [createDefaultWidget("services-grid")]),
       ];
 
     case "work":

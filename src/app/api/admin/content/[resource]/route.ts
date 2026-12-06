@@ -14,6 +14,11 @@ import {
 } from "@/lib/validation";
 import { slugify } from "@/lib/json";
 import { handleAdminMutationError, parseOptionalDate } from "@/lib/api-errors";
+import {
+  authorizeAdminAction,
+  hasConcurrentConflict,
+  logBuilderAudit,
+} from "@/lib/permissions";
 
 async function requireAuth() {
   const session = await getAdminSession();
@@ -21,7 +26,7 @@ async function requireAuth() {
   return session;
 }
 
-export async function POST(
+export async function GET(
   req: Request,
   context: { params: Promise<{ resource: string }> }
 ) {
@@ -30,10 +35,91 @@ export async function POST(
   }
 
   const { resource } = await context.params;
+  const { searchParams } = new URL(req.url);
+  const id = searchParams.get("id");
+  const slug = searchParams.get("slug");
+
+  try {
+    switch (resource) {
+      case "services":
+        if (id || slug) {
+          const item = await prisma.service.findFirst({ where: id ? { id } : { slug: slug! } });
+          return NextResponse.json({ item });
+        }
+        return NextResponse.json({ items: await prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }) });
+      case "solutions":
+        if (id || slug) {
+          const item = await prisma.solution.findFirst({ where: id ? { id } : { slug: slug! } });
+          return NextResponse.json({ item });
+        }
+        return NextResponse.json({ items: await prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }) });
+      case "projects":
+        if (id || slug) {
+          const item = await prisma.project.findFirst({ where: id ? { id } : { slug: slug! } });
+          return NextResponse.json({ item });
+        }
+        return NextResponse.json({ items: await prisma.project.findMany({ orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }] }) });
+      case "testimonials":
+        if (id) {
+          const item = await prisma.testimonial.findUnique({ where: { id } });
+          return NextResponse.json({ item });
+        }
+        return NextResponse.json({ items: await prisma.testimonial.findMany({ orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }] }) });
+      case "team":
+        if (id) {
+          const item = await prisma.teamMember.findUnique({ where: { id } });
+          return NextResponse.json({ item });
+        }
+        return NextResponse.json({ items: await prisma.teamMember.findMany({ orderBy: [{ displayOrder: "asc" }] }) });
+      case "articles":
+        if (id || slug) {
+          const item = await prisma.article.findFirst({ where: id ? { id } : { slug: slug! } });
+          return NextResponse.json({ item });
+        }
+        return NextResponse.json({ items: await prisma.article.findMany({ orderBy: [{ createdAt: "desc" }] }) });
+      case "lead-magnets":
+        if (id || slug) {
+          const item = await prisma.leadMagnet.findFirst({ where: id ? { id } : { slug: slug! } });
+          return NextResponse.json({ item });
+        }
+        return NextResponse.json({ items: await prisma.leadMagnet.findMany({ orderBy: [{ createdAt: "asc" }] }) });
+      case "faqs":
+        if (id) {
+          const item = await prisma.faqItem.findUnique({ where: { id } });
+          return NextResponse.json({ item });
+        }
+        return NextResponse.json({ items: await prisma.faqItem.findMany({ orderBy: [{ displayOrder: "asc" }] }) });
+      case "metrics":
+        if (id) {
+          const item = await prisma.metric.findUnique({ where: { id } });
+          return NextResponse.json({ item });
+        }
+        return NextResponse.json({ items: await prisma.metric.findMany({ orderBy: [{ createdAt: "desc" }] }) });
+      default:
+        return NextResponse.json({ error: "Unknown CMS resource." }, { status: 404 });
+    }
+  } catch (error) {
+    console.error(`CMS read error (${resource}):`, error);
+    return handleAdminMutationError(error, "Failed to load CMS content.");
+  }
+}
+
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ resource: string }> }
+) {
+  const { resource } = await context.params;
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
   }
+
+  const requiredAction = body.status === "PUBLISHED" ? "content:publish" : "content:edit";
+  const auth = await authorizeAdminAction(requiredAction, {
+    entityType: resource.toUpperCase(),
+  });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   try {
     switch (resource) {
@@ -59,6 +145,9 @@ export async function POST(
             heroHeading: d.heroHeading,
             heroDescription: d.heroDescription,
             heroImage: d.heroImage,
+            iconName: d.iconName,
+            ctaLabel: d.ctaLabel,
+            ctaHref: d.ctaHref,
             targetAudience: JSON.stringify(d.targetAudience),
             problemsAddressed: JSON.stringify(d.problemsAddressed),
             methodology: JSON.stringify(d.methodology),
@@ -72,6 +161,14 @@ export async function POST(
             seoDescription: d.seoDescription,
             status: d.status,
           },
+        });
+        await logBuilderAudit({
+          actorEmail: session.email,
+          actorRole: session.role,
+          action: "CREATE",
+          entityType: "SERVICE",
+          entityId: item.id,
+          summary: `Created service "${item.name}"`,
         });
         return NextResponse.json({ item }, { status: 201 });
       }
@@ -133,10 +230,12 @@ export async function POST(
             name: d.name,
             slug: d.slug,
             classification: d.classification,
+            clientName: d.clientName,
             industry: d.industry,
             audienceSegment: d.audienceSegment,
             platform: d.platform,
             projectType: d.projectType,
+            projectUrl: d.projectUrl,
             shortDescription: d.shortDescription,
             overview: d.overview,
             challenge: d.challenge,
@@ -144,6 +243,7 @@ export async function POST(
             strategy: d.strategy,
             implementation: d.implementation,
             deliverables: JSON.stringify(d.deliverables),
+            toolsUsed: JSON.stringify(d.toolsUsed),
             coverImage: d.coverImage,
             gallery: JSON.stringify(d.gallery),
             beforeAfter: d.beforeAfter ? JSON.stringify(d.beforeAfter) : "",
@@ -155,6 +255,14 @@ export async function POST(
             seoTitle: d.seoTitle,
             seoDescription: d.seoDescription,
           },
+        });
+        await logBuilderAudit({
+          actorEmail: session.email,
+          actorRole: session.role,
+          action: "CREATE",
+          entityType: "PROJECT",
+          entityId: item.id,
+          summary: `Created project "${item.name}"`,
         });
         return NextResponse.json({ item }, { status: 201 });
       }
@@ -172,8 +280,11 @@ export async function POST(
           data: {
             customerName: d.customerName,
             company: d.company,
+            companyLogo: d.companyLogo,
             role: d.role,
             profileImage: d.profileImage,
+            rating: d.rating,
+            displayOrder: d.displayOrder,
             industry: d.industry,
             audienceSegment: d.audienceSegment,
             serviceCategories: JSON.stringify(d.serviceCategories),
@@ -207,6 +318,7 @@ export async function POST(
             category: d.category,
             biography: d.biography,
             profileImage: d.profileImage,
+            email: d.email,
             socialLinks: JSON.stringify(d.socialLinks || {}),
             displayOrder: d.displayOrder,
             status: d.status,
@@ -244,6 +356,7 @@ export async function POST(
             seoTitle: d.seoTitle,
             seoDescription: d.seoDescription,
             relatedArticleSlugs: JSON.stringify(d.relatedArticleSlugs),
+            tags: JSON.stringify(d.tags),
             ctaTitle: d.ctaTitle,
             ctaDescription: d.ctaDescription,
             ctaLabel: d.ctaLabel,
@@ -251,6 +364,14 @@ export async function POST(
             featured: d.featured,
             status: d.status,
           },
+        });
+        await logBuilderAudit({
+          actorEmail: session.email,
+          actorRole: session.role,
+          action: "CREATE",
+          entityType: "ARTICLE",
+          entityId: item.id,
+          summary: `Created article "${item.title}"`,
         });
         return NextResponse.json({ item }, { status: 201 });
       }
@@ -347,10 +468,6 @@ export async function PATCH(
   req: Request,
   context: { params: Promise<{ resource: string }> }
 ) {
-  if (!(await requireAuth())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const { resource } = await context.params;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const id = typeof body?.id === "string" ? body.id : "";
@@ -358,6 +475,18 @@ export async function PATCH(
   if (!id || !body) {
     return NextResponse.json({ error: "Missing entry id." }, { status: 400 });
   }
+
+  const requiredAction = body.status === "PUBLISHED" ? "content:publish" : "content:edit";
+  const auth = await authorizeAdminAction(requiredAction, {
+    entityType: resource.toUpperCase(),
+    entityId: id,
+  });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
+
+  const expectedUpdatedAt =
+    typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt : undefined;
+  const forceOverwrite = Boolean(body.forceOverwrite);
 
   try {
     switch (resource) {
@@ -368,6 +497,11 @@ export async function PATCH(
             { error: parsed.error.issues[0]?.message || "Validation failed" },
             { status: 400 }
           );
+        }
+        const existing = await prisma.service.findUnique({ where: { id } });
+        if (!existing) return NextResponse.json({ error: "Service not found." }, { status: 404 });
+        if (hasConcurrentConflict(expectedUpdatedAt, existing.updatedAt, forceOverwrite)) {
+          return NextResponse.json({ error: "Concurrent modification detected on this service.", conflict: true, latestRecord: existing }, { status: 409 });
         }
         const d = parsed.data;
         const item = await prisma.service.update({
@@ -381,6 +515,9 @@ export async function PATCH(
             heroHeading: d.heroHeading,
             heroDescription: d.heroDescription,
             heroImage: d.heroImage,
+            iconName: d.iconName,
+            ctaLabel: d.ctaLabel,
+            ctaHref: d.ctaHref,
             targetAudience: JSON.stringify(d.targetAudience),
             problemsAddressed: JSON.stringify(d.problemsAddressed),
             methodology: JSON.stringify(d.methodology),
@@ -394,6 +531,14 @@ export async function PATCH(
             seoDescription: d.seoDescription,
             status: d.status,
           },
+        });
+        await logBuilderAudit({
+          actorEmail: session.email,
+          actorRole: session.role,
+          action: d.status === "PUBLISHED" ? "PUBLISH" : "UPDATE",
+          entityType: "SERVICE",
+          entityId: item.id,
+          summary: `Updated service "${item.name}"`,
         });
         return NextResponse.json({ item });
       }
@@ -444,6 +589,11 @@ export async function PATCH(
             { status: 400 }
           );
         }
+        const existing = await prisma.project.findUnique({ where: { id } });
+        if (!existing) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+        if (hasConcurrentConflict(expectedUpdatedAt, existing.updatedAt, forceOverwrite)) {
+          return NextResponse.json({ error: "Concurrent modification detected on this project.", conflict: true, latestRecord: existing }, { status: 409 });
+        }
         const d = parsed.data;
         const item = await prisma.project.update({
           where: { id },
@@ -451,10 +601,12 @@ export async function PATCH(
             name: d.name,
             slug: d.slug,
             classification: d.classification,
+            clientName: d.clientName,
             industry: d.industry,
             audienceSegment: d.audienceSegment,
             platform: d.platform,
             projectType: d.projectType,
+            projectUrl: d.projectUrl,
             shortDescription: d.shortDescription,
             overview: d.overview,
             challenge: d.challenge,
@@ -462,6 +614,7 @@ export async function PATCH(
             strategy: d.strategy,
             implementation: d.implementation,
             deliverables: JSON.stringify(d.deliverables),
+            toolsUsed: JSON.stringify(d.toolsUsed),
             coverImage: d.coverImage,
             gallery: JSON.stringify(d.gallery),
             beforeAfter: d.beforeAfter ? JSON.stringify(d.beforeAfter) : "",
@@ -474,6 +627,14 @@ export async function PATCH(
             seoDescription: d.seoDescription,
           },
         });
+        await logBuilderAudit({
+          actorEmail: session.email,
+          actorRole: session.role,
+          action: d.status === "PUBLISHED" ? "PUBLISH" : "UPDATE",
+          entityType: "PROJECT",
+          entityId: item.id,
+          summary: `Updated project "${item.name}"`,
+        });
         return NextResponse.json({ item });
       }
 
@@ -485,14 +646,22 @@ export async function PATCH(
             { status: 400 }
           );
         }
+        const existing = await prisma.testimonial.findUnique({ where: { id } });
+        if (!existing) return NextResponse.json({ error: "Testimonial not found." }, { status: 404 });
+        if (hasConcurrentConflict(expectedUpdatedAt, existing.updatedAt, forceOverwrite)) {
+          return NextResponse.json({ error: "Concurrent modification detected on this testimonial.", conflict: true, latestRecord: existing }, { status: 409 });
+        }
         const d = parsed.data;
         const item = await prisma.testimonial.update({
           where: { id },
           data: {
             customerName: d.customerName,
             company: d.company,
+            companyLogo: d.companyLogo,
             role: d.role,
             profileImage: d.profileImage,
+            rating: d.rating,
+            displayOrder: d.displayOrder,
             industry: d.industry,
             audienceSegment: d.audienceSegment,
             serviceCategories: JSON.stringify(d.serviceCategories),
@@ -527,6 +696,7 @@ export async function PATCH(
             category: d.category,
             biography: d.biography,
             profileImage: d.profileImage,
+            email: d.email,
             socialLinks: JSON.stringify(d.socialLinks || {}),
             displayOrder: d.displayOrder,
             status: d.status,
@@ -542,6 +712,11 @@ export async function PATCH(
             { error: parsed.error.issues[0]?.message || "Validation failed" },
             { status: 400 }
           );
+        }
+        const existing = await prisma.article.findUnique({ where: { id } });
+        if (!existing) return NextResponse.json({ error: "Article not found." }, { status: 404 });
+        if (hasConcurrentConflict(expectedUpdatedAt, existing.updatedAt, forceOverwrite)) {
+          return NextResponse.json({ error: "Concurrent modification detected on this article.", conflict: true, latestRecord: existing }, { status: 409 });
         }
         const d = parsed.data;
         const item = await prisma.article.update({
@@ -562,6 +737,7 @@ export async function PATCH(
             seoTitle: d.seoTitle,
             seoDescription: d.seoDescription,
             relatedArticleSlugs: JSON.stringify(d.relatedArticleSlugs),
+            tags: JSON.stringify(d.tags),
             ctaTitle: d.ctaTitle,
             ctaDescription: d.ctaDescription,
             ctaLabel: d.ctaLabel,
@@ -569,6 +745,14 @@ export async function PATCH(
             featured: d.featured,
             status: d.status,
           },
+        });
+        await logBuilderAudit({
+          actorEmail: session.email,
+          actorRole: session.role,
+          action: d.status === "PUBLISHED" ? "PUBLISH" : "UPDATE",
+          entityType: "ARTICLE",
+          entityId: item.id,
+          summary: `Updated article "${item.title}"`,
         });
         return NextResponse.json({ item });
       }
@@ -662,11 +846,13 @@ export async function DELETE(
   req: Request,
   context: { params: Promise<{ resource: string }> }
 ) {
-  if (!(await requireAuth())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const { resource } = await context.params;
+  const auth = await authorizeAdminAction("content:delete", {
+    entityType: resource.toUpperCase(),
+  });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
+
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
   if (!id) {
@@ -674,6 +860,9 @@ export async function DELETE(
   }
 
   try {
+    await prisma.contentRecordLayout.deleteMany({
+      where: { contentType: resource, recordId: id },
+    });
     switch (resource) {
       case "services":
         await prisma.service.delete({ where: { id } });
@@ -705,6 +894,14 @@ export async function DELETE(
       default:
         return NextResponse.json({ error: "Unknown CMS resource." }, { status: 404 });
     }
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "DELETE",
+      entityType: resource.toUpperCase(),
+      entityId: id,
+      summary: `Deleted ${resource} record (${id})`,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error(`CMS delete error (${resource}):`, error);

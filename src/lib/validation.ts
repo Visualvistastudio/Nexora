@@ -79,6 +79,9 @@ export const serviceSchema = z.object({
   heroHeading: z.string().trim().min(3),
   heroDescription: z.string().trim().min(5),
   heroImage: z.string().trim().optional().default(""),
+  iconName: z.string().trim().optional().default("sparkles"),
+  ctaLabel: z.string().trim().optional().default(""),
+  ctaHref: z.string().trim().optional().default(""),
   targetAudience: z.array(z.string()).default([]),
   problemsAddressed: z.array(z.string()).default([]),
   methodology: z
@@ -143,10 +146,12 @@ export const projectSchema = z.object({
   name: z.string().trim().min(2),
   slug: z.string().trim().min(2),
   classification: z.enum(["CLIENT", "INTERNAL", "CONCEPT"]),
+  clientName: z.string().trim().optional().default(""),
   industry: z.string().trim().min(2),
   audienceSegment: z.enum(["ECOMMERCE", "BUSINESS"]),
   platform: z.string().trim().min(2),
   projectType: z.string().trim().min(2),
+  projectUrl: z.string().trim().optional().default(""),
   shortDescription: z.string().trim().min(10),
   overview: z.string().trim().min(10),
   challenge: z.string().trim().min(10),
@@ -154,6 +159,7 @@ export const projectSchema = z.object({
   strategy: z.string().trim().min(10),
   implementation: z.string().trim().optional().default(""),
   deliverables: z.array(z.string()).default([]),
+  toolsUsed: z.array(z.string()).default([]),
   coverImage: z.string().trim().optional().default(""),
   gallery: z
     .array(
@@ -186,8 +192,11 @@ export const testimonialSchema = z
   .object({
     customerName: z.string().trim().min(2),
     company: z.string().trim().min(2),
+    companyLogo: z.string().trim().optional().default(""),
     role: z.string().trim().optional().default(""),
     profileImage: z.string().trim().optional().default(""),
+    rating: z.number().int().min(1).max(5).optional().default(5),
+    displayOrder: z.number().int().optional().default(0),
     industry: z.string().trim().optional().default(""),
     audienceSegment: z.enum(["ECOMMERCE", "BUSINESS"]).default("ECOMMERCE"),
     serviceCategories: z.array(z.string()).default([]),
@@ -268,6 +277,7 @@ export const teamMemberSchema = z.object({
   category: z.string().trim().default("Leadership"),
   biography: z.string().trim().min(10),
   profileImage: z.string().trim().optional().default(""),
+  email: z.string().trim().optional().default(""),
   socialLinks: z
     .object({
       linkedin: z.string().optional().default(""),
@@ -293,6 +303,7 @@ export const articleSchema = z.object({
   seoTitle: z.string().trim().optional().default(""),
   seoDescription: z.string().trim().optional().default(""),
   relatedArticleSlugs: z.array(z.string()).default([]),
+  tags: z.array(z.string()).default([]),
   ctaTitle: z.string().trim().optional().default(""),
   ctaDescription: z.string().trim().optional().default(""),
   ctaLabel: z.string().trim().optional().default("Start a Project"),

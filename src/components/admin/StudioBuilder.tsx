@@ -22,6 +22,9 @@ import {
   Eye,
   Send,
   Sparkles,
+  AlertTriangle,
+  Database,
+  RotateCcw,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
@@ -74,6 +77,7 @@ import {
   extractExposedPropsFromNode,
 } from "@/lib/studio/components-runtime";
 import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
+import { recordToFlatFields } from "@/lib/studio/data-binding";
 
 export interface CmsPageRow {
   id: string;
@@ -87,6 +91,9 @@ export interface CmsPageRow {
   draftDocumentJson?: string;
   publishedDocumentJson?: string;
   pageCss?: string;
+  headerTemplateId?: string;
+  footerTemplateId?: string;
+  pageRole?: string;
   showInNav: boolean;
   status: string;
   seoTitle: string;
@@ -96,13 +103,34 @@ export interface CmsPageRow {
   updatedAt?: string;
 }
 
+export type StudioEditorTarget =
+  | { kind: "page" }
+  | {
+      kind: "dynamic-template";
+      templateId: string;
+      templateType: string;
+      templateName: string;
+      isGlobal?: boolean;
+    }
+  | {
+      kind: "record-layout";
+      contentType: string;
+      recordId: string;
+      recordTitle: string;
+      livePath: string;
+      onOpenFormEditor?: () => void;
+    };
+
 type LeftPanelMode = "widgets" | "inspector" | "navigator" | "page" | "history";
 
 export function StudioBuilder({
   page,
   allPages = [],
+  allTemplates = [],
+  dynamicTypes = [],
   liveContext,
   componentsList = [],
+  editorTarget = { kind: "page" },
   onSelectPage,
   onEditMasterComponent,
   onSaved,
@@ -110,8 +138,11 @@ export function StudioBuilder({
 }: {
   page: CmsPageRow;
   allPages?: CmsPageRow[];
+  allTemplates?: Array<{ id: string; name: string; type: string; status: string }>;
+  dynamicTypes?: Array<{ key: string; pluralName: string }>;
   liveContext?: ElementorLiveContext;
   componentsList?: BuilderComponentRecord[];
+  editorTarget?: StudioEditorTarget;
   onSelectPage?: (nextPage: CmsPageRow) => void;
   onEditMasterComponent?: (componentId: string) => void;
   onSaved: () => Promise<void>;
@@ -147,6 +178,18 @@ export function StudioBuilder({
   const [pageCss, setPageCss] = useState(
     page.pageCss || initialDoc.pageSettings?.pageCss || ""
   );
+  const [headerTemplateId, setHeaderTemplateId] = useState(
+    page.headerTemplateId || ""
+  );
+  const [footerTemplateId, setFooterTemplateId] = useState(
+    page.footerTemplateId || ""
+  );
+  const [pageRole, setPageRole] = useState(page.pageRole || "PAGE");
+  const [expectedUpdatedAt, setExpectedUpdatedAt] = useState<string | undefined>(
+    page.updatedAt
+  );
+  const [conflictState, setConflictState] = useState(false);
+  const [previewRecordId, setPreviewRecordId] = useState<string>("");
 
   const [viewport, setViewport] = useState<StudioBreakpoint>("desktop");
   const [customWidthPx, setCustomWidthPx] = useState<number | null>(null);
@@ -205,6 +248,11 @@ export function StudioBuilder({
     setSeoTitle(page.seoTitle || "");
     setSeoDescription(page.seoDescription || "");
     setPageCss(page.pageCss || initialDoc.pageSettings?.pageCss || "");
+    setHeaderTemplateId(page.headerTemplateId || "");
+    setFooterTemplateId(page.footerTemplateId || "");
+    setPageRole(page.pageRole || "PAGE");
+    setExpectedUpdatedAt(page.updatedAt);
+    setConflictState(false);
     setSelectedNodeId(initialDoc.root[0]?.id || null);
     setInsertTargetParentId(initialDoc.root[0]?.id || null);
     setDirty(false);
@@ -496,12 +544,101 @@ export function StudioBuilder({
     [commitDoc, doc.root, insertTargetParentId, scrollNodeIntoCanvasView]
   );
 
+  const availablePreviewRecords = useMemo(() => {
+    if (editorTarget.kind === "dynamic-template") {
+      if (editorTarget.templateType === "SINGLE_PROJECT") {
+        return (liveContext?.projects || []).map((p) => ({
+          id: p.id || p.slug,
+          slug: p.slug,
+          title: p.name,
+          contentType: "projects",
+          raw: p as unknown as Record<string, unknown>,
+        }));
+      }
+      if (editorTarget.templateType === "SINGLE_SERVICE") {
+        return (liveContext?.services || []).map((s) => ({
+          id: s.id || s.slug,
+          slug: s.slug,
+          title: s.name,
+          contentType: "services",
+          raw: s as unknown as Record<string, unknown>,
+        }));
+      }
+      if (editorTarget.templateType === "SINGLE_POST") {
+        return (liveContext?.articles || []).map((a) => ({
+          id: a.id || a.slug,
+          slug: a.slug,
+          title: a.title,
+          contentType: "articles",
+          raw: a as unknown as Record<string, unknown>,
+        }));
+      }
+      if (editorTarget.templateType === "SINGLE_SOLUTION") {
+        return (liveContext?.solutions || []).map((sol) => ({
+          id: sol.id || sol.slug,
+          slug: sol.slug,
+          title: sol.name,
+          contentType: "solutions",
+          raw: sol as unknown as Record<string, unknown>,
+        }));
+      }
+      const firstCustomKey = Object.keys(liveContext?.customEntriesByType || {})[0];
+      if (firstCustomKey) {
+        return (liveContext?.customEntriesByType?.[firstCustomKey] || []).map((e) => ({
+          id: e.id,
+          slug: e.slug,
+          title: e.title,
+          contentType: firstCustomKey,
+          raw: { ...(e as unknown as Record<string, unknown>), ...(e.data || {}) },
+        }));
+      }
+    }
+    if (editorTarget.kind === "record-layout") {
+      return [
+        {
+          id: editorTarget.recordId,
+          slug: editorTarget.recordId,
+          title: editorTarget.recordTitle,
+          contentType: editorTarget.contentType,
+          raw: {
+            id: editorTarget.recordId,
+            title: editorTarget.recordTitle,
+            name: editorTarget.recordTitle,
+          },
+        },
+      ];
+    }
+    return [];
+  }, [editorTarget, liveContext]);
+
+  const effectiveLiveContext = useMemo<ElementorLiveContext | undefined>(() => {
+    if (!availablePreviewRecords.length) return liveContext;
+    const chosen =
+      availablePreviewRecords.find((r) => r.id === previewRecordId) ||
+      availablePreviewRecords[0];
+    return {
+      ...(liveContext || {}),
+      activeRecord: liveContext?.activeRecord || {
+        contentType: chosen.contentType,
+        id: chosen.id,
+        slug: chosen.slug,
+        title: chosen.title,
+        fields: recordToFlatFields(chosen.contentType, chosen.raw),
+      },
+    };
+  }, [availablePreviewRecords, liveContext, previewRecordId]);
+
   const handleSave = useCallback(
-    async (action: "save-draft" | "publish", silent = false) => {
+    async (
+      action: "save-draft" | "publish",
+      silent = false,
+      forceOverwrite = false
+    ) => {
       if (savingMode) return;
       setSavingMode(action === "publish" ? "publish" : "draft");
       if (!silent) setNotice("");
       setError("");
+      setConflictState(false);
 
       const docWithCss: StudioDocument = {
         ...doc,
@@ -512,6 +649,72 @@ export function StudioBuilder({
       };
 
       try {
+        if (editorTarget.kind === "dynamic-template") {
+          const res = await fetch("/api/admin/templates", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: editorTarget.templateId,
+              action,
+              name: title,
+              draftConfig: docWithCss,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            setError(data.error || "Could not save Dynamic Template.");
+            return false;
+          }
+          setDirty(false);
+          if (action === "publish") {
+            setStatus("PUBLISHED");
+            setNotice(`Published shared ${editorTarget.templateType} template globally.`);
+          } else if (!silent) {
+            setNotice("Saved Dynamic Template draft.");
+          }
+          await onSaved();
+          return true;
+        }
+
+        if (editorTarget.kind === "record-layout") {
+          const res = await fetch("/api/admin/record-layout", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contentType: editorTarget.contentType,
+              recordId: editorTarget.recordId,
+              action,
+              useCustomLayout: true,
+              draftDocument: docWithCss,
+              pageCss,
+              expectedUpdatedAt,
+              forceOverwrite,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 409 && data.conflict) {
+            setConflictState(true);
+            setError(data.error);
+            return false;
+          }
+          if (!res.ok) {
+            setError(data.error || "Could not save custom record layout.");
+            return false;
+          }
+          setDirty(false);
+          if (data.layout?.updatedAt) {
+            setExpectedUpdatedAt(data.layout.updatedAt);
+          }
+          if (action === "publish") {
+            setStatus("PUBLISHED");
+            setNotice(`Published custom Studio layout for "${editorTarget.recordTitle}".`);
+          } else if (!silent) {
+            setNotice(`Saved draft layout for "${editorTarget.recordTitle}".`);
+          }
+          await onSaved();
+          return true;
+        }
+
         const res = await fetch("/api/admin/pages", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -529,16 +732,29 @@ export function StudioBuilder({
             showInNav: page.pageType === "CUSTOM" ? showInNav : undefined,
             seoTitle,
             seoDescription,
+            headerTemplateId: headerTemplateId || null,
+            footerTemplateId: footerTemplateId || null,
+            pageRole,
             pageCss,
             draftDocument: docWithCss,
+            expectedUpdatedAt,
+            forceOverwrite,
           }),
         });
         const data = await res.json().catch(() => ({}));
+        if (res.status === 409 && data.conflict) {
+          setConflictState(true);
+          setError(data.error);
+          return false;
+        }
         if (!res.ok) {
           setError(data.error || "Could not save Studio page.");
           return false;
         }
         setDirty(false);
+        if (data.page?.updatedAt) {
+          setExpectedUpdatedAt(data.page.updatedAt);
+        }
         if (action === "publish") {
           setStatus("PUBLISHED");
           if (page.pageType === "SYSTEM" && renderMode === "DEFAULT") {
@@ -551,7 +767,7 @@ export function StudioBuilder({
         await onSaved();
         return true;
       } catch {
-        setError("Network error while saving Studio page.");
+        setError("Network error while saving in Studio Builder.");
         return false;
       } finally {
         setSavingMode(null);
@@ -559,10 +775,15 @@ export function StudioBuilder({
     },
     [
       doc,
+      editorTarget,
+      expectedUpdatedAt,
+      footerTemplateId,
+      headerTemplateId,
       onSaved,
       page.id,
       page.pageType,
       pageCss,
+      pageRole,
       renderMode,
       savingMode,
       seoDescription,
@@ -576,7 +797,25 @@ export function StudioBuilder({
   const handlePreviewDraft = async () => {
     const ok = dirty ? await handleSave("save-draft", true) : true;
     if (ok) {
-      window.open(`/preview/${page.slug}`, "_blank", "noopener,noreferrer");
+      if (editorTarget.kind === "record-layout" && editorTarget.livePath) {
+        window.open(editorTarget.livePath, "_blank", "noopener,noreferrer");
+      } else if (editorTarget.kind === "dynamic-template") {
+        const sample =
+          editorTarget.templateType === "SINGLE_PROJECT"
+            ? `/work/${availablePreviewRecords[0]?.slug || "velora-beauty"}`
+            : editorTarget.templateType === "SINGLE_SERVICE"
+              ? `/services/${availablePreviewRecords[0]?.slug || "shopify-development"}`
+              : editorTarget.templateType === "SINGLE_POST"
+                ? "/insights"
+                : editorTarget.templateType === "SINGLE_SOLUTION"
+                  ? "/solutions/ecommerce-growth"
+                  : editorTarget.templateType === "ERROR_404"
+                    ? "/non-existent-preview-404"
+                    : "/";
+        window.open(sample, "_blank", "noopener,noreferrer");
+      } else {
+        window.open(`/preview/${page.slug}`, "_blank", "noopener,noreferrer");
+      }
     }
   };
 
@@ -735,6 +974,24 @@ export function StudioBuilder({
             </span>
           )}
 
+          {editorTarget.kind === "dynamic-template" && availablePreviewRecords.length > 0 ? (
+            <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/20">
+              <Database className="w-3.5 h-3.5 text-[#D5F36A]" />
+              <select
+                value={previewRecordId || availablePreviewRecords[0]?.id || ""}
+                onChange={(e) => setPreviewRecordId(e.target.value)}
+                className="bg-transparent text-xs text-white font-semibold focus:outline-none max-w-[150px]"
+                title="Switch live record preview for bound fields"
+              >
+                {availablePreviewRecords.map((rec) => (
+                  <option key={rec.id} value={rec.id} className="text-black bg-white">
+                    Preview: {rec.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
           <span
             className={cn(
               "text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0",
@@ -877,6 +1134,86 @@ export function StudioBuilder({
           </button>
         </div>
       </header>
+
+      {/* Contextual Scope / Dual-Mode / Conflict Strip */}
+      {editorTarget.kind === "dynamic-template" ? (
+        <div className="px-4 py-2 bg-amber-400/15 border-b border-amber-400/30 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+            <span>
+              <strong>Shared Global Dynamic Template ({editorTarget.templateType}):</strong> Publishing this template updates every matching website route unless overridden per record.
+            </span>
+          </div>
+          {error ? <span className="text-red-300 font-bold">{error}</span> : null}
+        </div>
+      ) : null}
+
+      {editorTarget.kind === "record-layout" ? (
+        <div className="px-4 py-2 bg-[#D5F36A]/15 border-b border-[#D5F36A]/30 text-white text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Database className="w-4 h-4 text-[#D5F36A] shrink-0" />
+            <span>
+              <strong>Custom Visual Layout Override</strong> for <em>{editorTarget.recordTitle}</em> (bound fields stay synced with authoritative CMS record).
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {editorTarget.onOpenFormEditor ? (
+              <button
+                type="button"
+                onClick={editorTarget.onOpenFormEditor}
+                className="px-2.5 py-1 rounded bg-white/15 hover:bg-white/25 text-[11px] font-bold cursor-pointer"
+              >
+                Edit Form Fields (Mode B)
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={async () => {
+                if (!confirm("Reset this record to inherit the shared Dynamic Template?")) return;
+                await fetch("/api/admin/record-layout", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    contentType: editorTarget.contentType,
+                    recordId: editorTarget.recordId,
+                    action: "reset-to-template",
+                  }),
+                });
+                await onSaved();
+                onClose();
+              }}
+              className="px-2.5 py-1 rounded bg-red-500/20 hover:bg-red-500/35 text-red-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset to Shared Template</span>
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {conflictState ? (
+        <div className="px-4 py-2.5 bg-red-950 border-b border-red-400/50 text-red-100 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <strong>Concurrent Edit Warning:</strong> {error || "Modified in another session."}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleSave("publish", false, true)}
+              className="px-3 py-1 rounded bg-red-500 text-white font-bold cursor-pointer"
+            >
+              Overwrite & Publish
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-1 rounded bg-white/15 text-white font-semibold cursor-pointer"
+            >
+              Exit & Reload
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {/* Main Split Workspace */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
@@ -1039,6 +1376,7 @@ export function StudioBuilder({
                   subTab={inspectorSubTab}
                   onChangeSubTab={setInspectorSubTab}
                   onSelectNode={(id) => handleSelectNode(id, true)}
+                  dynamicTypes={dynamicTypes}
                   onUpdateNode={(updater) =>
                     commitDoc(updateNode(doc.root, selectedNode.id, updater))
                   }
@@ -1240,6 +1578,55 @@ export function StudioBuilder({
                   />
                 </div>
 
+                {editorTarget.kind === "page" && allTemplates.length > 0 ? (
+                  <div className="pt-2 border-t border-[#252525]/10 space-y-2.5">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
+                        Header Template Assignment
+                      </label>
+                      <select
+                        value={headerTemplateId}
+                        onChange={(e) => {
+                          setHeaderTemplateId(e.target.value);
+                          setDirty(true);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20"
+                      >
+                        <option value="">Global Default / Rule Match</option>
+                        {allTemplates
+                          .filter((t) => t.type === "HEADER")
+                          .map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name} ({t.status})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
+                        Footer Template Assignment
+                      </label>
+                      <select
+                        value={footerTemplateId}
+                        onChange={(e) => {
+                          setFooterTemplateId(e.target.value);
+                          setDirty(true);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20"
+                      >
+                        <option value="">Global Default / Rule Match</option>
+                        {allTemplates
+                          .filter((t) => t.type === "FOOTER")
+                          .map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name} ({t.status})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
+                ) : null}
+
                 <div className="pt-2 border-t border-[#252525]/10">
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
                     Page-Level Custom CSS
@@ -1308,7 +1695,7 @@ export function StudioBuilder({
           >
             <StudioPageRenderer
               document={doc}
-              liveContext={liveContext}
+              liveContext={effectiveLiveContext}
               interactive={{
                 viewport,
                 activeCustomMaxWidthPx,

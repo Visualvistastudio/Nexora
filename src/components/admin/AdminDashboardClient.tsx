@@ -47,6 +47,12 @@ import type {
 import type { RawComponentRow } from "@/components/admin/studio/ComponentsManagerPanel";
 import { AdminPluginsPanel } from "@/components/admin/AdminPluginsPanel";
 import type { SafeCmsPlugin } from "@/lib/plugins";
+import type {
+  DynamicEntryRow,
+  DynamicTypeRow,
+} from "@/components/admin/studio/CustomContentTypesPanel";
+import type { AuditLogRow } from "@/components/admin/studio/SiteAuditRegistryPanel";
+import { parseJson } from "@/lib/json";
 import { cn } from "@/lib/cn";
 
 type AdminTab =
@@ -78,6 +84,10 @@ interface OverviewResponse {
   templates?: RawTemplateRow[];
   menus?: RawNavMenuRow[];
   components?: RawComponentRow[];
+  dynamicTypes?: DynamicTypeRow[];
+  dynamicEntries?: DynamicEntryRow[];
+  auditLogs?: AuditLogRow[];
+  permissions?: Record<string, boolean>;
   settings: Record<string, unknown> | null;
   analytics: {
     totalEvents: number;
@@ -114,14 +124,67 @@ const TABS: Array<{
   { id: "settings", label: "Site Settings", icon: Settings },
 ];
 
+export interface AdminDashboardInitialQuery {
+  tab?: string;
+  resource?: string;
+  studioSubTab?: string;
+  editPageSlug?: string;
+  editTemplateId?: string;
+  editRecordType?: string;
+  editRecordId?: string;
+  typeKey?: string;
+  editEntryId?: string;
+}
+
 export function AdminDashboardClient({
   initialData,
+  initialQuery = {},
 }: {
   initialData: OverviewResponse;
+  initialQuery?: AdminDashboardInitialQuery;
 }) {
   const router = useRouter();
   const [data, setData] = useState<OverviewResponse>(initialData);
-  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => {
+    const qTab = initialQuery.tab;
+    const qRes = initialQuery.resource;
+    if (qTab === "content" && qRes) {
+      return qRes as AdminTab;
+    }
+    if (
+      qTab &&
+      [
+        "overview",
+        "pages",
+        "plugins",
+        "enquiries",
+        "services",
+        "solutions",
+        "projects",
+        "testimonials",
+        "metrics",
+        "team",
+        "articles",
+        "lead-magnets",
+        "faqs",
+        "admins",
+        "settings",
+      ].includes(qTab)
+    ) {
+      return qTab as AdminTab;
+    }
+    return "overview";
+  });
+  const [pendingRecordLaunch, setPendingRecordLaunch] = useState<{
+    contentType: string;
+    recordId: string;
+    title: string;
+  } | null>(null);
+  const [formDeepLinkRecordId, setFormDeepLinkRecordId] = useState<string | undefined>(
+    initialQuery.editRecordId && initialQuery.tab === "content"
+      ? initialQuery.editRecordId
+      : undefined
+  );
   const [emailStatus, setEmailStatus] = useState<{
     activeTransport?: string;
     smtpHost?: string;
@@ -466,23 +529,118 @@ export function AdminDashboardClient({
             templates={data.templates || []}
             menus={data.menus || []}
             components={data.components || []}
+            dynamicTypes={data.dynamicTypes || []}
+            dynamicEntries={data.dynamicEntries || []}
+            auditLogs={data.auditLogs || []}
+            permissions={data.permissions || {}}
+            userRole={data.user.role || "ADMIN"}
+            initialSubTab={initialQuery.studioSubTab}
+            initialEditPageSlug={initialQuery.editPageSlug}
+            initialEditTemplateId={initialQuery.editTemplateId}
+            initialEditRecordType={initialQuery.editRecordType}
+            initialEditRecordId={initialQuery.tab === "pages" ? initialQuery.editRecordId : undefined}
+            initialTypeKey={initialQuery.typeKey}
+            initialEditEntryId={initialQuery.editEntryId}
+            pendingRecordLaunch={pendingRecordLaunch}
+            onClearPendingRecordLaunch={() => setPendingRecordLaunch(null)}
+            onNavigateToFormRecord={(resource, recordId) => {
+              if (
+                [
+                  "services",
+                  "solutions",
+                  "projects",
+                  "testimonials",
+                  "team",
+                  "articles",
+                  "lead-magnets",
+                  "faqs",
+                  "metrics",
+                ].includes(resource)
+              ) {
+                setFormDeepLinkRecordId(recordId);
+                setActiveTab(resource as AdminTab);
+              }
+            }}
             dbConnected={data.dbConnected}
             onRefresh={refresh}
             liveContext={{
               services: data.services.map((s) => ({
+                id: String(s.id || ""),
                 slug: String(s.slug || ""),
                 name: String(s.name || ""),
                 category: String(s.category || ""),
                 shortDescription: String(s.shortDescription || ""),
+                heroImage: String(s.heroImage || ""),
               })),
               projects: data.projects.map((p) => ({
+                id: String(p.id || ""),
                 slug: String(p.slug || ""),
                 name: String(p.name || ""),
+                classification: String(p.classification || "CONCEPT"),
                 industry: String(p.industry || ""),
                 platform: String(p.platform || ""),
                 shortDescription: String(p.shortDescription || ""),
                 coverImage: String(p.coverImage || ""),
               })),
+              solutions: data.solutions.map((sol) => ({
+                id: String(sol.id || ""),
+                slug: String(sol.slug || ""),
+                name: String(sol.name || ""),
+                audience: String(sol.audience || ""),
+                badge: String(sol.badge || ""),
+                shortDescription: String(sol.shortDescription || ""),
+                heroImage: String(sol.heroImage || ""),
+              })),
+              articles: data.articles.map((a) => ({
+                id: String(a.id || ""),
+                slug: String(a.slug || ""),
+                title: String(a.title || ""),
+                category: String(a.category || ""),
+                author: String(a.author || ""),
+                summary: String(a.summary || ""),
+                coverImage: String(a.coverImage || ""),
+              })),
+              testimonials: data.testimonials.map((t) => ({
+                id: String(t.id || ""),
+                customerName: String(t.customerName || ""),
+                company: String(t.company || ""),
+                role: String(t.role || ""),
+                quoteText: String(t.quoteText || ""),
+                profileImage: String(t.profileImage || ""),
+                audienceSegment: String(t.audienceSegment || ""),
+              })),
+              teamMembers: data.teamMembers.map((tm) => ({
+                id: String(tm.id || ""),
+                name: String(tm.name || ""),
+                jobTitle: String(tm.jobTitle || ""),
+                category: String(tm.category || ""),
+                biography: String(tm.biography || ""),
+                profileImage: String(tm.profileImage || ""),
+              })),
+              customEntriesByType: (data.dynamicEntries || []).reduce<
+                Record<
+                  string,
+                  Array<{
+                    id: string;
+                    slug: string;
+                    title: string;
+                    summary: string;
+                    featuredImage?: string;
+                    data?: Record<string, unknown>;
+                  }>
+                >
+              >((acc, entry) => {
+                if (!acc[entry.typeKey]) acc[entry.typeKey] = [];
+                acc[entry.typeKey].push({
+                  id: entry.id,
+                  slug: entry.slug,
+                  title: entry.title,
+                  summary: entry.summary,
+                  featuredImage: entry.featuredImage,
+                  data: parseJson<Record<string, unknown>>(entry.dataJson, {}),
+                });
+                return acc;
+              }, {}),
             }}
           />
         ) : null}
@@ -519,8 +677,14 @@ export function AdminDashboardClient({
         activeTab !== "admins" &&
         activeTab !== "settings" ? (
           <AdminContentManager
+            key={activeTab}
             resource={activeTab}
             projects={projectOptions}
+            initialEditRecordId={formDeepLinkRecordId}
+            onOpenStudioRecord={(resType, recordId, title) => {
+              setPendingRecordLaunch({ contentType: resType, recordId, title });
+              setActiveTab("pages");
+            }}
             onRefresh={refresh}
             items={
               activeTab === "services"

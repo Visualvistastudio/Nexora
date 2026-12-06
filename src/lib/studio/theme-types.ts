@@ -121,11 +121,23 @@ export interface FooterConfig {
   showBackToTop: boolean;
 }
 
+export type BuilderTemplateKind =
+  | "HEADER"
+  | "FOOTER"
+  | "SINGLE_SERVICE"
+  | "SINGLE_PROJECT"
+  | "SINGLE_SOLUTION"
+  | "SINGLE_POST"
+  | "CUSTOM_SINGLE"
+  | "ARCHIVE"
+  | "ERROR_404"
+  | "BANNER";
+
 export interface BuilderTemplateRecord {
   id: string;
   name: string;
   slug: string;
-  type: "HEADER" | "FOOTER" | "SINGLE_POST" | "ARCHIVE" | "ERROR_404" | "BANNER";
+  type: BuilderTemplateKind;
   isDefault: boolean;
   priority: number;
   conditions: ThemeCondition[];

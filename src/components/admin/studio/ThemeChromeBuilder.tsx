@@ -91,11 +91,13 @@ const SWATCHES = ["#000000", "#252525", "#FFFFFF", "#F7F5EF", "#D5F36A", "#E7A17
 export function ThemeChromeBuilder({
   templates,
   menus,
+  initialTemplateId,
   onRefresh,
   onJumpToMenus,
 }: {
   templates: RawTemplateRow[];
   menus: RawNavMenuRow[];
+  initialTemplateId?: string;
   onRefresh: () => Promise<void>;
   onJumpToMenus?: () => void;
 }) {
@@ -108,7 +110,17 @@ export function ThemeChromeBuilder({
     [templates]
   );
 
-  const initialTemplate = headerTemplates[0] || footerTemplates[0] || null;
+  const initialTemplate =
+    (initialTemplateId
+      ? templates.find(
+          (t) =>
+            t.id === initialTemplateId &&
+            (t.type === "HEADER" || t.type === "FOOTER")
+        )
+      : undefined) ||
+    headerTemplates[0] ||
+    footerTemplates[0] ||
+    null;
   const [activeId, setActiveId] = useState<string>(initialTemplate?.id || "");
 
   const selectedTemplate = useMemo(
@@ -307,6 +319,21 @@ export function ThemeChromeBuilder({
 
   return (
     <div className="space-y-6">
+      <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-bold">
+            Global Shared Chrome Scope ({selectedTemplate?.type === "FOOTER" ? "Website Footer" : "Website Header"})
+          </p>
+          <p className="text-amber-900/80 mt-0.5">
+            Changes published here update the active shared Header/Footer sitewide according to your Display Conditions (unless overridden per page in Studio Page Settings).
+          </p>
+        </div>
+        {selectedTemplate ? (
+          <span className="px-2.5 py-1 rounded-full bg-black text-[#D5F36A] text-[10px] font-bold uppercase">
+            {selectedTemplate.name}
+          </span>
+        ) : null}
+      </div>
       {notice ? (
         <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />

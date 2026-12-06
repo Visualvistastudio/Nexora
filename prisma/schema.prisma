@@ -14,9 +14,12 @@ model Service {
   category         String   // ECOMMERCE_WEB | EMAIL_AUTOMATION | DIGITAL_MARKETING | SEO_GROWTH
   shortDescription String
   fullDescription  String
-  heroHeading      String
-  heroDescription  String
-  heroImage        String   @default("")
+  heroHeading         String
+  heroDescription     String
+  heroImage           String   @default("")
+  iconName            String   @default("sparkles")
+  ctaLabel            String   @default("")
+  ctaHref             String   @default("")
   targetAudience   String   @default("[]") // JSON string[]
   problemsAddressed String  @default("[]") // JSON string[]
   methodology      String   @default("[]") // JSON {title, description}[]
@@ -65,10 +68,12 @@ model Project {
   name                String
   slug                String        @unique
   classification      String        @default("CONCEPT") // CLIENT | INTERNAL | CONCEPT
+  clientName          String        @default("")
   industry            String
   audienceSegment     String        @default("ECOMMERCE") // ECOMMERCE | BUSINESS
   platform            String
   projectType         String
+  projectUrl          String        @default("")
   shortDescription    String
   overview            String
   challenge           String
@@ -76,6 +81,7 @@ model Project {
   strategy            String
   implementation      String        @default("")
   deliverables        String        @default("[]") // JSON string[]
+  toolsUsed           String        @default("[]") // JSON string[]
   coverImage          String        @default("")
   gallery             String        @default("[]") // JSON {url, caption, alt}[]
   beforeAfter         String        @default("") // JSON {beforeLabel, beforeSummary, afterLabel, afterSummary} or ""
@@ -96,8 +102,11 @@ model Testimonial {
   id                  String    @id @default(cuid())
   customerName        String
   company             String
+  companyLogo         String    @default("")
   role                String    @default("")
   profileImage        String    @default("")
+  rating              Int       @default(5)
+  displayOrder        Int       @default(0)
   industry            String    @default("")
   audienceSegment     String    @default("ECOMMERCE") // ECOMMERCE | BUSINESS
   serviceCategories   String    @default("[]") // JSON string[]
@@ -122,6 +131,7 @@ model TeamMember {
   category     String   @default("Leadership")
   biography    String
   profileImage String   @default("")
+  email        String   @default("")
   socialLinks  String   @default("{}") // JSON {linkedin, x, website}
   displayOrder Int      @default(0)
   status       String   @default("DRAFT") // DRAFT | PUBLISHED
@@ -143,6 +153,7 @@ model Article {
   seoTitle            String    @default("")
   seoDescription      String    @default("")
   relatedArticleSlugs String    @default("[]") // JSON string[]
+  tags                String    @default("[]") // JSON string[]
   ctaTitle            String    @default("Ready to put this strategy into practice?")
   ctaDescription      String    @default("")
   ctaLabel            String    @default("Start a Project")
@@ -307,6 +318,12 @@ model CmsPage {
   draftDocumentJson     String    @default("")   // v2 StudioDocument draft JSON
   publishedDocumentJson String    @default("")   // v2 StudioDocument published JSON
   pageCss               String    @default("")
+  headerTemplateId      String    @default("")
+  footerTemplateId      String    @default("")
+  pageRole              String    @default("PAGE") // PAGE | LANDING | LEGAL | ARCHIVE | SYSTEM
+  contentTypeKey        String    @default("page")
+  allowedRoles          String    @default("[\"OWNER\",\"ADMIN\",\"EDITOR\"]")
+  lastEditedBy          String    @default("")
   showInNav             Boolean   @default(false)
   status                String    @default("DRAFT") // DRAFT | PUBLISHED
   seoTitle              String    @default("")
@@ -367,6 +384,78 @@ model BuilderComponent {
   status           String   @default("PUBLISHED") // DRAFT | PUBLISHED
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+model DynamicContentType {
+  id                    String   @id @default(cuid())
+  key                   String   @unique
+  singularName          String
+  pluralName            String
+  description           String   @default("")
+  icon                  String   @default("layers")
+  hasArchive            Boolean  @default(true)
+  archiveSlug           String   @default("")
+  singleSlugPrefix      String   @default("")
+  supportsVisualBuilder Boolean  @default(true)
+  fieldsSchemaJson      String   @default("[]") // JSON DynamicFieldSchema[]
+  defaultTemplateId     String   @default("")
+  isSystem              Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model DynamicContentEntry {
+  id                    String    @id @default(cuid())
+  typeKey               String
+  title                 String
+  slug                  String
+  summary               String    @default("")
+  dataJson              String    @default("{}")
+  featuredImage         String    @default("")
+  draftDocumentJson     String    @default("")
+  publishedDocumentJson String    @default("")
+  useCustomLayout       Boolean   @default(false)
+  status                String    @default("DRAFT") // DRAFT | PUBLISHED
+  displayOrder          Int       @default(0)
+  seoTitle              String    @default("")
+  seoDescription        String    @default("")
+  publishedAt           DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([typeKey, slug])
+  @@index([typeKey, status])
+}
+
+model ContentRecordLayout {
+  id                    String   @id @default(cuid())
+  contentType           String   // services | projects | solutions | articles | testimonials | team
+  recordId              String
+  templateId            String   @default("")
+  useCustomLayout       Boolean  @default(false)
+  draftDocumentJson     String   @default("")
+  publishedDocumentJson String   @default("")
+  pageCss               String   @default("")
+  updatedBy             String   @default("")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([contentType, recordId])
+}
+
+model BuilderAuditLog {
+  id           String   @id @default(cuid())
+  actorEmail   String
+  actorRole    String
+  action       String   // CREATE | UPDATE | PUBLISH | UNPUBLISH | RESTORE | DELETE | PERMISSION_DENIED
+  entityType   String
+  entityId     String
+  summary      String
+  metadataJson String   @default("{}")
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
 }
 
 model CmsPlugin {

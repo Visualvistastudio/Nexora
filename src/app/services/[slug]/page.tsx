@@ -9,8 +9,11 @@ import {
   getPublishedProjects,
   getPublishedTestimonials,
   getPublishedMetrics,
+  getPublishedDynamicVisualForRecord,
+  getElementorLiveContext,
 } from "@/lib/cms";
 import { SERVICE_DEPARTMENTS, type ServiceDepartmentKey } from "@/lib/constants";
+import { StudioPageRenderer } from "@/components/pages/StudioPageRenderer";
 import {
   SectionEntrance,
   StaggerGroup,
@@ -55,6 +58,26 @@ export default async function IndividualServicePage({
   const service = await getServiceBySlug(slug);
   if (!service) {
     notFound();
+  }
+
+  const visual = await getPublishedDynamicVisualForRecord({
+    contentType: "services",
+    recordId: service.id,
+    templateType: "SINGLE_SERVICE",
+    pathname: `/services/${service.slug}`,
+  });
+
+  if (visual.document && visual.document.root.length > 0) {
+    const liveContext = await getElementorLiveContext({
+      activeRecord: {
+        contentType: "services",
+        id: service.id,
+        slug: service.slug,
+        title: service.name,
+        raw: service as unknown as Record<string, unknown>,
+      },
+    });
+    return <StudioPageRenderer document={visual.document} liveContext={liveContext} />;
   }
 
   const [allServices, allProjects, testimonials, metrics] = await Promise.all([
@@ -106,26 +129,36 @@ export default async function IndividualServicePage({
               </div>
 
               <HeadingReveal immediate>
-                <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.06]">
+                <h1
+                  data-quick-edit-resource="services"
+                  data-quick-edit-id={service.id}
+                  data-quick-edit-field="heroHeading"
+                  className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.06]"
+                >
                   {service.heroHeading}
                 </h1>
               </HeadingReveal>
 
               <HeadingReveal immediate delay={0.1}>
-                <p className="mt-6 text-lg text-white/80 leading-relaxed max-w-2xl">
+                <p
+                  data-quick-edit-resource="services"
+                  data-quick-edit-id={service.id}
+                  data-quick-edit-field="heroDescription"
+                  className="mt-6 text-lg text-white/80 leading-relaxed max-w-2xl"
+                >
                   {service.heroDescription}
                 </p>
               </HeadingReveal>
 
               <div className="mt-8 flex flex-wrap gap-4">
                 <AgencyButton
-                  href={`/start-a-project?service=${encodeURIComponent(service.name)}`}
+                  href={service.ctaHref || `/start-a-project?service=${encodeURIComponent(service.name)}`}
                   variant="lime"
                   size="lg"
                   trackingEvent="service_cta_click"
                   trackingLabel={service.slug}
                 >
-                  Enquire About {service.name}
+                  {service.ctaLabel || `Enquire About ${service.name}`}
                 </AgencyButton>
                 <AgencyButton href="/work" variant="outline-light" size="lg">
                   View Our Work

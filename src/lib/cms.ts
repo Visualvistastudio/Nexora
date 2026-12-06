@@ -14,7 +14,12 @@ import {
   parseBuilderSections,
   type ParsedCmsPage,
 } from "@/lib/page-builder";
-import { resolveStudioDocument } from "@/lib/studio/convert";
+import {
+  parseStudioDocumentJson,
+  resolveStudioDocument,
+} from "@/lib/studio/convert";
+import type { StudioDocument } from "@/lib/studio/types";
+import { recordToFlatFields } from "@/lib/studio/data-binding";
 import {
   DEFAULT_FOOTER_CONFIG,
   DEFAULT_HEADER_CONFIG,
@@ -39,6 +44,9 @@ export interface ParsedService {
   heroHeading: string;
   heroDescription: string;
   heroImage: string;
+  iconName?: string;
+  ctaLabel?: string;
+  ctaHref?: string;
   targetAudience: string[];
   problemsAddressed: string[];
   methodology: Array<{ title: string; description: string }>;
@@ -51,6 +59,7 @@ export interface ParsedService {
   seoTitle: string;
   seoDescription: string;
   status: string;
+  updatedAt?: string;
 }
 
 export interface ParsedSolution {
@@ -83,10 +92,12 @@ export interface ParsedProject {
   name: string;
   slug: string;
   classification: "CLIENT" | "INTERNAL" | "CONCEPT";
+  clientName?: string;
   industry: string;
   audienceSegment: "ECOMMERCE" | "BUSINESS";
   platform: string;
   projectType: string;
+  projectUrl?: string;
   shortDescription: string;
   overview: string;
   challenge: string;
@@ -94,6 +105,7 @@ export interface ParsedProject {
   strategy: string;
   implementation: string;
   deliverables: string[];
+  toolsUsed?: string[];
   coverImage: string;
   gallery: Array<{ url: string; caption: string; alt: string }>;
   beforeAfter: {
@@ -109,6 +121,7 @@ export interface ParsedProject {
   status: string;
   seoTitle: string;
   seoDescription: string;
+  updatedAt?: string;
 }
 
 export interface ParsedSiteSettings {
@@ -199,6 +212,9 @@ function mapService(
     heroHeading: row.heroHeading,
     heroDescription: row.heroDescription,
     heroImage: row.heroImage,
+    iconName: row.iconName,
+    ctaLabel: row.ctaLabel,
+    ctaHref: row.ctaHref,
     targetAudience: parseStringArray(row.targetAudience),
     problemsAddressed: parseStringArray(row.problemsAddressed),
     methodology: parseJson(row.methodology, []),
@@ -211,6 +227,7 @@ function mapService(
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
     status: row.status,
+    updatedAt: row.updatedAt?.toISOString?.() || undefined,
   };
 }
 
@@ -309,11 +326,13 @@ function mapProject(
     slug: row.slug,
     classification:
       (row.classification as ParsedProject["classification"]) || "CONCEPT",
+    clientName: row.clientName,
     industry: row.industry,
     audienceSegment:
       (row.audienceSegment as ParsedProject["audienceSegment"]) || "ECOMMERCE",
     platform: row.platform,
     projectType: row.projectType,
+    projectUrl: row.projectUrl,
     shortDescription: row.shortDescription,
     overview: row.overview,
     challenge: row.challenge,
@@ -321,6 +340,7 @@ function mapProject(
     strategy: row.strategy,
     implementation: row.implementation,
     deliverables: parseStringArray(row.deliverables),
+    toolsUsed: parseStringArray(row.toolsUsed),
     coverImage: row.coverImage,
     gallery: parseJson(row.gallery, []),
     beforeAfter:
@@ -339,6 +359,7 @@ function mapProject(
     status: row.status,
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
+    updatedAt: row.updatedAt?.toISOString?.() || undefined,
   };
 }
 
@@ -565,6 +586,10 @@ export async function getPublishedCmsPageBySlug(
       sections: parseBuilderSections(row.elementsJson),
       document,
       pageCss: row.pageCss,
+      headerTemplateId: row.headerTemplateId,
+      footerTemplateId: row.footerTemplateId,
+      pageRole: row.pageRole,
+      contentTypeKey: row.contentTypeKey,
       showInNav: row.showInNav,
       status: row.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
       seoTitle: row.seoTitle,
@@ -608,6 +633,10 @@ export async function getCmsPageDraftBySlug(
       sections: parseBuilderSections(row.elementsJson),
       document,
       pageCss: row.pageCss,
+      headerTemplateId: row.headerTemplateId,
+      footerTemplateId: row.footerTemplateId,
+      pageRole: row.pageRole,
+      contentTypeKey: row.contentTypeKey,
       showInNav: row.showInNav,
       status: row.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
       seoTitle: row.seoTitle,
@@ -670,10 +699,181 @@ export async function getPublishedBuilderComponentsMap(): Promise<
   }, {});
 }
 
-export async function getPublishedThemeChrome(pathname = "/"): Promise<{
+export async function getPublishedDynamicContentTypes() {
+  return withSafeDb(async () => {
+    const rows = await prisma.dynamicContentType.findMany({
+      orderBy: [{ singularName: "asc" }],
+    });
+    return rows.map((row) => ({
+      ...row,
+      fields: parseJson<
+        Array<{
+          key: string;
+          label: string;
+          type: string;
+          required?: boolean;
+          options?: string[];
+        }>
+      >(row.fieldsSchemaJson, []),
+    }));
+  }, []);
+}
+
+export async function getPublishedDynamicEntries(typeKey: string) {
+  return withSafeDb(async () => {
+    const rows = await prisma.dynamicContentEntry.findMany({
+      where: { typeKey, status: "PUBLISHED" },
+      orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }],
+    });
+    return rows.map((row) => ({
+      ...row,
+      data: parseJson<Record<string, unknown>>(row.dataJson, {}),
+      document:
+        row.useCustomLayout && row.publishedDocumentJson
+          ? parseStudioDocumentJson(row.publishedDocumentJson)
+          : null,
+    }));
+  }, []);
+}
+
+export async function getDynamicEntryBySlug(typeKey: string, slug: string) {
+  return withSafeDb(async () => {
+    const row = await prisma.dynamicContentEntry.findFirst({
+      where: { typeKey, slug, status: "PUBLISHED" },
+    });
+    if (!row) return null;
+    return {
+      ...row,
+      data: parseJson<Record<string, unknown>>(row.dataJson, {}),
+      document:
+        row.useCustomLayout && row.publishedDocumentJson
+          ? parseStudioDocumentJson(row.publishedDocumentJson)
+          : null,
+    };
+  }, null);
+}
+
+/**
+ * Resolves whether an individual CMS record (service/project/article/solution) uses
+ * a custom per-record Studio layout OR shares a published Dynamic Template.
+ */
+export async function getPublishedDynamicVisualForRecord(params: {
+  contentType: string;
+  recordId: string;
+  templateType: string;
+  pathname: string;
+}): Promise<{
+  mode: "CUSTOM_RECORD" | "SHARED_TEMPLATE" | "DEFAULT_CODE";
+  document: StudioDocument | null;
+  templateId: string;
+  templateName: string;
+}> {
+  return withSafeDb(
+    async () => {
+      const override = await prisma.contentRecordLayout.findUnique({
+        where: {
+          contentType_recordId: {
+            contentType: params.contentType,
+            recordId: params.recordId,
+          },
+        },
+      });
+
+      if (override && override.useCustomLayout && override.publishedDocumentJson) {
+        const parsed = parseStudioDocumentJson(override.publishedDocumentJson);
+        if (parsed && parsed.root.length > 0) {
+          if (override.pageCss) {
+            parsed.pageSettings = {
+              ...(parsed.pageSettings || {}),
+              pageCss: override.pageCss,
+            };
+          }
+          return {
+            mode: "CUSTOM_RECORD",
+            document: parsed,
+            templateId: override.templateId || "",
+            templateName: "Custom Record Studio Layout",
+          };
+        }
+      }
+
+      const tplCandidates = await prisma.builderTemplate.findMany({
+        where: { type: params.templateType, status: "PUBLISHED" },
+        orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+      });
+
+      const explicitTpl = override?.templateId
+        ? tplCandidates.find((t) => t.id === override.templateId)
+        : undefined;
+      const matchedTpl =
+        explicitTpl ||
+        tplCandidates.find((t) =>
+          matchesThemeConditions(
+            parseJson<ThemeCondition[]>(t.conditionsJson, []),
+            params.pathname,
+            t.isDefault
+          )
+        ) ||
+        tplCandidates.find((t) => t.isDefault);
+
+      if (matchedTpl) {
+        const tplDoc = parseStudioDocumentJson(matchedTpl.publishedConfigJson);
+        if (tplDoc && tplDoc.root.length > 0) {
+          return {
+            mode: "SHARED_TEMPLATE",
+            document: tplDoc,
+            templateId: matchedTpl.id,
+            templateName: matchedTpl.name,
+          };
+        }
+      }
+
+      return {
+        mode: "DEFAULT_CODE",
+        document: null,
+        templateId: matchedTpl?.id || "",
+        templateName: matchedTpl?.name || "",
+      };
+    },
+    { mode: "DEFAULT_CODE", document: null, templateId: "", templateName: "" }
+  );
+}
+
+export async function getPublishedSpecialTemplate(
+  type: "ERROR_404" | "ARCHIVE" | "BANNER",
+  pathname = "/"
+): Promise<{ id: string; name: string; document: StudioDocument } | null> {
+  return withSafeDb(async () => {
+    const candidates = await prisma.builderTemplate.findMany({
+      where: { type, status: "PUBLISHED" },
+      orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+    });
+    const matched =
+      candidates.find((t) =>
+        matchesThemeConditions(
+          parseJson<ThemeCondition[]>(t.conditionsJson, []),
+          pathname,
+          t.isDefault
+        )
+      ) || candidates.find((t) => t.isDefault);
+
+    if (!matched) return null;
+    const doc = parseStudioDocumentJson(matched.publishedConfigJson);
+    if (!doc || doc.root.length === 0) return null;
+    return { id: matched.id, name: matched.name, document: doc };
+  }, null);
+}
+
+export async function getPublishedThemeChrome(
+  pathname = "/",
+  explicitHeaderId?: string,
+  explicitFooterId?: string
+): Promise<{
   header: HeaderConfig;
   footer: FooterConfig;
   menusBySlug: Record<string, NavMenuItem[]>;
+  headerMeta: { id: string; name: string; isGlobal: boolean };
+  footerMeta: { id: string; name: string; isGlobal: boolean };
 }> {
   const defaultMenus = { "primary-navigation": DEFAULT_PRIMARY_MENU_ITEMS };
   return withSafeDb(async () => {
@@ -692,23 +892,31 @@ export async function getPublishedThemeChrome(pathname = "/"): Promise<{
 
     const headerCandidates = templates.filter((t) => t.type === "HEADER");
     const matchedHeader =
+      (explicitHeaderId
+        ? headerCandidates.find((t) => t.id === explicitHeaderId)
+        : undefined) ||
       headerCandidates.find((t) =>
         matchesThemeConditions(
           parseJson<ThemeCondition[]>(t.conditionsJson, []),
           pathname,
           t.isDefault
         )
-      ) || headerCandidates.find((t) => t.isDefault);
+      ) ||
+      headerCandidates.find((t) => t.isDefault);
 
     const footerCandidates = templates.filter((t) => t.type === "FOOTER");
     const matchedFooter =
+      (explicitFooterId
+        ? footerCandidates.find((t) => t.id === explicitFooterId)
+        : undefined) ||
       footerCandidates.find((t) =>
         matchesThemeConditions(
           parseJson<ThemeCondition[]>(t.conditionsJson, []),
           pathname,
           t.isDefault
         )
-      ) || footerCandidates.find((t) => t.isDefault);
+      ) ||
+      footerCandidates.find((t) => t.isDefault);
 
     const header: HeaderConfig = matchedHeader
       ? {
@@ -730,40 +938,167 @@ export async function getPublishedThemeChrome(pathname = "/"): Promise<{
         }
       : DEFAULT_FOOTER_CONFIG;
 
-    return { header, footer, menusBySlug };
+    return {
+      header,
+      footer,
+      menusBySlug,
+      headerMeta: {
+        id: matchedHeader?.id || "",
+        name: matchedHeader?.name || "Primary Website Header",
+        isGlobal: Boolean(!explicitHeaderId && (matchedHeader?.isDefault ?? true)),
+      },
+      footerMeta: {
+        id: matchedFooter?.id || "",
+        name: matchedFooter?.name || "Primary Website Footer",
+        isGlobal: Boolean(!explicitFooterId && (matchedFooter?.isDefault ?? true)),
+      },
+    };
   }, {
     header: DEFAULT_HEADER_CONFIG,
     footer: DEFAULT_FOOTER_CONFIG,
     menusBySlug: defaultMenus,
+    headerMeta: { id: "", name: "Primary Website Header", isGlobal: true },
+    footerMeta: { id: "", name: "Primary Website Footer", isGlobal: true },
   });
 }
 
-export async function getElementorLiveContext() {
-  const [settings, services, projects, componentsMap] = await Promise.all([
+export async function getElementorLiveContext(options?: {
+  activeRecord?: {
+    contentType: string;
+    id: string;
+    slug?: string;
+    title: string;
+    raw: Record<string, unknown>;
+  } | null;
+}) {
+  const [
+    settings,
+    services,
+    projects,
+    solutions,
+    articles,
+    testimonials,
+    teamMembers,
+    componentsMap,
+    customTypes,
+  ] = await Promise.all([
     getSiteSettings(),
     getPublishedServices(),
     getPublishedProjects(false),
+    getPublishedSolutions(),
+    getPublishedArticles(),
+    getPublishedTestimonials(),
+    getPublishedTeamMembers(),
     getPublishedBuilderComponentsMap(),
+    getPublishedDynamicContentTypes(),
   ]);
+
+  const customEntriesByType: Record<
+    string,
+    Array<{
+      id: string;
+      slug: string;
+      title: string;
+      summary: string;
+      featuredImage?: string;
+      data?: Record<string, unknown>;
+    }>
+  > = {};
+  if (customTypes.length > 0 && process.env.DATABASE_URL) {
+    const entries = await Promise.all(
+      customTypes.map((ct) => getPublishedDynamicEntries(ct.key))
+    );
+    customTypes.forEach((ct, idx) => {
+      customEntriesByType[ct.key] = (entries[idx] || []).map((e) => ({
+        id: e.id,
+        slug: e.slug,
+        title: e.title,
+        summary: e.summary,
+        featuredImage: e.featuredImage,
+        data: e.data,
+      }));
+    });
+  }
 
   return {
     budgetOptions: settings.budgetOptions,
     timelineOptions: settings.timelineOptions,
     notificationEmail: settings.notificationEmail,
     componentsMap,
+    siteFields: {
+      agencyName: settings.agencyName,
+      tagline: settings.tagline,
+      heroHeadline: settings.heroHeadline,
+      heroSubheadline: settings.heroSubheadline,
+      contactEmail: settings.contactEmail,
+      contactPhone: settings.contactPhone,
+      footerDescription: settings.footerDescription,
+    },
+    activeRecord: options?.activeRecord
+      ? {
+          contentType: options.activeRecord.contentType,
+          id: options.activeRecord.id,
+          slug: options.activeRecord.slug,
+          title: options.activeRecord.title,
+          fields: recordToFlatFields(
+            options.activeRecord.contentType,
+            options.activeRecord.raw
+          ),
+        }
+      : null,
     services: services.map((s) => ({
+      id: s.id,
       slug: s.slug,
       name: s.name,
       category: s.category,
       shortDescription: s.shortDescription,
+      heroImage: s.heroImage,
     })),
     projects: projects.map((p) => ({
+      id: p.id,
       slug: p.slug,
       name: p.name,
+      classification: p.classification,
       industry: p.industry,
       platform: p.platform,
       shortDescription: p.shortDescription,
       coverImage: p.coverImage,
     })),
+    solutions: solutions.map((sol) => ({
+      id: sol.id,
+      slug: sol.slug,
+      name: sol.name,
+      audience: sol.audience,
+      badge: sol.badge,
+      shortDescription: sol.shortDescription,
+      heroImage: sol.heroImage,
+    })),
+    articles: articles.map((a) => ({
+      id: a.id,
+      slug: a.slug,
+      title: a.title,
+      category: a.category,
+      author: a.author,
+      summary: a.summary,
+      coverImage: a.coverImage,
+    })),
+    testimonials: testimonials.map((t) => ({
+      id: t.id,
+      customerName: t.customerName,
+      company: t.company,
+      role: t.role,
+      quoteText: t.quoteText,
+      profileImage: t.profileImage,
+      audienceSegment: t.audienceSegment,
+    })),
+    teamMembers: teamMembers.map((tm) => ({
+      id: tm.id,
+      name: tm.name,
+      jobTitle: tm.jobTitle,
+      category: tm.category,
+      biography: tm.biography,
+      profileImage: tm.profileImage,
+    })),
+    customEntriesByType,
   };
 }

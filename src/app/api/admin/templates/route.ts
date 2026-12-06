@@ -9,18 +9,36 @@ import {
   DEFAULT_FOOTER_CONFIG,
   DEFAULT_HEADER_CONFIG,
 } from "@/lib/studio/theme-defaults";
+import { buildDefaultDynamicTemplate } from "@/lib/studio/data-binding";
+import {
+  authorizeAdminAction,
+  logBuilderAudit,
+  type BuilderAction,
+} from "@/lib/permissions";
+
+const TEMPLATE_TYPE_VALUES = [
+  "HEADER",
+  "FOOTER",
+  "SINGLE_SERVICE",
+  "SINGLE_PROJECT",
+  "SINGLE_SOLUTION",
+  "SINGLE_POST",
+  "CUSTOM_SINGLE",
+  "ARCHIVE",
+  "ERROR_404",
+  "BANNER",
+] as const;
+
+function requiredTemplateAction(type: string): BuilderAction {
+  return type === "HEADER" || type === "FOOTER"
+    ? "template:global_edit"
+    : "template:dynamic_edit";
+}
 
 const createTemplateSchema = z.object({
   name: z.string().trim().min(2, "Template name is required.").max(120),
   slug: z.string().trim().optional().default(""),
-  type: z.enum([
-    "HEADER",
-    "FOOTER",
-    "SINGLE_POST",
-    "ARCHIVE",
-    "ERROR_404",
-    "BANNER",
-  ]),
+  type: z.enum(TEMPLATE_TYPE_VALUES),
   isDefault: z.boolean().default(false),
   priority: z.number().int().min(1).max(1000).default(20),
   conditions: z.array(z.unknown()).optional().default([]),
@@ -58,11 +76,6 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const body = await req.json().catch(() => null);
   const parsed = createTemplateSchema.safeParse(body);
   if (!parsed.success) {
@@ -71,6 +84,12 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
+
+  const auth = await authorizeAdminAction(requiredTemplateAction(parsed.data.type), {
+    entityType: parsed.data.type,
+  });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const baseSlug = slugify(parsed.data.slug || parsed.data.name) || "template";
   const uniqueSlug = `${baseSlug}-${Date.now().toString(36).slice(-4)}`;
@@ -82,7 +101,7 @@ export async function POST(req: Request) {
         ? DEFAULT_HEADER_CONFIG
         : parsed.data.type === "FOOTER"
         ? DEFAULT_FOOTER_CONFIG
-        : {});
+        : buildDefaultDynamicTemplate(parsed.data.type));
     const draftJson = JSON.stringify(defaultConfig);
     const isPub = parsed.data.status === "PUBLISHED";
 
@@ -121,6 +140,15 @@ export async function POST(req: Request) {
       },
     });
 
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: isPub ? "PUBLISH" : "CREATE",
+      entityType: `TEMPLATE:${template.type}`,
+      entityId: template.id,
+      summary: `Created ${template.type} template "${template.name}"`,
+    });
+
     return NextResponse.json({ template }, { status: 201 });
   } catch (error) {
     console.error("Create template error:", error);
@@ -150,6 +178,12 @@ export async function PATCH(req: Request) {
     if (!existing) {
       return NextResponse.json({ error: "Template not found." }, { status: 404 });
     }
+
+    const auth = await authorizeAdminAction(requiredTemplateAction(existing.type), {
+      entityType: `TEMPLATE:${existing.type}`,
+      entityId: existing.id,
+    });
+    if (!auth.ok) return auth.response;
 
     if (parsed.data.isDefault) {
       await prisma.builderTemplate.updateMany({
@@ -220,6 +254,15 @@ export async function PATCH(req: Request) {
       });
     }
 
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: parsed.data.action === "publish" ? "PUBLISH" : "UPDATE",
+      entityType: `TEMPLATE:${template.type}`,
+      entityId: template.id,
+      summary: `${parsed.data.action === "publish" ? "Published" : "Saved"} ${template.type} template "${template.name}"`,
+    });
+
     return NextResponse.json({ template });
   } catch (error) {
     console.error("Update template error:", error);
@@ -244,6 +287,11 @@ export async function DELETE(req: Request) {
     if (!existing) {
       return NextResponse.json({ error: "Template not found." }, { status: 404 });
     }
+    const auth = await authorizeAdminAction(requiredTemplateAction(existing.type), {
+      entityType: `TEMPLATE:${existing.type}`,
+      entityId: existing.id,
+    });
+    if (!auth.ok) return auth.response;
     if (existing.isDefault) {
       return NextResponse.json(
         { error: "Cannot delete active default template. Set another template as default first." },
@@ -251,6 +299,14 @@ export async function DELETE(req: Request) {
       );
     }
     await prisma.builderTemplate.delete({ where: { id } });
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "DELETE",
+      entityType: `TEMPLATE:${existing.type}`,
+      entityId: existing.id,
+      summary: `Deleted ${existing.type} template "${existing.name}"`,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Delete template error:", error);

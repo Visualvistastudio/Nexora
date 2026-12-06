@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -31,13 +31,39 @@ import {
   toParsedComponent,
   type RawComponentRow,
 } from "@/components/admin/studio/ComponentsManagerPanel";
+import { DynamicTemplatesPanel } from "@/components/admin/studio/DynamicTemplatesPanel";
+import {
+  CustomContentTypesPanel,
+  type DynamicEntryRow,
+  type DynamicTypeRow,
+} from "@/components/admin/studio/CustomContentTypesPanel";
+import {
+  SiteAuditRegistryPanel,
+  type AuditLogRow,
+} from "@/components/admin/studio/SiteAuditRegistryPanel";
 import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
+import type { StudioDocument } from "@/lib/studio/types";
 
 export function AdminPagesManager({
   pages,
   templates = [],
   menus = [],
   components = [],
+  dynamicTypes = [],
+  dynamicEntries = [],
+  auditLogs = [],
+  permissions = {},
+  userRole = "ADMIN",
+  initialSubTab,
+  initialEditPageSlug,
+  initialEditTemplateId,
+  initialEditRecordType,
+  initialEditRecordId,
+  initialTypeKey,
+  initialEditEntryId,
+  pendingRecordLaunch,
+  onClearPendingRecordLaunch,
+  onNavigateToFormRecord,
   liveContext,
   dbConnected = true,
   onRefresh,
@@ -46,17 +72,69 @@ export function AdminPagesManager({
   templates?: RawTemplateRow[];
   menus?: RawNavMenuRow[];
   components?: RawComponentRow[];
+  dynamicTypes?: DynamicTypeRow[];
+  dynamicEntries?: DynamicEntryRow[];
+  auditLogs?: AuditLogRow[];
+  permissions?: Record<string, boolean>;
+  userRole?: string;
+  initialSubTab?: string;
+  initialEditPageSlug?: string;
+  initialEditTemplateId?: string;
+  initialEditRecordType?: string;
+  initialEditRecordId?: string;
+  initialTypeKey?: string;
+  initialEditEntryId?: string;
+  pendingRecordLaunch?: { contentType: string; recordId: string; title: string } | null;
+  onClearPendingRecordLaunch?: () => void;
+  onNavigateToFormRecord?: (resource: string, recordId: string) => void;
   liveContext?: ElementorLiveContext;
   dbConnected?: boolean;
   onRefresh: () => Promise<void>;
 }) {
   const [studioArea, setStudioArea] = useState<
-    "pages" | "theme" | "menus" | "components"
-  >("pages");
+    | "pages"
+    | "dynamic-templates"
+    | "custom-types"
+    | "theme"
+    | "menus"
+    | "components"
+    | "audit"
+  >(() => {
+    if (
+      initialSubTab === "dynamic-templates" ||
+      initialSubTab === "custom-types" ||
+      initialSubTab === "theme" ||
+      initialSubTab === "menus" ||
+      initialSubTab === "components" ||
+      initialSubTab === "audit"
+    ) {
+      return initialSubTab;
+    }
+    return "pages";
+  });
   const [editingComponentId, setEditingComponentId] = useState<string | null>(
     null
   );
-  const [editingPage, setEditingPage] = useState<CmsPageRow | null>(null);
+  const [editingPage, setEditingPage] = useState<CmsPageRow | null>(() =>
+    initialEditPageSlug
+      ? pages.find((p) => p.slug === initialEditPageSlug) || null
+      : null
+  );
+  const [editingTemplate, setEditingTemplate] = useState<RawTemplateRow | null>(() => {
+    if (!initialEditTemplateId || initialSubTab === "theme") return null;
+    return (
+      templates.find(
+        (t) => t.id === initialEditTemplateId && t.type !== "HEADER" && t.type !== "FOOTER"
+      ) || null
+    );
+  });
+  const [editingRecordVisual, setEditingRecordVisual] = useState<{
+    contentType: string;
+    recordId: string;
+    recordTitle: string;
+    livePath: string;
+    syntheticPage: CmsPageRow;
+  } | null>(null);
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<
     "ALL" | "SYSTEM" | "CUSTOM" | "PUBLISHED" | "DRAFT"
@@ -221,12 +299,195 @@ export function AdminPagesManager({
     };
   }, [liveContext, parsedComponents]);
 
+  const fetchRecordLayoutPayload = async (
+    contentType: string,
+    recordId: string,
+    recordTitle: string
+  ) => {
+    try {
+      const res = await fetch(
+        `/api/admin/record-layout?contentType=${encodeURIComponent(contentType)}&recordId=${encodeURIComponent(recordId)}`,
+        { cache: "no-store" }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        return { error: data.error || "Could not open record in Studio Builder." };
+      }
+      const doc: StudioDocument = data.document || { version: 2, root: [] };
+      const slug = String(data.activeRecord?.slug || "");
+      const livePath =
+        contentType === "projects"
+          ? `/work/${slug}`
+          : contentType === "services"
+            ? `/services/${slug}`
+            : contentType === "articles"
+              ? `/insights/${slug}`
+              : contentType === "solutions"
+                ? `/solutions/${slug}`
+                : `/collections/${contentType}/${slug}`;
+      const syntheticPage: CmsPageRow = {
+        id: `record:${contentType}:${recordId}`,
+        title: recordTitle || data.activeRecord?.title || "Record Layout",
+        slug: slug || recordId,
+        routePath: livePath,
+        pageType: "CUSTOM",
+        renderMode: "BUILDER_FULL",
+        schemaVersion: 2,
+        elementsJson: "[]",
+        draftDocumentJson: JSON.stringify(doc),
+        publishedDocumentJson: JSON.stringify(doc),
+        pageCss: data.layout?.pageCss || doc.pageSettings?.pageCss || "",
+        showInNav: false,
+        status: data.layout?.useCustomLayout ? "PUBLISHED" : "DRAFT",
+        seoTitle: "",
+        seoDescription: "",
+        updatedAt: data.layout?.updatedAt,
+      };
+      return {
+        visual: {
+          contentType,
+          recordId,
+          recordTitle: syntheticPage.title,
+          livePath,
+          syntheticPage,
+        },
+      };
+    } catch {
+      return { error: "Network error opening record layout." };
+    }
+  };
+
+  const openRecordVisualBuilder = async (
+    contentType: string,
+    recordId: string,
+    recordTitle: string
+  ) => {
+    setErrorMsg("");
+    const out = await fetchRecordLayoutPayload(contentType, recordId, recordTitle);
+    if (out.error) setErrorMsg(out.error);
+    else if (out.visual) setEditingRecordVisual(out.visual);
+  };
+
+  useEffect(() => {
+    if (!initialEditRecordType || !initialEditRecordId) return;
+    let active = true;
+    fetchRecordLayoutPayload(initialEditRecordType, initialEditRecordId, "").then(
+      (out) => {
+        if (!active) return;
+        if (out.error) setErrorMsg(out.error);
+        else if (out.visual) setEditingRecordVisual(out.visual);
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [initialEditRecordType, initialEditRecordId]);
+
+  useEffect(() => {
+    if (!pendingRecordLaunch) return;
+    let active = true;
+    fetchRecordLayoutPayload(
+      pendingRecordLaunch.contentType,
+      pendingRecordLaunch.recordId,
+      pendingRecordLaunch.title
+    ).then((out) => {
+      if (!active) return;
+      if (out.error) setErrorMsg(out.error);
+      else if (out.visual) setEditingRecordVisual(out.visual);
+      onClearPendingRecordLaunch?.();
+    });
+    return () => {
+      active = false;
+    };
+  }, [pendingRecordLaunch, onClearPendingRecordLaunch]);
+
+  if (editingRecordVisual) {
+    return (
+      <ElementorBuilder
+        page={editingRecordVisual.syntheticPage}
+        allPages={pages}
+        allTemplates={templates}
+        dynamicTypes={dynamicTypes}
+        liveContext={liveContext}
+        componentsList={parsedComponents}
+        editorTarget={{
+          kind: "record-layout",
+          contentType: editingRecordVisual.contentType,
+          recordId: editingRecordVisual.recordId,
+          recordTitle: editingRecordVisual.recordTitle,
+          livePath: editingRecordVisual.livePath,
+          onOpenFormEditor: onNavigateToFormRecord
+            ? () => {
+                const { contentType, recordId } = editingRecordVisual;
+                setEditingRecordVisual(null);
+                onNavigateToFormRecord(contentType, recordId);
+              }
+            : undefined,
+        }}
+        onEditMasterComponent={(compId) => {
+          setEditingRecordVisual(null);
+          setStudioArea("components");
+          setEditingComponentId(compId);
+        }}
+        onSaved={onRefresh}
+        onClose={() => setEditingRecordVisual(null)}
+      />
+    );
+  }
+
+  if (editingTemplate) {
+    const freshTpl = templates.find((t) => t.id === editingTemplate.id) || editingTemplate;
+    const syntheticTplPage: CmsPageRow = {
+      id: freshTpl.id,
+      title: freshTpl.name,
+      slug: freshTpl.slug,
+      routePath: `/${freshTpl.type.toLowerCase()}`,
+      pageType: "CUSTOM",
+      renderMode: "BUILDER_FULL",
+      schemaVersion: 2,
+      elementsJson: "[]",
+      draftDocumentJson: freshTpl.draftConfigJson,
+      publishedDocumentJson: freshTpl.publishedConfigJson,
+      showInNav: false,
+      status: freshTpl.status,
+      seoTitle: "",
+      seoDescription: "",
+      updatedAt: freshTpl.updatedAt,
+    };
+    return (
+      <ElementorBuilder
+        page={syntheticTplPage}
+        allPages={pages}
+        allTemplates={templates}
+        dynamicTypes={dynamicTypes}
+        liveContext={liveContext}
+        componentsList={parsedComponents}
+        editorTarget={{
+          kind: "dynamic-template",
+          templateId: freshTpl.id,
+          templateType: freshTpl.type,
+          templateName: freshTpl.name,
+          isGlobal: true,
+        }}
+        onEditMasterComponent={(compId) => {
+          setEditingTemplate(null);
+          setStudioArea("components");
+          setEditingComponentId(compId);
+        }}
+        onSaved={onRefresh}
+        onClose={() => setEditingTemplate(null)}
+      />
+    );
+  }
+
   if (editingPage) {
     const fresh = pages.find((p) => p.id === editingPage.id) || editingPage;
     return (
       <ElementorBuilder
         page={fresh}
         allPages={pages}
+        allTemplates={templates}
+        dynamicTypes={dynamicTypes}
         liveContext={enrichedLiveContext}
         componentsList={parsedComponents}
         onSelectPage={(next) => setEditingPage(next)}
@@ -247,10 +508,13 @@ export function AdminPagesManager({
       <div className="flex flex-wrap items-center gap-2 border-b border-[#252525]/15 pb-3">
         {(
           [
-            { id: "pages", label: `Pages (${pages.length})` },
+            { id: "pages", label: `All Pages (${pages.length})` },
+            { id: "dynamic-templates", label: `Dynamic Templates (${templates.filter((t) => t.type !== "HEADER" && t.type !== "FOOTER").length})` },
+            { id: "custom-types", label: `Custom Types (${dynamicTypes.length})` },
             { id: "theme", label: "Header & Footer Builder" },
             { id: "menus", label: "Menus & Mega Menus" },
             { id: "components", label: `Master Components (${components.length})` },
+            { id: "audit", label: "Editability Registry & Audit" },
           ] as const
         ).map((tab) => (
           <button
@@ -269,10 +533,47 @@ export function AdminPagesManager({
         ))}
       </div>
 
+      {studioArea === "dynamic-templates" ? (
+        <DynamicTemplatesPanel
+          templates={templates}
+          canEditGlobal={permissions["template:global_edit"] !== false}
+          canEditDynamic={permissions["template:dynamic_edit"] !== false}
+          onOpenTemplateBuilder={(tpl) => setEditingTemplate(tpl)}
+          onRefresh={onRefresh}
+        />
+      ) : null}
+
+      {studioArea === "custom-types" ? (
+        <CustomContentTypesPanel
+          dynamicTypes={dynamicTypes}
+          dynamicEntries={dynamicEntries}
+          canManageTypes={permissions["content_type:manage"] !== false}
+          canEditContent={permissions["content:edit"] !== false}
+          initialTypeKey={initialTypeKey}
+          initialEditEntryId={initialEditEntryId}
+          onOpenRecordBuilder={(ct, id, title) =>
+            openRecordVisualBuilder(ct, id, title)
+          }
+          onRefresh={onRefresh}
+        />
+      ) : null}
+
+      {studioArea === "audit" ? (
+        <SiteAuditRegistryPanel
+          auditLogs={auditLogs}
+          userRole={userRole}
+          onOpenPageSlug={(slug) => {
+            const match = pages.find((p) => p.slug === slug);
+            if (match) setEditingPage(match);
+          }}
+        />
+      ) : null}
+
       {studioArea === "theme" ? (
         <ThemeChromeBuilder
           templates={templates}
           menus={menus}
+          initialTemplateId={initialEditTemplateId}
           onRefresh={onRefresh}
           onJumpToMenus={() => setStudioArea("menus")}
         />

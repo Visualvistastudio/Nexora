@@ -18,6 +18,7 @@ import {
   getDefaultSafePlugins,
 } from "@/lib/plugins";
 import { getDefaultSystemCmsPages } from "@/lib/page-builder";
+import { getPermissionsMap, hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,9 @@ async function loadAdminDashboardData(session: SessionPayload) {
       templates,
       menus,
       components,
+      dynamicTypes,
+      dynamicEntries,
+      auditLogs,
     ] = await Promise.all([
       prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }),
@@ -108,6 +112,18 @@ async function loadAdminDashboardData(session: SessionPayload) {
       prisma.builderComponent.findMany({
         orderBy: [{ createdAt: "desc" }],
       }),
+      prisma.dynamicContentType.findMany({
+        orderBy: [{ createdAt: "asc" }],
+      }),
+      prisma.dynamicContentEntry.findMany({
+        orderBy: [{ displayOrder: "asc" }, { updatedAt: "desc" }],
+      }),
+      hasPermission(session.role, "audit:read")
+        ? prisma.builderAuditLog.findMany({
+            orderBy: [{ createdAt: "desc" }],
+            take: 80,
+          })
+        : Promise.resolve([]),
     ]);
 
     // Refresh lastLoginAt for returning cookie sessions if inactive for >15 minutes.
@@ -195,6 +211,22 @@ async function loadAdminDashboardData(session: SessionPayload) {
         createdAt: c.createdAt.toISOString(),
         updatedAt: c.updatedAt.toISOString(),
       })),
+      dynamicTypes: dynamicTypes.map((dt) => ({
+        ...dt,
+        createdAt: dt.createdAt.toISOString(),
+        updatedAt: dt.updatedAt.toISOString(),
+      })),
+      dynamicEntries: dynamicEntries.map((de) => ({
+        ...de,
+        publishedAt: de.publishedAt ? de.publishedAt.toISOString() : null,
+        createdAt: de.createdAt.toISOString(),
+        updatedAt: de.updatedAt.toISOString(),
+      })),
+      auditLogs: auditLogs.map((al) => ({
+        ...al,
+        createdAt: al.createdAt.toISOString(),
+      })),
+      permissions: getPermissionsMap(session.role),
       settings: settings ? JSON.parse(JSON.stringify(settings)) : null,
       analytics: {
         totalEvents: events.length,
@@ -229,6 +261,10 @@ async function loadAdminDashboardData(session: SessionPayload) {
       templates: [],
       menus: [],
       components: [],
+      dynamicTypes: [],
+      dynamicEntries: [],
+      auditLogs: [],
+      permissions: getPermissionsMap(session.role),
       settings: JSON.parse(
         JSON.stringify({
           ...DEFAULT_SITE_SETTINGS,
@@ -246,12 +282,34 @@ async function loadAdminDashboardData(session: SessionPayload) {
   }
 }
 
-export default async function AdminDashboardPage() {
+export default async function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await getAdminSession();
   if (!session) {
     redirect("/admin/login");
   }
 
+  const sp = await searchParams;
+  const pick = (k: string) => {
+    const v = sp?.[k];
+    return typeof v === "string" ? v : Array.isArray(v) ? v[0] : undefined;
+  };
+
+  const initialQuery = {
+    tab: pick("tab"),
+    resource: pick("resource"),
+    studioSubTab: pick("studioSubTab"),
+    editPageSlug: pick("editPageSlug"),
+    editTemplateId: pick("editTemplateId"),
+    editRecordType: pick("editRecordType"),
+    editRecordId: pick("editRecordId"),
+    typeKey: pick("typeKey"),
+    editEntryId: pick("editEntryId"),
+  };
+
   const initialData = await loadAdminDashboardData(session);
-  return <AdminDashboardClient initialData={initialData} />;
+  return <AdminDashboardClient initialData={initialData} initialQuery={initialQuery} />;
 }

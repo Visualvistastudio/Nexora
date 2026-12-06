@@ -8,8 +8,12 @@ import {
   getPublishedTestimonials,
   getPublishedMetrics,
   getPublishedFaqs,
+  getPublishedDynamicVisualForRecord,
+  getElementorLiveContext,
 } from "@/lib/cms";
 import { SolutionTemplate } from "@/components/solutions/SolutionTemplate";
+import { SystemPageWrapper } from "@/components/pages/SystemPageWrapper";
+import { StudioPageRenderer } from "@/components/pages/StudioPageRenderer";
 
 export const dynamic = "force-dynamic";
 
@@ -46,14 +50,40 @@ export default async function BusinessGrowthPage() {
     (t) => t.audienceSegment === "BUSINESS"
   );
 
+  const visual = await getPublishedDynamicVisualForRecord({
+    contentType: "solutions",
+    recordId: solution.id,
+    templateType: "SINGLE_SOLUTION",
+    pathname: "/solutions/business-growth",
+  });
+
+  if (visual.document && visual.document.root.length > 0) {
+    const liveContext = await getElementorLiveContext({
+      activeRecord: {
+        contentType: "solutions",
+        id: solution.id,
+        slug: solution.slug,
+        title: solution.name,
+        raw: solution as unknown as Record<string, unknown>,
+      },
+    });
+    return (
+      <SystemPageWrapper slug="solutions-business-growth">
+        <StudioPageRenderer document={visual.document} liveContext={liveContext} />
+      </SystemPageWrapper>
+    );
+  }
+
   return (
-    <SolutionTemplate
-      solution={solution}
-      services={includedServices}
-      projects={businessProjects}
-      testimonials={businessTestimonials}
-      metrics={metrics}
-      extraFaqs={faqs}
-    />
+    <SystemPageWrapper slug="solutions-business-growth">
+      <SolutionTemplate
+        solution={solution}
+        services={includedServices}
+        projects={businessProjects}
+        testimonials={businessTestimonials}
+        metrics={metrics}
+        extraFaqs={faqs}
+      />
+    </SystemPageWrapper>
   );
 }

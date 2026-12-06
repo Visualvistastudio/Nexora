@@ -22,6 +22,7 @@ interface SiteHeaderProps {
   headerConfig?: HeaderConfig;
   menuItems?: NavMenuItem[];
   isPreview?: boolean;
+  hasAdminBar?: boolean;
 }
 
 export function NexoraLogo({
@@ -119,6 +120,7 @@ export function SiteHeader({
   headerConfig,
   menuItems,
   isPreview = false,
+  hasAdminBar = false,
 }: SiteHeaderProps) {
   const pathname = usePathname();
   const cfg: HeaderConfig = { ...DEFAULT_HEADER_CONFIG, ...(headerConfig || {}) };
@@ -403,7 +405,13 @@ export function SiteHeader({
     <header
       className={cn(
         "w-full z-40 transition-transform duration-300",
-        cfg.sticky && !isPreview ? "sticky top-0" : "relative",
+        cfg.sticky && !isPreview
+          ? hasAdminBar &&
+            !pathname?.startsWith("/admin") &&
+            !pathname?.startsWith("/preview")
+            ? "sticky top-10"
+            : "sticky top-0"
+          : "relative",
         hiddenOnScroll && !isPreview && "-translate-y-full"
       )}
     >

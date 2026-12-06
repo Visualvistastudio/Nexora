@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, Edit3, Trash2, Upload, X, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Plus, Edit3, Trash2, Upload, X, AlertCircle, CheckCircle2, Wand2 } from "lucide-react";
 import { parseJson, parseStringArray, slugify } from "@/lib/json";
 import { cn } from "@/lib/cn";
 
@@ -20,8 +20,19 @@ interface AdminContentManagerProps {
   resource: ResourceType;
   items: Array<Record<string, unknown>>;
   projects?: Array<{ id: string; name: string }>;
+  initialEditRecordId?: string;
+  onOpenStudioRecord?: (resource: ResourceType, id: string, title: string) => void;
   onRefresh: () => Promise<void>;
 }
+
+const STUDIO_COMPATIBLE_RESOURCES = new Set<ResourceType>([
+  "services",
+  "solutions",
+  "projects",
+  "articles",
+  "testimonials",
+  "team",
+]);
 
 function listToLines(val: unknown): string {
   if (Array.isArray(val)) return val.join("\n");
@@ -36,15 +47,74 @@ function linesToList(str: string): string[] {
     .filter(Boolean);
 }
 
+function buildEditingCopy(
+  resource: ResourceType,
+  raw: Record<string, unknown>
+): Record<string, unknown> {
+  const copy: Record<string, unknown> = {
+    ...raw,
+    expectedUpdatedAt: raw.updatedAt ? String(raw.updatedAt) : undefined,
+  };
+
+  if (resource === "projects") {
+    copy.objectivesText = listToLines(raw.objectives);
+    copy.deliverablesText = listToLines(raw.deliverables);
+    copy.toolsUsedText = listToLines(raw.toolsUsed);
+    copy.outcomesText = listToLines(raw.outcomes);
+    copy.relatedServiceSlugsText = listToLines(raw.relatedServiceSlugs);
+  } else if (resource === "services") {
+    copy.targetAudienceText = listToLines(raw.targetAudience);
+    copy.problemsAddressedText = listToLines(raw.problemsAddressed);
+    copy.deliverablesText = listToLines(raw.deliverables);
+    copy.benefitsText = listToLines(raw.benefits);
+    copy.relatedProjectSlugsText = listToLines(raw.relatedProjectSlugs);
+  } else if (resource === "solutions") {
+    copy.includedServiceSlugsText = listToLines(raw.includedServiceSlugs);
+    copy.deliverablesText = listToLines(raw.deliverables);
+  } else if (resource === "testimonials") {
+    copy.serviceCategoriesText = listToLines(raw.serviceCategories);
+  } else if (resource === "team") {
+    const social = parseJson<{ linkedin?: string; x?: string }>(
+      String(raw.socialLinks || "{}"),
+      {}
+    );
+    copy.linkedin = social.linkedin || "";
+    copy.x = social.x || "";
+  } else if (resource === "articles") {
+    copy.relatedArticleSlugsText = listToLines(raw.relatedArticleSlugs);
+    copy.tagsText = listToLines(raw.tags);
+    copy.publishedAt = raw.publishedAt
+      ? String(raw.publishedAt).slice(0, 10)
+      : "";
+  } else if (resource === "lead-magnets") {
+    copy.checklistJson = JSON.stringify(
+      parseJson(String(raw.checklistItems || "[]"), []),
+      null,
+      2
+    );
+  } else if (resource === "faqs") {
+    copy.placementsText = listToLines(raw.placements);
+  }
+
+  return copy;
+}
+
 export function AdminContentManager({
   resource,
   items,
   projects = [],
+  initialEditRecordId,
+  onOpenStudioRecord,
   onRefresh,
 }: AdminContentManagerProps) {
-  const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
+  const [editing, setEditing] = useState<Record<string, unknown> | null>(() => {
+    if (!initialEditRecordId) return null;
+    const match = items.find((i) => String(i.id) === initialEditRecordId);
+    return match ? buildEditingCopy(resource, match) : null;
+  });
   const [isNew, setIsNew] = useState(false);
   const [error, setError] = useState("");
+  const [conflictLatest, setConflictLatest] = useState<Record<string, unknown> | null>(null);
   const [actionError, setActionError] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -58,10 +128,12 @@ export function AdminContentManager({
           name: "",
           slug: "",
           classification: "CONCEPT",
+          clientName: "",
           industry: "",
           audienceSegment: "ECOMMERCE",
           platform: "Shopify",
           projectType: "E-commerce",
+          projectUrl: "",
           shortDescription: "",
           overview: "",
           challenge: "",
@@ -69,6 +141,7 @@ export function AdminContentManager({
           strategy: "",
           implementation: "",
           deliverablesText: "",
+          toolsUsedText: "",
           outcomesText: "",
           relatedServiceSlugsText: "shopify-development",
           coverImage: "",
@@ -89,6 +162,9 @@ export function AdminContentManager({
           heroHeading: "",
           heroDescription: "",
           heroImage: "",
+          iconName: "sparkles",
+          ctaLabel: "",
+          ctaHref: "",
           targetAudienceText: "",
           problemsAddressedText: "",
           deliverablesText: "",
@@ -124,8 +200,11 @@ export function AdminContentManager({
         setEditing({
           customerName: "",
           company: "",
+          companyLogo: "",
           role: "",
           profileImage: "",
+          rating: 5,
+          displayOrder: items.length + 1,
           industry: "",
           audienceSegment: "ECOMMERCE",
           serviceCategoriesText: "Shopify Development",
@@ -161,6 +240,7 @@ export function AdminContentManager({
           category: "Leadership",
           biography: "",
           profileImage: "",
+          email: "",
           linkedin: "",
           x: "",
           displayOrder: items.length + 1,
@@ -181,6 +261,7 @@ export function AdminContentManager({
           seoTitle: "",
           seoDescription: "",
           relatedArticleSlugsText: "",
+          tagsText: "",
           ctaTitle: "Ready to put this strategy into practice?",
           ctaDescription: "",
           ctaLabel: "Start a Project",
@@ -220,48 +301,9 @@ export function AdminContentManager({
 
   const openEdit = (raw: Record<string, unknown>) => {
     setError("");
+    setConflictLatest(null);
     setIsNew(false);
-    const copy: Record<string, unknown> = { ...raw };
-
-    if (resource === "projects") {
-      copy.objectivesText = listToLines(raw.objectives);
-      copy.deliverablesText = listToLines(raw.deliverables);
-      copy.outcomesText = listToLines(raw.outcomes);
-      copy.relatedServiceSlugsText = listToLines(raw.relatedServiceSlugs);
-    } else if (resource === "services") {
-      copy.targetAudienceText = listToLines(raw.targetAudience);
-      copy.problemsAddressedText = listToLines(raw.problemsAddressed);
-      copy.deliverablesText = listToLines(raw.deliverables);
-      copy.benefitsText = listToLines(raw.benefits);
-      copy.relatedProjectSlugsText = listToLines(raw.relatedProjectSlugs);
-    } else if (resource === "solutions") {
-      copy.includedServiceSlugsText = listToLines(raw.includedServiceSlugs);
-      copy.deliverablesText = listToLines(raw.deliverables);
-    } else if (resource === "testimonials") {
-      copy.serviceCategoriesText = listToLines(raw.serviceCategories);
-    } else if (resource === "team") {
-      const social = parseJson<{ linkedin?: string; x?: string }>(
-        String(raw.socialLinks || "{}"),
-        {}
-      );
-      copy.linkedin = social.linkedin || "";
-      copy.x = social.x || "";
-    } else if (resource === "articles") {
-      copy.relatedArticleSlugsText = listToLines(raw.relatedArticleSlugs);
-      copy.publishedAt = raw.publishedAt
-        ? String(raw.publishedAt).slice(0, 10)
-        : "";
-    } else if (resource === "lead-magnets") {
-      copy.checklistJson = JSON.stringify(
-        parseJson(String(raw.checklistItems || "[]"), []),
-        null,
-        2
-      );
-    } else if (resource === "faqs") {
-      copy.placementsText = listToLines(raw.placements);
-    }
-
-    setEditing(copy);
+    setEditing(buildEditingCopy(resource, raw));
   };
 
   const handleUploadImage = async (
@@ -298,6 +340,7 @@ export function AdminContentManager({
           slug: String(e.slug || slugify(String(e.name || ""))),
           objectives: linesToList(String(e.objectivesText || "")),
           deliverables: linesToList(String(e.deliverablesText || "")),
+          toolsUsed: linesToList(String(e.toolsUsedText || "")),
           outcomes: linesToList(String(e.outcomesText || "")),
           relatedServiceSlugs: linesToList(String(e.relatedServiceSlugsText || "")),
           gallery: parseJson(String(e.gallery || "[]"), []),
@@ -337,6 +380,8 @@ export function AdminContentManager({
       case "testimonials":
         return {
           ...e,
+          rating: Number(e.rating || 5),
+          displayOrder: Number(e.displayOrder || 0),
           serviceCategories: linesToList(String(e.serviceCategoriesText || "")),
           relatedProjectId: e.relatedProjectId || null,
         };
@@ -361,6 +406,7 @@ export function AdminContentManager({
           relatedArticleSlugs: linesToList(
             String(e.relatedArticleSlugsText || "")
           ),
+          tags: linesToList(String(e.tagsText || "")),
         };
       case "lead-magnets":
         return {
@@ -382,20 +428,29 @@ export function AdminContentManager({
     }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitSave = async (forceOverwrite = false) => {
     if (!editing || saving) return;
     setSaving(true);
     setError("");
+    setConflictLatest(null);
     setActionError("");
     try {
-      const payload = buildPayload();
+      const payload = {
+        ...buildPayload(),
+        ...(forceOverwrite ? { forceOverwrite: true } : {}),
+      };
       const res = await fetch(`/api/admin/content/${resource}`, {
         method: isNew ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.conflict) {
+        setConflictLatest(data.latestRecord || null);
+        setError(data.error || "Record was updated in another session.");
+        setSaving(false);
+        return;
+      }
       if (!res.ok) {
         setError(data.error || "Could not save item.");
         setSaving(false);
@@ -408,6 +463,11 @@ export function AdminContentManager({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitSave(false);
   };
 
   const handleDelete = async (id: string) => {
@@ -439,10 +499,21 @@ export function AdminContentManager({
           <span>{actionError}</span>
         </div>
       ) : null}
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-[#252525]/70">
-          {items.length} item(s) in {resource}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm text-[#252525]/70">
+            {items.length} item(s) in {resource}
+          </p>
+          {STUDIO_COMPATIBLE_RESOURCES.has(resource) ? (
+            <span className="px-2.5 py-0.5 rounded-full bg-black text-[#D5F36A] text-[10px] font-bold uppercase tracking-wider">
+              Dual Mode: Standard Form + Studio Builder
+            </span>
+          ) : (
+            <span className="px-2.5 py-0.5 rounded-full bg-[#F7F5EF] border border-[#252525]/15 text-[#252525]/70 text-[10px] font-bold uppercase tracking-wider">
+              Standard Form CMS Only
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={openCreate}
@@ -515,11 +586,23 @@ export function AdminContentManager({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {STUDIO_COMPATIBLE_RESOURCES.has(resource) && onOpenStudioRecord ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenStudioRecord(resource, String(item.id), title)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#000000] text-[#D5F36A] text-[11px] font-bold hover:bg-[#1A1A1A] cursor-pointer"
+                    title="Design this item visually in Studio Builder"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    <span>Studio Visual</span>
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => openEdit(item)}
                   aria-label={`Edit ${title}`}
                   className="p-2 rounded-xl border border-[#252525]/15 hover:border-[#000000] cursor-pointer"
+                  title="Edit structured fields (Mode B)"
                 >
                   <Edit3 className="w-4 h-4 text-[#000000]" />
                 </button>
@@ -563,9 +646,29 @@ export function AdminContentManager({
 
             <div className="p-6 overflow-y-auto space-y-4 text-sm">
               {error ? (
-                <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-                  <span>{error}</span>
+                <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                  {conflictLatest ? (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(conflictLatest)}
+                        className="px-3 py-1 rounded-lg bg-white border border-red-200 text-xs font-bold text-black cursor-pointer"
+                      >
+                        Reload Latest Version
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => submitSave(true)}
+                        className="px-3 py-1 rounded-lg bg-red-700 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Force Overwrite Anyway
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -680,6 +783,36 @@ export function AdminContentManager({
                         className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
                       />
                     </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">Client / Brand Name</label>
+                      <input
+                        value={String(editing.clientName || "")}
+                        onChange={(e) => setEditing({ ...editing, clientName: e.target.value })}
+                        placeholder="Optional client or concept brand"
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Live Project URL</label>
+                      <input
+                        value={String(editing.projectUrl || "")}
+                        onChange={(e) => setEditing({ ...editing, projectUrl: e.target.value })}
+                        placeholder="https://..."
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Tools &amp; Stack Used (one per line)</label>
+                    <textarea
+                      rows={2}
+                      value={String(editing.toolsUsedText || "")}
+                      onChange={(e) => setEditing({ ...editing, toolsUsedText: e.target.value })}
+                      placeholder={"Shopify Plus\nNext.js\nKlaviyo"}
+                      className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                    />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -881,6 +1014,34 @@ export function AdminContentManager({
                       />
                     </div>
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">Icon Key</label>
+                      <input
+                        value={String(editing.iconName || "sparkles")}
+                        onChange={(e) => setEditing({ ...editing, iconName: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">CTA Button Text</label>
+                      <input
+                        value={String(editing.ctaLabel || "")}
+                        onChange={(e) => setEditing({ ...editing, ctaLabel: e.target.value })}
+                        placeholder="Enquire About Service"
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">CTA Link URL</label>
+                      <input
+                        value={String(editing.ctaHref || "")}
+                        onChange={(e) => setEditing({ ...editing, ctaHref: e.target.value })}
+                        placeholder="/start-a-project"
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                  </div>
                   <div>
                     <label className="block font-semibold mb-1">
                       Hero Heading *
@@ -1010,6 +1171,34 @@ export function AdminContentManager({
                       />
                     </div>
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">Icon Key</label>
+                      <input
+                        value={String(editing.iconName || "sparkles")}
+                        onChange={(e) => setEditing({ ...editing, iconName: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">CTA Button Text</label>
+                      <input
+                        value={String(editing.ctaLabel || "")}
+                        onChange={(e) => setEditing({ ...editing, ctaLabel: e.target.value })}
+                        placeholder="Enquire About Service"
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">CTA Link URL</label>
+                      <input
+                        value={String(editing.ctaHref || "")}
+                        onChange={(e) => setEditing({ ...editing, ctaHref: e.target.value })}
+                        placeholder="/start-a-project"
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                  </div>
                   <div>
                     <label className="block font-semibold mb-1">
                       Hero Heading *
@@ -1115,6 +1304,34 @@ export function AdminContentManager({
                         onChange={(e) =>
                           setEditing({ ...editing, industry: e.target.value })
                         }
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Company Logo URL</label>
+                      <input
+                        value={String(editing.companyLogo || "")}
+                        onChange={(e) => setEditing({ ...editing, companyLogo: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Star Rating (1-5)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={5}
+                        value={Number(editing.rating ?? 5)}
+                        onChange={(e) => setEditing({ ...editing, rating: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Display Order</label>
+                      <input
+                        type="number"
+                        value={Number(editing.displayOrder ?? 0)}
+                        onChange={(e) => setEditing({ ...editing, displayOrder: Number(e.target.value) })}
                         className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
                       />
                     </div>
@@ -1448,6 +1665,15 @@ export function AdminContentManager({
                     </div>
                   </div>
                   <div>
+                    <label className="block font-semibold mb-1">Contact Email (Optional)</label>
+                    <input
+                      type="email"
+                      value={String(editing.email || "")}
+                      onChange={(e) => setEditing({ ...editing, email: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                    />
+                  </div>
+                  <div>
                     <label className="block font-semibold mb-1">
                       Profile Image URL or Upload
                     </label>
@@ -1622,6 +1848,16 @@ export function AdminContentManager({
                       />
                       <span>Featured Article</span>
                     </label>
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Tags (one per line)</label>
+                    <textarea
+                      rows={2}
+                      value={String(editing.tagsText || "")}
+                      onChange={(e) => setEditing({ ...editing, tagsText: e.target.value })}
+                      placeholder={"CRO\nShopify Plus\nRetention"}
+                      className="w-full px-3 py-2 rounded-xl border border-[#252525]/20"
+                    />
                   </div>
                 </>
               ) : null}

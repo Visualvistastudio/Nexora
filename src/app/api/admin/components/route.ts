@@ -7,6 +7,7 @@ import { ensureDatabaseSeededIfEmpty } from "@/lib/seed-runtime";
 import { slugify } from "@/lib/json";
 import { createStudioNode } from "@/lib/studio/registry";
 import { extractExposedPropsFromNode } from "@/lib/studio/components-runtime";
+import { authorizeAdminAction, logBuilderAudit } from "@/lib/permissions";
 import type { StudioNode } from "@/lib/studio/types";
 
 const createComponentSchema = z.object({
@@ -48,10 +49,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await authorizeAdminAction("page:edit", { entityType: "COMPONENT" });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const body = await req.json().catch(() => null);
   const parsed = createComponentSchema.safeParse(body);
@@ -96,6 +96,15 @@ export async function POST(req: Request) {
       },
     });
 
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "CREATE",
+      entityType: "COMPONENT",
+      entityId: component.id,
+      summary: `Created reusable component "${component.name}"`,
+    });
+
     return NextResponse.json({ component }, { status: 201 });
   } catch (error) {
     console.error("Create component error:", error);
@@ -104,10 +113,9 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await authorizeAdminAction("page:edit", { entityType: "COMPONENT" });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const body = await req.json().catch(() => null);
   const parsed = patchComponentSchema.safeParse(body);
@@ -176,6 +184,15 @@ export async function PATCH(req: Request) {
       });
     }
 
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "UPDATE",
+      entityType: "COMPONENT",
+      entityId: component.id,
+      summary: `Updated reusable component "${component.name}"`,
+    });
+
     return NextResponse.json({ component });
   } catch (error) {
     console.error("Update component error:", error);
@@ -184,10 +201,9 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await authorizeAdminAction("page:delete", { entityType: "COMPONENT" });
+  if (!auth.ok) return auth.response;
+  const session = auth.session;
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
@@ -197,6 +213,14 @@ export async function DELETE(req: Request) {
 
   try {
     await prisma.builderComponent.delete({ where: { id } });
+    await logBuilderAudit({
+      actorEmail: session.email,
+      actorRole: session.role,
+      action: "DELETE",
+      entityType: "COMPONENT",
+      entityId: id,
+      summary: `Deleted reusable component (${id})`,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Delete component error:", error);
