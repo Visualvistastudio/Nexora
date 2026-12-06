@@ -50,10 +50,15 @@ import {
 import type {
   StudioBreakpoint,
   StudioDocument,
+  StudioInspectorTab,
   StudioNode,
   StudioNodeType,
   StudioStyleProps,
 } from "@/lib/studio/types";
+import {
+  buildStructuralFlexPreset,
+  type StructuralFlexPresetId,
+} from "@/lib/studio/layout-presets";
 import {
   STUDIO_DND_MIME,
   StudioPageRenderer,
@@ -145,12 +150,14 @@ export function StudioBuilder({
 
   const [viewport, setViewport] = useState<StudioBreakpoint>("desktop");
   const [customWidthPx, setCustomWidthPx] = useState<number | null>(null);
+  const [activeCustomMaxWidthPx, setActiveCustomMaxWidthPx] = useState<
+    number | null
+  >(null);
   const [zoomPct, setZoomPct] = useState<number>(100);
 
   const [leftTab, setLeftTab] = useState<LeftPanelMode>("widgets");
-  const [inspectorSubTab, setInspectorSubTab] = useState<
-    "content" | "style" | "advanced"
-  >("content");
+  const [inspectorSubTab, setInspectorSubTab] =
+    useState<StudioInspectorTab>("content");
   const [widgetQuery, setWidgetQuery] = useState("");
   const [widgetCategory, setWidgetCategory] = useState<string>("All");
 
@@ -346,6 +353,33 @@ export function StudioBuilder({
     setLeftTab("inspector");
     requestAnimationFrame(() => scrollNodeIntoCanvasView(section.id));
   };
+
+  const handleInsertStructuralFlexPreset = useCallback(
+    (preset: StructuralFlexPresetId, parentIdOverride?: string | null) => {
+      const container = buildStructuralFlexPreset(preset);
+      const targetId = parentIdOverride ?? insertTargetParentId;
+      let nextRoot = doc.root;
+      if (!targetId || !findNodeById(nextRoot, targetId)) {
+        const wrapperSec = createStudioNode("section", container.name);
+        wrapperSec.children = [container];
+        nextRoot = [...nextRoot, wrapperSec];
+      } else {
+        const targetNode = findNodeById(nextRoot, targetId);
+        const containerId =
+          targetNode && isContainerNodeType(targetNode.type)
+            ? targetNode.id
+            : findParentNode(nextRoot, targetId)?.id || null;
+        nextRoot = insertNode(nextRoot, containerId, null, container);
+      }
+      commitDoc(nextRoot);
+      setSelectedNodeId(container.id);
+      setInsertTargetParentId(container.id);
+      setLeftTab("inspector");
+      setInspectorSubTab("layout");
+      requestAnimationFrame(() => scrollNodeIntoCanvasView(container.id));
+    },
+    [commitDoc, doc.root, insertTargetParentId, scrollNodeIntoCanvasView]
+  );
 
   const handleDeleteNode = useCallback(
     (nodeId: string) => {
@@ -732,6 +766,7 @@ export function StudioBuilder({
                 onClick={() => {
                   setViewport(id);
                   setCustomWidthPx(null);
+                  setActiveCustomMaxWidthPx(null);
                 }}
                 className={cn(
                   "p-1.5 rounded cursor-pointer",
@@ -997,14 +1032,28 @@ export function StudioBuilder({
               selectedNode ? (
                 <NodeInspector
                   node={selectedNode}
+                  parentNode={findParentNode(doc.root, selectedNode.id)}
                   breadcrumb={selectedBreadcrumb}
                   viewport={viewport}
+                  activeCustomMaxWidthPx={activeCustomMaxWidthPx}
                   subTab={inspectorSubTab}
                   onChangeSubTab={setInspectorSubTab}
                   onSelectNode={(id) => handleSelectNode(id, true)}
                   onUpdateNode={(updater) =>
                     commitDoc(updateNode(doc.root, selectedNode.id, updater))
                   }
+                  onInsertPresetContainer={(preset) =>
+                    handleInsertStructuralFlexPreset(
+                      preset,
+                      isContainerNodeType(selectedNode.type)
+                        ? selectedNode.id
+                        : findParentNode(doc.root, selectedNode.id)?.id || null
+                    )
+                  }
+                  onSelectCustomBreakpointWidth={(maxW) => {
+                    setActiveCustomMaxWidthPx(maxW);
+                    setCustomWidthPx(maxW);
+                  }}
                   onCopyStyle={() => {
                     setCopiedStyle(pickStyleSnapshot(selectedNode));
                     setNotice(`Copied styles from "${selectedNode.name}".`);
@@ -1262,6 +1311,7 @@ export function StudioBuilder({
               liveContext={liveContext}
               interactive={{
                 viewport,
+                activeCustomMaxWidthPx,
                 selectedNodeId,
                 parentMap: new Map(),
                 onSelectNode: (nodeId) => handleSelectNode(nodeId, true),
@@ -1320,6 +1370,23 @@ export function StudioBuilder({
                   className="px-3.5 py-2 rounded-full border border-[#252525]/20 bg-white text-xs font-bold hover:border-[#000000] cursor-pointer"
                 >
                   + CTA Callout
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sec = createStudioNode("section", "Flexbox Showcase Section");
+                    const flexRow = buildStructuralFlexPreset("split-hero-flex");
+                    sec.children = [flexRow];
+                    commitDoc([...doc.root, sec]);
+                    setSelectedNodeId(flexRow.id);
+                    setInsertTargetParentId(flexRow.id);
+                    setLeftTab("inspector");
+                    setInspectorSubTab("layout");
+                    requestAnimationFrame(() => scrollNodeIntoCanvasView(flexRow.id));
+                  }}
+                  className="px-3.5 py-2 rounded-full border border-[#252525]/20 bg-white text-xs font-bold hover:border-[#000000] cursor-pointer"
+                >
+                  + Split Flex Hero
                 </button>
                 <button
                   type="button"

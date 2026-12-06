@@ -16,6 +16,7 @@ import { createStudioNode } from "@/lib/studio/registry";
 import {
   findNodeById,
   findNodePath,
+  findParentNode,
   makeNodeId,
   updateNode,
 } from "@/lib/studio/tree";
@@ -26,7 +27,7 @@ import type {
   BuilderComponentRecord,
   BuilderComponentVariant,
 } from "@/lib/studio/theme-types";
-import type { StudioNode } from "@/lib/studio/types";
+import type { StudioInspectorTab, StudioNode } from "@/lib/studio/types";
 
 export interface RawComponentRow {
   id: string;
@@ -84,7 +85,7 @@ export function ComponentsManagerPanel({
   const [categoryDraft, setCategoryDraft] = useState("Cards");
   const [masterNode, setMasterNode] = useState<StudioNode | null>(null);
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
-  const [subTab, setSubTab] = useState<"content" | "style" | "advanced">("style");
+  const [subTab, setSubTab] = useState<StudioInspectorTab>("style");
   const [variants, setVariants] = useState<BuilderComponentVariant[]>([]);
 
   const [saving, setSaving] = useState(false);
@@ -252,6 +253,7 @@ export function ComponentsManagerPanel({
           <div className="lg:col-span-5 bg-white rounded-2xl border border-[#252525]/15 p-4 max-h-[75vh] overflow-y-auto space-y-4">
             <NodeInspector
               node={selectedNode}
+              parentNode={findParentNode([masterNode], selectedNode.id)}
               breadcrumb={breadcrumb}
               viewport="desktop"
               subTab={subTab}

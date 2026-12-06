@@ -16,14 +16,19 @@ import {
   PackagePlus,
   Unlink,
   ExternalLink,
+  LayoutGrid,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { resolveEffectiveStyle } from "@/lib/studio/style-resolver";
 import { isContainerNodeType } from "@/lib/studio/tree";
+import { FlexLayoutControls } from "@/components/admin/studio/FlexLayoutControls";
+import type { StructuralFlexPresetId } from "@/lib/studio/layout-presets";
 import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
 import type {
   StudioAdvancedProps,
   StudioBreakpoint,
+  StudioCustomBreakpoint,
+  StudioInspectorTab,
   StudioNode,
   StudioStyleProps,
 } from "@/lib/studio/types";
@@ -46,16 +51,20 @@ const GRADIENT_PRESETS = [
 
 interface NodeInspectorProps {
   node: StudioNode;
+  parentNode?: StudioNode | null;
   breadcrumb: StudioNode[];
   viewport: StudioBreakpoint;
-  subTab: "content" | "style" | "advanced";
-  onChangeSubTab: (tab: "content" | "style" | "advanced") => void;
+  activeCustomMaxWidthPx?: number | null;
+  subTab: StudioInspectorTab;
+  onChangeSubTab: (tab: StudioInspectorTab) => void;
   onSelectNode: (nodeId: string) => void;
   onUpdateNode: (updater: (prev: StudioNode) => StudioNode) => void;
   onCopyStyle: () => void;
   onPasteStyle: () => void;
   hasCopiedStyle: boolean;
   onRequestAddChild?: () => void;
+  onInsertPresetContainer?: (preset: StructuralFlexPresetId) => void;
+  onSelectCustomBreakpointWidth?: (maxWidthPx: number | null) => void;
   onUploadFile: (file: File) => Promise<string | null>;
   componentsList?: BuilderComponentRecord[];
   onSaveAsComponent?: (node: StudioNode) => void;
@@ -68,8 +77,10 @@ interface NodeInspectorProps {
 
 export function NodeInspector({
   node,
+  parentNode = null,
   breadcrumb,
   viewport,
+  activeCustomMaxWidthPx = null,
   subTab,
   onChangeSubTab,
   onSelectNode,
@@ -78,6 +89,8 @@ export function NodeInspector({
   onPasteStyle,
   hasCopiedStyle,
   onRequestAddChild,
+  onInsertPresetContainer,
+  onSelectCustomBreakpointWidth,
   onUploadFile,
   componentsList = [],
   onSaveAsComponent,
@@ -87,9 +100,17 @@ export function NodeInspector({
   const [uploading, setUploading] = useState(false);
 
   const c = node.content || {};
-  const effectiveStyle = resolveEffectiveStyle(node, viewport);
+  const effectiveStyle = resolveEffectiveStyle(
+    node,
+    viewport,
+    activeCustomMaxWidthPx
+  );
   const breakpointOverrides =
-    viewport === "desktop"
+    activeCustomMaxWidthPx && node.responsive?.custom?.length
+      ? node.responsive.custom.find(
+          (bp) => bp.maxWidthPx === activeCustomMaxWidthPx
+        )?.styles || {}
+      : viewport === "desktop"
       ? node.styles
       : node.responsive?.[viewport] || {};
   const adv: StudioAdvancedProps = node.advanced || {};
@@ -102,38 +123,110 @@ export function NodeInspector({
     }));
   };
 
-  const setStyleProp = <K extends keyof StudioStyleProps>(
-    key: K,
-    value: StudioStyleProps[K]
+  const applyStyleUpdates = (
+    updates: Partial<StudioStyleProps>,
+    extraResponsive?: {
+      tablet?: Partial<StudioStyleProps>;
+      mobile?: Partial<StudioStyleProps>;
+    }
   ) => {
     if (node.locked) return;
     onUpdateNode((prev) => {
+      if (activeCustomMaxWidthPx && prev.responsive?.custom?.length) {
+        return {
+          ...prev,
+          responsive: {
+            ...(prev.responsive || {}),
+            custom: prev.responsive.custom.map((bp) =>
+              bp.maxWidthPx === activeCustomMaxWidthPx
+                ? { ...bp, styles: { ...(bp.styles || {}), ...updates } }
+                : bp
+            ),
+          },
+        };
+      }
+
       if (viewport === "desktop") {
         return {
           ...prev,
-          styles: { ...(prev.styles || {}), [key]: value },
+          styles: { ...(prev.styles || {}), ...updates },
+          ...(extraResponsive
+            ? {
+                responsive: {
+                  ...(prev.responsive || {}),
+                  ...(extraResponsive.tablet
+                    ? {
+                        tablet: {
+                          ...(prev.responsive?.tablet || {}),
+                          ...extraResponsive.tablet,
+                        },
+                      }
+                    : {}),
+                  ...(extraResponsive.mobile
+                    ? {
+                        mobile: {
+                          ...(prev.responsive?.mobile || {}),
+                          ...extraResponsive.mobile,
+                        },
+                      }
+                    : {}),
+                },
+              }
+            : {}),
         };
       }
+
       return {
         ...prev,
         responsive: {
           ...(prev.responsive || {}),
           [viewport]: {
             ...(prev.responsive?.[viewport] || {}),
-            [key]: value,
+            ...updates,
           },
         },
       };
     });
   };
 
+  const setStyleProp = <K extends keyof StudioStyleProps>(
+    key: K,
+    value: StudioStyleProps[K]
+  ) => {
+    applyStyleUpdates({ [key]: value } as Partial<StudioStyleProps>);
+  };
+
   const resetResponsiveOverrides = () => {
-    if (node.locked || viewport === "desktop") return;
+    if (node.locked) return;
+    if (activeCustomMaxWidthPx) {
+      onUpdateNode((prev) => ({
+        ...prev,
+        responsive: {
+          ...(prev.responsive || {}),
+          custom: (prev.responsive?.custom || []).map((bp) =>
+            bp.maxWidthPx === activeCustomMaxWidthPx ? { ...bp, styles: {} } : bp
+          ),
+        },
+      }));
+      return;
+    }
+    if (viewport === "desktop") return;
     onUpdateNode((prev) => ({
       ...prev,
       responsive: {
         ...(prev.responsive || {}),
         [viewport]: {},
+      },
+    }));
+  };
+
+  const updateCustomBreakpoints = (custom: StudioCustomBreakpoint[]) => {
+    if (node.locked) return;
+    onUpdateNode((prev) => ({
+      ...prev,
+      responsive: {
+        ...(prev.responsive || {}),
+        custom,
       },
     }));
   };
@@ -236,15 +329,15 @@ export function NodeInspector({
         </div>
       ) : null}
 
-      {/* Content / Style / Advanced Tabs */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F7F5EF] border border-[#252525]/10">
-        {(["content", "style", "advanced"] as const).map((t) => (
+      {/* Content / Layout / Style / Advanced Tabs */}
+      <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#F7F5EF] border border-[#252525]/10">
+        {(["content", "layout", "style", "advanced"] as const).map((t) => (
           <button
             key={t}
             type="button"
             onClick={() => onChangeSubTab(t)}
             className={cn(
-              "py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors",
+              "py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors",
               subTab === t
                 ? "bg-[#000000] text-[#D5F36A]"
                 : "text-[#252525]/70 hover:text-[#000000]"
@@ -258,6 +351,19 @@ export function NodeInspector({
       {/* CONTENT TAB */}
       {subTab === "content" ? (
         <div className="space-y-3.5">
+          {isContainerNodeType(node.type) ? (
+            <button
+              type="button"
+              onClick={() => onChangeSubTab("layout")}
+              className="w-full py-2 px-3 rounded-xl border border-[#252525]/20 bg-[#F7F5EF] text-[#000000] text-xs font-bold inline-flex items-center justify-between hover:border-[#000000] transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Container Settings → Layout (Flexbox)</span>
+              </span>
+              <span className="text-[10px] opacity-70">Open →</span>
+            </button>
+          ) : null}
           {isContainerNodeType(node.type) && onRequestAddChild && !node.locked ? (
             <button
               type="button"
@@ -1024,6 +1130,24 @@ export function NodeInspector({
         </div>
       ) : null}
 
+      {/* LAYOUT TAB (Flexbox Container & Flex Item System) */}
+      {subTab === "layout" ? (
+        <FlexLayoutControls
+          node={node}
+          parentNode={parentNode}
+          viewport={viewport}
+          activeCustomMaxWidthPx={activeCustomMaxWidthPx}
+          effectiveStyle={effectiveStyle}
+          onSetStyleProp={setStyleProp}
+          onBatchStyleUpdate={applyStyleUpdates}
+          onSetContentField={setContentField}
+          onInsertPresetContainer={onInsertPresetContainer}
+          onResetViewportOverrides={resetResponsiveOverrides}
+          onUpdateCustomBreakpoints={updateCustomBreakpoints}
+          onSelectCustomBreakpointWidth={onSelectCustomBreakpointWidth}
+        />
+      ) : null}
+
       {/* STYLE TAB (Unified & Responsive-Aware) */}
       {subTab === "style" ? (
         <div className="space-y-4">
@@ -1149,8 +1273,8 @@ export function NodeInspector({
               </div>
               <div>
                 <label className={labelCls}>Align</label>
-                <div className="grid grid-cols-3 gap-1">
-                  {(["left", "center", "right"] as const).map((a) => (
+                <div className="grid grid-cols-4 gap-1">
+                  {(["left", "center", "right", "justify"] as const).map((a) => (
                     <button
                       key={a}
                       type="button"

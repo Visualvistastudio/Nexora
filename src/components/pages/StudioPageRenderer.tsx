@@ -34,7 +34,10 @@ import type { ElementorLiveContext } from "@/components/pages/ElementorPageRende
 import {
   buildLiveVisibilityClasses,
   buildNodeCssProperties,
+  buildNodeResponsiveCssRules,
+  buildSectionInnerCssProperties,
   isHiddenAtViewport,
+  pickFlexItemCss,
   resolveEffectiveStyle,
   scopeCustomCss,
 } from "@/lib/studio/style-resolver";
@@ -58,6 +61,7 @@ export interface StudioDragPayload {
 
 export interface StudioEditorInteractiveProps {
   viewport: StudioBreakpoint;
+  activeCustomMaxWidthPx?: number | null;
   selectedNodeId: string | null;
   parentMap: Map<string, string | null>;
   onSelectNode: (nodeId: string) => void;
@@ -207,7 +211,11 @@ function FaqAccordionBlock({
   );
 }
 
-function collectScopedCss(nodes: StudioNode[], pageCss?: string): string {
+function collectScopedCss(
+  nodes: StudioNode[],
+  pageCss?: string,
+  includeResponsiveMedia = true
+): string {
   const parts: string[] = [];
   if (pageCss?.trim()) {
     parts.push(
@@ -221,6 +229,10 @@ function collectScopedCss(nodes: StudioNode[], pageCss?: string): string {
     for (const node of list) {
       const scoped = scopeCustomCss(node.id, node.advanced?.customCss);
       if (scoped) parts.push(scoped);
+      if (includeResponsiveMedia) {
+        const mediaRules = buildNodeResponsiveCssRules(node);
+        if (mediaRules.length > 0) parts.push(...mediaRules);
+      }
       if (node.children?.length) walk(node.children);
     }
   };
@@ -279,6 +291,8 @@ function StudioLeafWidget({
       ? "text-center"
       : effectiveStyle.textAlign === "right"
       ? "text-right"
+      : effectiveStyle.textAlign === "justify"
+      ? "text-justify"
       : "text-left";
 
   const [editingField, setEditingField] = useState<string | null>(null);
@@ -470,6 +484,11 @@ function StudioLeafWidget({
 
       const href = String(c.href || "/start-a-project");
       const openInNewTab = Boolean(c.openInNewTab);
+      const isFullWidth = Boolean(c.fullWidth);
+      const iconPos = String(c.iconPosition || "right") as
+        | "left"
+        | "right"
+        | "none";
       const customButtonInline: React.CSSProperties = {};
       if (effectiveStyle.backgroundColor) {
         customButtonInline.backgroundColor = effectiveStyle.backgroundColor;
@@ -480,12 +499,23 @@ function StudioLeafWidget({
       if (effectiveStyle.borderRadius) {
         customButtonInline.borderRadius = effectiveStyle.borderRadius;
       }
+      if (effectiveStyle.widgetGap) {
+        customButtonInline.gap = effectiveStyle.widgetGap;
+      }
+      if (effectiveStyle.widgetInternalAlign) {
+        customButtonInline.justifyContent = effectiveStyle.widgetInternalAlign;
+      }
+
+      const iconNode =
+        iconPos === "none" ? null : <ArrowUpRight className="w-4 h-4 shrink-0" />;
 
       const inner = (
         <span
           style={customButtonInline}
           className={cn(
-            "inline-flex items-center gap-2 px-6 py-3.5 rounded-full text-sm font-bold transition-all",
+            "items-center justify-center gap-2 px-6 py-3.5 rounded-full text-sm font-bold transition-all",
+            isFullWidth ? "flex w-full" : "inline-flex",
+            iconPos === "left" ? "flex-row-reverse" : "flex-row",
             btnStyles[variant] || btnStyles.lime
           )}
           onDoubleClick={(e) => {
@@ -495,7 +525,7 @@ function StudioLeafWidget({
           }}
         >
           <span>{renderEditableSpan("label", String(c.label || "Learn More"))}</span>
-          <ArrowUpRight className="w-4 h-4" />
+          {iconNode}
         </span>
       );
 
@@ -504,7 +534,14 @@ function StudioLeafWidget({
       delete wrapperCss.color;
 
       return (
-        <div className={cn("flex", justifyClass)} style={wrapperCss}>
+        <div
+          className={cn(
+            "flex",
+            isFullWidth ? "w-full" : "",
+            justifyClass
+          )}
+          style={wrapperCss}
+        >
           {isEditor ? (
             inner
           ) : openInNewTab ? (
@@ -512,12 +549,15 @@ function StudioLeafWidget({
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-block"
+              className={isFullWidth ? "block w-full" : "inline-block"}
             >
               {inner}
             </a>
           ) : (
-            <Link href={href} className="inline-block">
+            <Link
+              href={href}
+              className={isFullWidth ? "block w-full" : "inline-block"}
+            >
               {inner}
             </Link>
           )}
@@ -529,34 +569,61 @@ function StudioLeafWidget({
       const url = String(c.url || "");
       const alt = String(c.alt || "Visual graphic");
       const caption = String(c.caption || "").trim();
-      const aspectClass =
-        c.aspect === "4:3"
-          ? "aspect-[4/3]"
-          : c.aspect === "1:1"
-          ? "aspect-square"
-          : c.aspect === "auto"
-          ? ""
-          : "aspect-video";
+      const aspectClass = effectiveStyle.height
+        ? ""
+        : c.aspect === "4:3"
+        ? "aspect-[4/3]"
+        : c.aspect === "1:1"
+        ? "aspect-square"
+        : c.aspect === "auto"
+        ? ""
+        : "aspect-video";
+      const activeFit = String(effectiveStyle.objectFit || c.objectFit || "cover");
       const fit =
-        c.objectFit === "contain" ? "object-contain" : "object-cover";
+        activeFit === "contain"
+          ? "object-contain"
+          : activeFit === "fill"
+          ? "object-fill"
+          : activeFit === "scale-down"
+          ? "object-scale-down"
+          : activeFit === "none"
+          ? "object-none"
+          : "object-cover";
+      const objPos = effectiveStyle.objectPosition || String(c.objectPosition || "center");
+      const figFlexJustify =
+        effectiveStyle.textAlign === "center"
+          ? "items-center"
+          : effectiveStyle.textAlign === "right"
+          ? "items-end"
+          : "items-start";
 
       return (
-        <figure className={cn(alignClass)} style={css}>
+        <figure
+          className={cn("flex flex-col", figFlexJustify, alignClass)}
+          style={css}
+        >
           {url ? (
             <div
               className={cn(
-                "overflow-hidden border",
+                "overflow-hidden border w-full flex",
+                effectiveStyle.verticalAlign === "center"
+                  ? "items-center"
+                  : effectiveStyle.verticalAlign === "flex-end"
+                  ? "items-end"
+                  : "items-start",
                 isDarkContext ? "border-white/15" : "border-[#252525]/15",
                 aspectClass
               )}
               style={{
                 borderRadius: effectiveStyle.borderRadius || "16px",
+                height: effectiveStyle.height || undefined,
               }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={url}
                 alt={alt}
+                style={{ objectPosition: objPos }}
                 className={cn(
                   "w-full h-full",
                   fit,
@@ -617,22 +684,49 @@ function StudioLeafWidget({
     case "icon-box": {
       const iconKey = String(c.icon || "sparkles") as keyof typeof ICONS;
       const Icon = ICONS[iconKey] || Sparkles;
+      const layoutDir =
+        effectiveStyle.widgetLayoutDirection ||
+        (c.iconPosition === "bottom"
+          ? "column-reverse"
+          : c.iconPosition === "left"
+          ? "row"
+          : c.iconPosition === "right"
+          ? "row-reverse"
+          : "column");
+      const iconAlign =
+        effectiveStyle.widgetInternalAlign ||
+        (effectiveStyle.textAlign === "center"
+          ? "center"
+          : effectiveStyle.textAlign === "right"
+          ? "flex-end"
+          : "flex-start");
+      const iconTextGap = effectiveStyle.widgetGap || "12px";
+
       return (
         <div
           className={cn(
-            "rounded-2xl border p-6 space-y-3",
+            "rounded-2xl border p-6 flex",
             !effectiveStyle.backgroundColor &&
               (isDarkContext
                 ? "border-white/15 bg-white/[0.04]"
                 : "border-[#252525]/15 bg-[#F7F5EF]"),
             alignClass
           )}
-          style={css}
+          style={{
+            flexDirection: layoutDir,
+            alignItems:
+              layoutDir === "row" || layoutDir === "row-reverse"
+                ? iconAlign === "stretch"
+                  ? "flex-start"
+                  : iconAlign
+                : iconAlign,
+            gap: iconTextGap,
+            ...css,
+          }}
         >
           <div
             className={cn(
-              "w-10 h-10 rounded-full flex items-center justify-center",
-              effectiveStyle.textAlign === "center" ? "mx-auto" : "",
+              "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
               isDarkContext
                 ? "bg-[#D5F36A] text-[#000000]"
                 : "bg-[#000000] text-[#D5F36A]"
@@ -640,24 +734,26 @@ function StudioLeafWidget({
           >
             <Icon className="w-5 h-5" />
           </div>
-          <h3
-            className={cn(
-              "font-display text-lg font-bold",
-              !effectiveStyle.textColor &&
-                (isDarkContext ? "text-white" : "text-[#000000]")
-            )}
-          >
-            {String(c.title || "Feature Title")}
-          </h3>
-          <p
-            className={cn(
-              "text-sm leading-relaxed",
-              !effectiveStyle.textColor &&
-                (isDarkContext ? "text-white/75" : "text-[#252525]/75")
-            )}
-          >
-            {String(c.description || "")}
-          </p>
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <h3
+              className={cn(
+                "font-display text-lg font-bold",
+                !effectiveStyle.textColor &&
+                  (isDarkContext ? "text-white" : "text-[#000000]")
+              )}
+            >
+              {String(c.title || "Feature Title")}
+            </h3>
+            <p
+              className={cn(
+                "text-sm leading-relaxed",
+                !effectiveStyle.textColor &&
+                  (isDarkContext ? "text-white/75" : "text-[#252525]/75")
+              )}
+            >
+              {String(c.description || "")}
+            </p>
+          </div>
         </div>
       );
     }
@@ -874,7 +970,13 @@ function StudioLeafWidget({
     case "enquiry-form": {
       if (isEditor) {
         return (
-          <div className="rounded-3xl border border-[#252525]/20 bg-white text-[#252525] p-6 sm:p-8 space-y-4">
+          <div
+            style={css}
+            className={cn(
+              "rounded-3xl border border-[#252525]/20 bg-white text-[#252525] p-6 sm:p-8 space-y-4",
+              alignClass
+            )}
+          >
             <div className="flex items-center gap-3">
               <span className="w-10 h-10 rounded-full bg-[#000000] text-[#D5F36A] flex items-center justify-center">
                 <MailCheck className="w-5 h-5" />
@@ -912,7 +1014,13 @@ function StudioLeafWidget({
         );
       }
       return (
-        <div className="rounded-3xl border border-[#252525]/15 bg-white text-[#252525] p-6 sm:p-10">
+        <div
+          style={css}
+          className={cn(
+            "rounded-3xl border border-[#252525]/15 bg-white text-[#252525] p-6 sm:p-10",
+            alignClass
+          )}
+        >
           <Suspense
             fallback={
               <div className="py-10 text-center text-sm">Loading project brief...</div>
@@ -1122,12 +1230,14 @@ function MotionEntranceWrapper({
   entrance,
   durationMs,
   delayMs,
+  outerStyle,
   isEditor,
 }: {
   children: React.ReactNode;
   entrance?: StudioStyleProps["entranceAnimation"];
   durationMs?: number;
   delayMs?: number;
+  outerStyle?: React.CSSProperties;
   isEditor: boolean;
 }) {
   const prefersReduced = useReducedMotion();
@@ -1149,6 +1259,8 @@ function MotionEntranceWrapper({
 
   return (
     <motion.div
+      style={outerStyle}
+      className="min-w-0"
       initial={initial}
       whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.08 }}
@@ -1172,7 +1284,11 @@ function StudioNodeView({
 }) {
   const isEditor = Boolean(interactive);
   const viewport: StudioBreakpoint = interactive?.viewport || "desktop";
-  const effectiveStyle = resolveEffectiveStyle(node, viewport);
+  const effectiveStyle = resolveEffectiveStyle(
+    node,
+    viewport,
+    interactive?.activeCustomMaxWidthPx
+  );
   const isSelected = interactive?.selectedNodeId === node.id;
   const hiddenAtCurrentVp = isHiddenAtViewport(node, viewport);
   const [dropActive, setDropActive] = useState(false);
@@ -1206,6 +1322,30 @@ function StudioNodeView({
   const safeAttrs = sanitizeSafeAttributes(node.advanced?.attributes);
   const isContainer = isContainerNodeType(node.type);
 
+  const flexBadgeText =
+    isContainer && effectiveStyle.display !== "grid"
+      ? (() => {
+          const dir = effectiveStyle.flexDirection || "column";
+          const arrow =
+            dir === "row"
+              ? "ROW →"
+              : dir === "row-reverse"
+              ? "ROW ←"
+              : dir === "column-reverse"
+              ? "COL ↑"
+              : "COL ↓";
+          const gapLabel =
+            effectiveStyle.rowGapCss || effectiveStyle.columnGapCss
+              ? ` · ${effectiveStyle.rowGapCss || "0"}/${effectiveStyle.columnGapCss || "0"}`
+              : effectiveStyle.gapCss
+              ? ` · ${effectiveStyle.gapCss}`
+              : typeof effectiveStyle.gap === "number"
+              ? ` · ${effectiveStyle.gap}px`
+              : "";
+          return `${arrow}${gapLabel} (${node.children.length})`;
+        })()
+      : null;
+
   const selectionToolbar =
     isEditor && isSelected ? (
       <div
@@ -1214,6 +1354,21 @@ function StudioNodeView({
       >
         {node.locked ? <Lock className="w-2.5 h-2.5" /> : <GripVertical className="w-2.5 h-2.5 cursor-grab" />}
         <span className="max-w-[130px] truncate">{node.name}</span>
+        {flexBadgeText ? (
+          <span className="px-1.5 py-0.2 rounded bg-black/15 text-[9px] font-extrabold tracking-tight">
+            {flexBadgeText}
+          </span>
+        ) : null}
+        {isContainer && !node.locked ? (
+          <button
+            type="button"
+            title="Add child inside container"
+            onClick={() => interactive.onRequestAddInContainer(node.id)}
+            className="p-0.5 hover:bg-black/15 rounded cursor-pointer"
+          >
+            <Plus className="w-2.5 h-2.5" />
+          </button>
+        ) : null}
         {interactive.parentMap.get(node.id) ? (
           <button
             type="button"
@@ -1321,6 +1476,10 @@ function StudioNodeView({
       secCss.color = nodeDarkContext ? "#FFFFFF" : "#252525";
     }
 
+    const secInnerCss = buildSectionInnerCssProperties(effectiveStyle);
+    const hasCustomSectionLayout =
+      effectiveStyle.display === "flex" || effectiveStyle.display === "grid";
+
     return (
       <section
         id={node.advanced?.cssId || undefined}
@@ -1359,12 +1518,23 @@ function StudioNodeView({
         )}
       >
         {selectionToolbar}
+        {isEditor && dropActive ? (
+          <div className="pointer-events-none absolute inset-x-4 top-2 z-30 text-center">
+            <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#3B82F6] text-white text-[10px] font-bold shadow">
+              Drop inside {node.name}
+            </span>
+          </div>
+        ) : null}
         {isEditor && hiddenAtCurrentVp ? (
           <span className="absolute top-2 right-2 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/75 text-white text-[10px]">
             <EyeOff className="w-3 h-3" /> Hidden
           </span>
         ) : null}
-        <div className={cn(maxWCls, "space-y-5")}>
+        <div
+          data-studio-node-inner={node.id}
+          style={secInnerCss}
+          className={cn(maxWCls, !hasCustomSectionLayout && "space-y-5")}
+        >
           {node.children.length === 0 && isEditor ? (
             <button
               type="button"
@@ -1398,7 +1568,7 @@ function StudioNodeView({
     const css = buildNodeCssProperties(effectiveStyle);
     let containerClasses = "";
 
-    if (node.type === "grid") {
+    if (node.type === "grid" && effectiveStyle.display !== "flex") {
       const cols = Math.max(
         1,
         Math.min(4, Number(effectiveStyle.gridColumns || node.content?.columns || 2))
@@ -1424,11 +1594,23 @@ function StudioNodeView({
       }
       delete css.gridTemplateColumns;
       delete css.display;
-    } else {
+    } else if (effectiveStyle.display !== "block" && effectiveStyle.display !== "grid") {
       if (!css.display) css.display = "flex";
       if (!css.flexDirection) css.flexDirection = "column";
-      if (css.gap === undefined) css.gap = node.type === "card" ? "10px" : "14px";
+      if (
+        css.gap === undefined &&
+        css.rowGap === undefined &&
+        css.columnGap === undefined
+      ) {
+        css.gap = node.type === "card" ? "10px" : "14px";
+      }
     }
+
+    if (node.type === "card" && Boolean(node.content?.equalHeight) && !css.height) {
+      css.height = "100%";
+    }
+
+    const outerFlexCss = pickFlexItemCss(css);
 
     const cardDefaultStyle =
       node.type === "card"
@@ -1477,6 +1659,7 @@ function StudioNodeView({
         entrance={effectiveStyle.entranceAnimation}
         durationMs={effectiveStyle.animationDurationMs}
         delayMs={effectiveStyle.animationDelayMs}
+        outerStyle={outerFlexCss}
         isEditor={isEditor}
       >
         <div
@@ -1518,6 +1701,11 @@ function StudioNodeView({
           )}
         >
           {selectionToolbar}
+          {isEditor && dropActive ? (
+            <div className="pointer-events-none absolute top-1.5 right-1.5 z-30 px-2 py-0.5 rounded bg-[#3B82F6] text-white text-[9px] font-bold shadow">
+              Drop in {node.name}
+            </div>
+          ) : null}
           {!isEditor && cardLinkUrl ? (
             <Link href={cardLinkUrl} className="contents">
               {bodyContent}
@@ -1543,11 +1731,16 @@ function StudioNodeView({
     isEditor && hiddenAtCurrentVp && "opacity-40"
   );
 
+  const leafOuterFlexCss = pickFlexItemCss(
+    buildNodeCssProperties(effectiveStyle)
+  );
+
   return (
     <MotionEntranceWrapper
       entrance={effectiveStyle.entranceAnimation}
       durationMs={effectiveStyle.animationDurationMs}
       delayMs={effectiveStyle.animationDelayMs}
+      outerStyle={leafOuterFlexCss}
       isEditor={isEditor}
     >
       <div
@@ -1601,8 +1794,8 @@ export function StudioPageRenderer({
   const rootNodes = document?.root || [];
 
   const scopedCss = useMemo(
-    () => collectScopedCss(rootNodes, document?.pageSettings?.pageCss),
-    [rootNodes, document?.pageSettings?.pageCss]
+    () => collectScopedCss(rootNodes, document?.pageSettings?.pageCss, !isEditor),
+    [rootNodes, document?.pageSettings?.pageCss, isEditor]
   );
 
   const enrichedInteractive = useMemo(() => {

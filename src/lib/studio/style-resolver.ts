@@ -33,21 +33,93 @@ const SHADOW_TOKENS: Record<string, string> = {
   glow: "0 0 0 1px rgba(213, 243, 106, 0.45), 0 16px 40px rgba(213, 243, 106, 0.22)",
 };
 
-/** Merges desktop styles with responsive tablet/mobile overrides without mutation. */
-export function resolveEffectiveStyle(
-  node: StudioNode,
-  viewport: StudioBreakpoint
-): StudioStyleProps {
-  const base = node.styles || {};
-  if (viewport === "desktop") return base;
-  if (viewport === "tablet") {
-    return { ...base, ...(node.responsive?.tablet || {}) };
+export interface StudioLayoutWarning {
+  id: string;
+  severity: "info" | "warning";
+  message: string;
+}
+
+/** Parses a CSS length like "24px", "1.5rem", "50%" into numeric value and unit. */
+export function parseCssLength(
+  raw: string | number | undefined,
+  fallbackUnit = "px"
+): { num: string; unit: string } {
+  if (raw === undefined || raw === null || raw === "") {
+    return { num: "", unit: fallbackUnit };
+  }
+  if (typeof raw === "number") {
+    return { num: String(raw), unit: "px" };
+  }
+  const str = String(raw).trim();
+  const match = str.match(/^(-?\d*\.?\d+)\s*(px|rem|em|%|vw|vh|ch|svh|dvh)?$/i);
+  if (!match) {
+    return { num: str, unit: fallbackUnit };
   }
   return {
-    ...base,
-    ...(node.responsive?.tablet || {}),
-    ...(node.responsive?.mobile || {}),
+    num: match[1],
+    unit: (match[2] || fallbackUnit).toLowerCase(),
   };
+}
+
+export function formatCssLength(num: string, unit: string): string | undefined {
+  const clean = num.trim();
+  if (!clean) return undefined;
+  if (/^-?\d*\.?\d+$/.test(clean)) {
+    return `${clean}${unit}`;
+  }
+  return clean;
+}
+
+/** Merges desktop styles with responsive tablet/mobile/custom overrides without mutation. */
+export function resolveEffectiveStyle(
+  node: StudioNode,
+  viewport: StudioBreakpoint,
+  activeCustomMaxWidthPx?: number | null
+): StudioStyleProps {
+  const base = node.styles || {};
+  let merged: StudioStyleProps = { ...base };
+
+  if (viewport === "tablet") {
+    merged = { ...merged, ...(node.responsive?.tablet || {}) };
+  } else if (viewport === "mobile") {
+    merged = {
+      ...merged,
+      ...(node.responsive?.tablet || {}),
+      ...(node.responsive?.mobile || {}),
+    };
+  }
+
+  if (
+    typeof activeCustomMaxWidthPx === "number" &&
+    activeCustomMaxWidthPx > 0 &&
+    node.responsive?.custom?.length
+  ) {
+    const matching = [...node.responsive.custom]
+      .filter((bp) => bp.maxWidthPx >= activeCustomMaxWidthPx)
+      .sort((a, b) => b.maxWidthPx - a.maxWidthPx);
+    for (const bp of matching) {
+      merged = { ...merged, ...(bp.styles || {}) };
+    }
+  }
+
+  return merged;
+}
+
+/** Returns true when a specific style key has a responsive override at the given breakpoint. */
+export function hasResponsiveOverride(
+  node: StudioNode,
+  viewport: StudioBreakpoint,
+  key: keyof StudioStyleProps,
+  activeCustomMaxWidthPx?: number | null
+): boolean {
+  if (activeCustomMaxWidthPx && node.responsive?.custom?.length) {
+    const bp = node.responsive.custom.find(
+      (item) => item.maxWidthPx === activeCustomMaxWidthPx
+    );
+    return bp?.styles?.[key] !== undefined;
+  }
+  if (viewport === "desktop") return false;
+  return node.responsive?.[viewport]?.[key] !== undefined;
 }
 
 /** Determines whether an element should be hidden in the specified viewport. */
@@ -76,6 +148,57 @@ export function buildLiveVisibilityClasses(node: StudioNode): string {
   ].join(" ");
 }
 
+function applyGapCss(css: React.CSSProperties, style: StudioStyleProps) {
+  const rowGap = style.rowGapCss?.trim();
+  const colGap = style.columnGapCss?.trim();
+  const unifiedGap = style.gapCss?.trim();
+
+  if (rowGap || colGap) {
+    if (rowGap) css.rowGap = rowGap;
+    if (colGap) css.columnGap = colGap;
+    return;
+  }
+  if (unifiedGap) {
+    css.gap = unifiedGap;
+    return;
+  }
+  if (typeof style.gap === "number") {
+    css.gap = `${style.gap}px`;
+  }
+}
+
+/** Extracts flex-container CSS for the inner wrapper of a top-level Section node. */
+export function buildSectionInnerCssProperties(
+  style: StudioStyleProps
+): React.CSSProperties {
+  const css: React.CSSProperties = {};
+  if (style.display === "flex") {
+    css.display = "flex";
+    css.flexDirection = style.flexDirection || "column";
+    if (style.justifyContent) css.justifyContent = style.justifyContent;
+    if (style.alignItems) css.alignItems = style.alignItems;
+    if (style.alignContent && style.alignContent !== "normal") {
+      css.alignContent = style.alignContent;
+    }
+    if (style.flexWrap) css.flexWrap = style.flexWrap;
+    applyGapCss(css, style);
+  } else if (style.display === "grid" && style.gridColumns) {
+    css.display = "grid";
+    css.gridTemplateColumns = `repeat(${Math.max(1, style.gridColumns)}, minmax(0, 1fr))`;
+    applyGapCss(css, style);
+  }
+
+  if (style.contentWidthMode === "full") {
+    css.maxWidth = "100%";
+  } else if (style.contentWidthMode === "custom" && style.boxedMaxWidth?.trim()) {
+    css.maxWidth = style.boxedMaxWidth.trim();
+  } else if (style.contentWidthMode === "boxed") {
+    css.maxWidth = style.boxedMaxWidth?.trim() || "1280px";
+  }
+
+  return css;
+}
+
 /** Translates node visual styles for the requested viewport into clean CSSProperties. */
 export function buildNodeCssProperties(
   style: StudioStyleProps,
@@ -101,6 +224,7 @@ export function buildNodeCssProperties(
   if (style.letterSpacing) css.letterSpacing = style.letterSpacing;
   if (style.textAlign) css.textAlign = style.textAlign;
   if (style.textTransform) css.textTransform = style.textTransform;
+  if (style.direction) css.direction = style.direction;
 
   if (style.gradientText?.trim()) {
     css.backgroundImage = style.gradientText.trim();
@@ -143,26 +267,50 @@ export function buildNodeCssProperties(
     css.mixBlendMode = style.blendMode;
   }
 
-  // Layout
-  if (style.display && !options?.isSectionRoot) {
-    css.display = style.display;
-    if (style.display === "flex") {
-      css.flexDirection = style.flexDirection || "column";
-      if (style.justifyContent) css.justifyContent = style.justifyContent;
-      if (style.alignItems) css.alignItems = style.alignItems;
-      if (style.flexWrap) css.flexWrap = style.flexWrap;
+  // Container Layout (non-section containers apply flex directly; sections apply on inner wrapper)
+  if (!options?.isSectionRoot) {
+    if (style.display) {
+      css.display = style.display;
+      if (style.display === "flex") {
+        css.flexDirection = style.flexDirection || "column";
+        if (style.justifyContent) css.justifyContent = style.justifyContent;
+        if (style.alignItems) css.alignItems = style.alignItems;
+        if (style.alignContent && style.alignContent !== "normal") {
+          css.alignContent = style.alignContent;
+        }
+        if (style.flexWrap) css.flexWrap = style.flexWrap;
+      }
+      if (style.display === "grid" && style.gridColumns) {
+        css.gridTemplateColumns = `repeat(${Math.max(1, style.gridColumns)}, minmax(0, 1fr))`;
+      }
     }
-    if (style.display === "grid" && style.gridColumns) {
-      css.gridTemplateColumns = `repeat(${Math.max(1, style.gridColumns)}, minmax(0, 1fr))`;
-    }
+    applyGapCss(css, style);
   }
-  if (typeof style.gap === "number") css.gap = `${style.gap}px`;
+
+  // Dimensions
   if (style.width?.trim()) css.width = style.width.trim();
+  if (style.height?.trim()) css.height = style.height.trim();
+  if (style.minWidth?.trim()) css.minWidth = style.minWidth.trim();
   if (style.maxWidth?.trim()) css.maxWidth = style.maxWidth.trim();
   if (style.minHeight?.trim()) css.minHeight = style.minHeight.trim();
+  if (style.maxHeight?.trim()) css.maxHeight = style.maxHeight.trim();
   if (style.overflow) css.overflow = style.overflow;
   if (style.position) css.position = style.position;
   if (typeof style.zIndex === "number") css.zIndex = style.zIndex;
+
+  // Flex Child Item Props
+  if (typeof style.flexGrow === "number") css.flexGrow = style.flexGrow;
+  if (typeof style.flexShrink === "number") css.flexShrink = style.flexShrink;
+  if (style.flexBasis?.trim()) css.flexBasis = style.flexBasis.trim();
+  if (style.alignSelf) css.alignSelf = style.alignSelf;
+  if (typeof style.order === "number") css.order = style.order;
+
+  // Vertical content alignment helper for leaf/box blocks when flex-centered inside frame
+  if (!options?.isSectionRoot && !style.display && style.verticalAlign) {
+    css.display = "flex";
+    css.flexDirection = "column";
+    css.justifyContent = style.verticalAlign;
+  }
 
   // Spacing
   if (typeof style.paddingTop === "number") css.paddingTop = `${style.paddingTop}px`;
@@ -201,7 +349,170 @@ export function buildNodeCssProperties(
   return css;
 }
 
-/** Sanitizes user CSS strings against legacy script/expression vectors and scopes to `[data-node-id]`. */
+/** Splits flex-item outer placement styles so animated motion wrappers remain authentic flex items. */
+export function pickFlexItemCss(css: React.CSSProperties): React.CSSProperties {
+  const out: React.CSSProperties = {};
+  if (css.flexGrow !== undefined) out.flexGrow = css.flexGrow;
+  if (css.flexShrink !== undefined) out.flexShrink = css.flexShrink;
+  if (css.flexBasis !== undefined) out.flexBasis = css.flexBasis;
+  if (css.alignSelf !== undefined) out.alignSelf = css.alignSelf;
+  if (css.order !== undefined) out.order = css.order;
+  return out;
+}
+
+function camelToKebab(key: string): string {
+  return key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+}
+
+function cssPropsToImportantBlock(
+  selector: string,
+  props: React.CSSProperties
+): string {
+  const entries = Object.entries(props).filter(
+    ([, val]) => val !== undefined && val !== "" && val !== null
+  );
+  if (entries.length === 0) return "";
+  const decls = entries
+    .map(([k, v]) => `${camelToKebab(k)}: ${v} !important;`)
+    .join(" ");
+  return `${selector} { ${decls} }`;
+}
+
+/**
+ * Generates live CSS @media rules for Tablet (<=1024px), Mobile (<=767px), and Custom Breakpoints
+ * so published pages mirror Studio Builder's responsive Flexbox preview faithfully.
+ */
+export function buildNodeResponsiveCssRules(node: StudioNode): string[] {
+  const rules: string[] = [];
+  const safeId = node.id.replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!safeId) return rules;
+
+  const nodeSelector = `[data-studio-node="${node.id}"]`;
+  const innerSelector = `[data-studio-node-inner="${node.id}"]`;
+  const isSection = node.type === "section";
+
+  const emitBreakpoint = (
+    maxWidthPx: number,
+    overrideStyles: Partial<StudioStyleProps> | undefined,
+    mergedForSection: StudioStyleProps
+  ) => {
+    if (!overrideStyles || Object.keys(overrideStyles).length === 0) return;
+    const nodeCss = buildNodeCssProperties(overrideStyles, {
+      isSectionRoot: isSection,
+    });
+    const innerCss = isSection
+      ? buildSectionInnerCssProperties(
+          overrideStyles.display ||
+            overrideStyles.flexDirection ||
+            overrideStyles.justifyContent ||
+            overrideStyles.alignItems ||
+            overrideStyles.alignContent ||
+            overrideStyles.flexWrap ||
+            overrideStyles.gap !== undefined ||
+            overrideStyles.gapCss ||
+            overrideStyles.rowGapCss ||
+            overrideStyles.columnGapCss ||
+            overrideStyles.contentWidthMode
+            ? {
+                ...mergedForSection,
+                ...overrideStyles,
+                display:
+                  overrideStyles.display || mergedForSection.display || "flex",
+              }
+            : overrideStyles
+        )
+      : null;
+
+    const blocks: string[] = [];
+    const nodeBlock = cssPropsToImportantBlock(nodeSelector, nodeCss);
+    if (nodeBlock) blocks.push(nodeBlock);
+    if (innerCss) {
+      const innerBlock = cssPropsToImportantBlock(innerSelector, innerCss);
+      if (innerBlock) blocks.push(innerBlock);
+    }
+
+    if (blocks.length > 0) {
+      rules.push(`@media (max-width: ${maxWidthPx}px) { ${blocks.join(" ")} }`);
+    }
+  };
+
+  const base = node.styles || {};
+  emitBreakpoint(1024, node.responsive?.tablet, base);
+  emitBreakpoint(767, node.responsive?.mobile, {
+    ...base,
+    ...(node.responsive?.tablet || {}),
+  });
+
+  if (node.responsive?.custom?.length) {
+    const sorted = [...node.responsive.custom].sort(
+      (a, b) => b.maxWidthPx - a.maxWidthPx
+    );
+    for (const bp of sorted) {
+      if (bp.maxWidthPx > 0) {
+        emitBreakpoint(bp.maxWidthPx, bp.styles, {
+          ...base,
+          ...(node.responsive?.tablet || {}),
+          ...(node.responsive?.mobile || {}),
+        });
+      }
+    }
+  }
+
+  return rules;
+}
+
+/** Validates container dimensions, wrapping, overflow clipping, and visual reorder accessibility. */
+export function detectLayoutWarnings(
+  node: StudioNode,
+  effectiveStyle: StudioStyleProps
+): StudioLayoutWarning[] {
+  const warnings: StudioLayoutWarning[] = [];
+
+  if (
+    effectiveStyle.overflow === "hidden" &&
+    (effectiveStyle.height?.trim() || effectiveStyle.maxHeight?.trim()) &&
+    (node.children?.length || 0) > 0
+  ) {
+    warnings.push({
+      id: "overflow-clip",
+      severity: "warning",
+      message:
+        "Fixed height/max-height with overflow: hidden can clip content across devices. Consider min-height or overflow: auto.",
+    });
+  }
+
+  if (
+    effectiveStyle.flexDirection === "row-reverse" ||
+    effectiveStyle.flexDirection === "column-reverse" ||
+    (typeof effectiveStyle.order === "number" && effectiveStyle.order !== 0)
+  ) {
+    warnings.push({
+      id: "visual-order",
+      severity: "info",
+      message:
+        "Visual reordering (reverse / order) does not alter keyboard Tab or screen-reader DOM sequence. Verify focus order.",
+    });
+  }
+
+  if (
+    effectiveStyle.display === "flex" &&
+    (effectiveStyle.flexDirection === "row" ||
+      effectiveStyle.flexDirection === "row-reverse") &&
+    effectiveStyle.flexWrap === "nowrap" &&
+    (node.children?.length || 0) >= 3
+  ) {
+    warnings.push({
+      id: "nowrap-mobile",
+      severity: "info",
+      message:
+        "Row items set to No Wrap may compress or overflow on smaller screens unless switched to Wrap or Column on Mobile.",
+    });
+  }
+
+  return warnings;
+}
+
+/** Sanitizes user CSS strings against legacy script/expression vectors and scopes to `[data-studio-node]`. */
 export function scopeCustomCss(nodeId: string, rawCss?: string): string {
   if (!rawCss || !rawCss.trim()) return "";
   const cleaned = rawCss

@@ -1,5 +1,55 @@
 export type StudioBreakpoint = "desktop" | "tablet" | "mobile";
 
+export type StudioInspectorTab = "content" | "layout" | "style" | "advanced";
+
+export type StudioFlexDirection =
+  | "row"
+  | "row-reverse"
+  | "column"
+  | "column-reverse";
+
+export type StudioJustifyContent =
+  | "flex-start"
+  | "center"
+  | "flex-end"
+  | "space-between"
+  | "space-around"
+  | "space-evenly";
+
+export type StudioAlignItems =
+  | "stretch"
+  | "flex-start"
+  | "center"
+  | "flex-end"
+  | "baseline";
+
+export type StudioAlignContent =
+  | "normal"
+  | "flex-start"
+  | "center"
+  | "flex-end"
+  | "stretch"
+  | "space-between"
+  | "space-around"
+  | "space-evenly";
+
+export type StudioFlexWrap = "nowrap" | "wrap" | "wrap-reverse";
+
+export type StudioAlignSelf =
+  | "auto"
+  | "flex-start"
+  | "center"
+  | "flex-end"
+  | "stretch"
+  | "baseline";
+
+export interface StudioCustomBreakpoint {
+  id: string;
+  label: string;
+  maxWidthPx: number;
+  styles: Partial<StudioStyleProps>;
+}
+
 export type StudioNodeType =
   | "section"
   | "container"
@@ -42,6 +92,8 @@ export interface StudioStyleProps {
   letterSpacing?: string;
   textAlign?: "left" | "center" | "right" | "justify";
   textTransform?: "none" | "uppercase" | "lowercase" | "capitalize";
+  direction?: "ltr" | "rtl";
+  verticalAlign?: "flex-start" | "center" | "flex-end";
   textColor?: string;
   gradientText?: string;
 
@@ -68,18 +120,41 @@ export interface StudioStyleProps {
 
   // Layout & Dimensions
   display?: "block" | "flex" | "grid";
-  flexDirection?: "row" | "column";
-  justifyContent?: "flex-start" | "center" | "flex-end" | "space-between";
-  alignItems?: "stretch" | "flex-start" | "center" | "flex-end";
-  flexWrap?: "nowrap" | "wrap";
+  flexDirection?: StudioFlexDirection;
+  justifyContent?: StudioJustifyContent;
+  alignItems?: StudioAlignItems;
+  alignContent?: StudioAlignContent;
+  flexWrap?: StudioFlexWrap;
   gridColumns?: number;
   gap?: number;
+  gapCss?: string;
+  rowGapCss?: string;
+  columnGapCss?: string;
+  contentWidthMode?: "boxed" | "full" | "custom";
+  boxedMaxWidth?: string;
   width?: string;
+  height?: string;
+  minWidth?: string;
   maxWidth?: string;
   minHeight?: string;
+  maxHeight?: string;
   overflow?: "visible" | "hidden" | "auto";
   position?: "relative" | "absolute" | "sticky";
   zIndex?: number;
+
+  // Flex Child Item Controls
+  flexGrow?: number;
+  flexShrink?: number;
+  flexBasis?: string;
+  alignSelf?: StudioAlignSelf;
+  order?: number;
+
+  // Internal Widget Layout Controls
+  objectFit?: "cover" | "contain" | "fill" | "scale-down" | "none";
+  objectPosition?: string;
+  widgetLayoutDirection?: StudioFlexDirection;
+  widgetInternalAlign?: "flex-start" | "center" | "flex-end" | "stretch";
+  widgetGap?: string;
 
   // Spacing (px)
   paddingTop?: number;
@@ -133,6 +208,7 @@ export interface StudioNode {
   responsive?: {
     tablet?: Partial<StudioStyleProps>;
     mobile?: Partial<StudioStyleProps>;
+    custom?: StudioCustomBreakpoint[];
   };
   advanced?: StudioAdvancedProps;
   locked?: boolean;
