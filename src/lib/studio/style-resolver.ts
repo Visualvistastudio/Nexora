@@ -348,16 +348,34 @@ export function buildNodeCssProperties(
   }
   if (typeof style.opacity === "number") css.opacity = style.opacity;
 
-  // Transforms
+  // Transforms & 3D
   const transforms: string[] = [];
+  if (typeof style.perspective === "number" && style.perspective > 0) {
+    transforms.push(`perspective(${style.perspective}px)`);
+  }
   if (typeof style.rotate === "number" && style.rotate !== 0) {
     transforms.push(`rotate(${style.rotate}deg)`);
+  }
+  if (typeof style.rotateX === "number" && style.rotateX !== 0) {
+    transforms.push(`rotateX(${style.rotateX}deg)`);
+  }
+  if (typeof style.rotateY === "number" && style.rotateY !== 0) {
+    transforms.push(`rotateY(${style.rotateY}deg)`);
+  }
+  if (typeof style.rotateZ === "number" && style.rotateZ !== 0) {
+    transforms.push(`rotateZ(${style.rotateZ}deg)`);
+  }
+  if (typeof style.translateZ === "number" && style.translateZ !== 0) {
+    transforms.push(`translateZ(${style.translateZ}px)`);
   }
   if (typeof style.scale === "number" && style.scale !== 1) {
     transforms.push(`scale(${style.scale})`);
   }
   if (transforms.length > 0) {
     css.transform = transforms.join(" ");
+  }
+  if (style.transformStyle) {
+    css.transformStyle = style.transformStyle;
   }
 
   return css;

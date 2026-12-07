@@ -74,7 +74,28 @@ export type StudioNodeType =
   | "projects-grid"
   | "dynamic-collection"
   | "component-instance"
-  | "html";
+  | "html"
+  | "css"
+  | "js"
+  | "accordion"
+  | "tabs"
+  | "progress-bar"
+  | "counter"
+  | "rating"
+  | "pricing-table"
+  | "countdown"
+  | "breadcrumbs"
+  | "search-bar"
+  | "marquee"
+  | "popup-trigger"
+  | "3d-scroll-experience"
+  | "3d-card"
+  | "3d-carousel"
+  | "3d-object-viewer"
+  | "3d-text"
+  | "3d-gallery"
+  | "3d-scene"
+  | `plugin:${string}`;
 
 export interface DynamicFieldBinding {
   source: "record" | "site";
@@ -181,9 +202,15 @@ export interface StudioStyleProps {
   boxShadow?: "none" | "sm" | "md" | "lg" | "glow";
   opacity?: number;
 
-  // Motion & Transforms
+  // Motion & 3D Transforms
   rotate?: number;
   scale?: number;
+  perspective?: number;
+  rotateX?: number;
+  rotateY?: number;
+  rotateZ?: number;
+  translateZ?: number;
+  transformStyle?: "flat" | "preserve-3d";
   hoverEffect?: "none" | "lift" | "scale" | "glow" | "tilt" | "border-accent";
   entranceAnimation?:
     | "none"
@@ -231,6 +258,7 @@ export interface StudioDocument {
     contentMaxWidth?: number;
     bodyBackground?: string;
     pageCss?: string;
+    pageJs?: string;
   };
 }
 
@@ -244,7 +272,9 @@ export interface StudioWidgetDefinition {
     | "Buttons"
     | "Cards"
     | "CMS & Dynamic"
-    | "Interactive & Code";
+    | "Interactive & Code"
+    | "3D & Immersive Experiences"
+    | string;
   description: string;
   isContainer: boolean;
   defaultName: string;

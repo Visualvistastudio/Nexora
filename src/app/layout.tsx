@@ -17,12 +17,17 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { AnalyticsAndConsent } from "@/components/analytics/CookieConsent";
 import { FrontEndAdminBar } from "@/components/admin/FrontEndAdminBar";
+import { GlobalRuntimeInjector } from "@/components/pages/GlobalRuntimeInjector";
 import { getAdminSession } from "@/lib/auth";
 import {
-  getSiteSettings,
+  DEFAULT_PUBLIC_DESIGN_TOKENS,
+  getPublishedBuilderPopups,
   getPublishedCustomCmsPages,
+  getPublishedGlobalDesignTokens,
   getPublishedThemeChrome,
+  getSiteSettings,
 } from "@/lib/cms";
+import { getActivePluginRuntimeData } from "@/lib/plugins-sdk/service";
 import {
   DEFAULT_FOOTER_CONFIG,
   DEFAULT_HEADER_CONFIG,
@@ -128,7 +133,19 @@ export default async function RootLayout({
     themeChrome.menusBySlug["primary-navigation"] ||
     DEFAULT_PRIMARY_MENU_ITEMS;
 
-  const adminSession = await getAdminSession().catch(() => null);
+  const [adminSession, designTokens, pluginRuntime, builderPopups] =
+    await Promise.all([
+      getAdminSession().catch(() => null),
+      getPublishedGlobalDesignTokens().catch(() => DEFAULT_PUBLIC_DESIGN_TOKENS),
+      getActivePluginRuntimeData().catch(() => ({
+        registeredWidgets: [],
+        frontendCssBlocks: [],
+        frontendJsBlocks: [],
+        motionPresets: [],
+        activePluginSlugs: [],
+      })),
+      getPublishedBuilderPopups().catch(() => []),
+    ]);
 
   return (
     <html lang="en" className="h-full antialiased">
@@ -168,6 +185,11 @@ export default async function RootLayout({
             menusBySlug={themeChrome.menusBySlug}
           />
           <AnalyticsAndConsent gaId={process.env.NEXT_PUBLIC_GA_ID} />
+          <GlobalRuntimeInjector
+            tokens={designTokens}
+            pluginRuntime={pluginRuntime}
+            popups={builderPopups}
+          />
         </MotionProvider>
       </body>
     </html>

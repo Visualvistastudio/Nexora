@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -45,6 +45,33 @@ import { isContainerNodeType } from "@/lib/studio/tree";
 import { resolveComponentInstanceNode } from "@/lib/studio/components-runtime";
 import { resolveBoundNodeContent } from "@/lib/studio/data-binding";
 import { DynamicCollectionBlock } from "@/components/pages/DynamicCollectionBlock";
+import {
+  renderPluginTemplateHtml,
+  scopePluginCss,
+} from "@/lib/plugins-sdk/registry-runtime";
+import type { RegisteredRuntimeWidget } from "@/lib/plugins-sdk/types";
+import {
+  ThreeDCardWidget,
+  ThreeDCarouselWidget,
+  ThreeDGalleryWidget,
+  ThreeDObjectViewerWidget,
+  ThreeDSceneWidget,
+  ThreeDScrollExperienceWidget,
+  ThreeDTextWidget,
+} from "@/components/pages/widgets/ThreeDWidgets";
+import {
+  AccordionWidget,
+  BreadcrumbsWidget,
+  CounterWidget,
+  MarqueeWidget,
+  PopupTriggerWidget,
+  PricingTableWidget,
+  ProgressBarWidget,
+  RatingWidget,
+  SearchBarWidget,
+  TabsWidget,
+  CountdownWidget,
+} from "@/components/pages/widgets/ProInteractiveWidgets";
 import type {
   StudioBreakpoint,
   StudioDocument,
@@ -266,6 +293,72 @@ function parseDragPayload(e: React.DragEvent): StudioDragPayload | null {
   }
 }
 
+function IsolatedJsExecutor({
+  code,
+  isEditor,
+  runInPreview = false,
+}: {
+  code: string;
+  isEditor: boolean;
+  runInPreview?: boolean;
+}) {
+  useEffect(() => {
+    if (!code?.trim()) return;
+    if (isEditor && !runInPreview) return;
+    try {
+      const fn = new Function(code);
+      fn();
+    } catch (err) {
+      console.warn("[Studio Custom JS Error]:", err);
+    }
+  }, [code, isEditor, runInPreview]);
+  return null;
+}
+
+function PluginRuntimeWidgetRenderer({
+  widget,
+  nodeId,
+  content,
+  isEditor,
+}: {
+  widget: RegisteredRuntimeWidget;
+  nodeId: string;
+  content: Record<string, unknown>;
+  isEditor: boolean;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const scopeClass = `nx-plugin-w-${nodeId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const merged = useMemo(
+    () => ({ ...(widget.defaultContent || {}), ...content }),
+    [widget.defaultContent, content]
+  );
+  const html = useMemo(
+    () => renderPluginTemplateHtml(widget.templateHtml, merged),
+    [widget.templateHtml, merged]
+  );
+  const scopedCss = useMemo(
+    () => (widget.scopedCss ? scopePluginCss(widget.scopedCss, scopeClass) : ""),
+    [widget.scopedCss, scopeClass]
+  );
+
+  useEffect(() => {
+    if (isEditor || !widget.initScript?.trim() || !hostRef.current) return;
+    try {
+      const fn = new Function("rootEl", "content", widget.initScript);
+      fn(hostRef.current, merged);
+    } catch (err) {
+      console.warn(`[Plugin ${widget.pluginSlug} Widget Error]:`, err);
+    }
+  }, [isEditor, widget.initScript, widget.pluginSlug, merged]);
+
+  return (
+    <div ref={hostRef} className={scopeClass}>
+      {scopedCss ? <style>{scopedCss}</style> : null}
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
+  );
+}
+
 function StudioLeafWidget({
   node,
   effectiveStyle,
@@ -355,6 +448,41 @@ function StudioLeafWidget({
     }
     return value;
   };
+
+  if (node.type.startsWith("plugin:")) {
+    const pluginSlug = node.type.split(":")[1] || "";
+    const activeSlugs = liveContext?.pluginRuntime?.activePluginSlugs || [];
+    const registered = liveContext?.pluginRuntime?.registeredWidgets || [];
+    const matchedWidget = registered.find((w) => w.fullType === node.type);
+    const isPluginActive =
+      Boolean(matchedWidget) && activeSlugs.includes(pluginSlug);
+
+    if (!isPluginActive || !matchedWidget) {
+      if (!isEditor) return null;
+      return (
+        <div
+          style={css}
+          className="p-5 rounded-2xl border border-dashed border-amber-400 bg-amber-50/90 text-amber-950 space-y-1.5"
+        >
+          <p className="text-xs font-extrabold uppercase tracking-wider">
+            Plugin Inactive ({pluginSlug}) — Configuration Preserved
+          </p>
+          <p className="text-xs text-amber-900/80">
+            This widget belongs to a deactivated or removed plugin. Page settings are preserved; re-activate the plugin to restore live rendering.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <PluginRuntimeWidgetRenderer
+        widget={matchedWidget}
+        nodeId={node.id}
+        content={c}
+        isEditor={isEditor}
+      />
+    );
+  }
 
   switch (node.type) {
     case "heading": {
@@ -1222,6 +1350,92 @@ function StudioLeafWidget({
       );
     }
 
+    case "css": {
+      const safeCss = String(c.css || "")
+        .replace(/expression\s*\(/gi, "")
+        .replace(/javascript\s*:/gi, "")
+        .replace(/@import\b[^;]*;?/gi, "");
+      return (
+        <>
+          {safeCss ? <style>{safeCss}</style> : null}
+          {isEditor ? (
+            <div className="p-3.5 rounded-xl border border-dashed border-black/25 bg-[#F7F5EF] text-xs font-mono text-black">
+              &lt;Custom CSS Widget /&gt; ({safeCss.length} chars active)
+            </div>
+          ) : null}
+        </>
+      );
+    }
+
+    case "js": {
+      const code = String(c.js || "");
+      const runInPreview = Boolean(c.runInPreview);
+      return (
+        <>
+          <IsolatedJsExecutor code={code} isEditor={isEditor} runInPreview={runInPreview} />
+          {isEditor ? (
+            <div className="p-3.5 rounded-xl border border-dashed border-black/25 bg-[#F7F5EF] text-xs font-mono text-black">
+              &lt;Custom JS Lifecycle /&gt; ({code.length} chars · {runInPreview ? "Runs in preview + live" : "Runs on live front-end only"})
+            </div>
+          ) : null}
+        </>
+      );
+    }
+
+    case "accordion":
+      return <AccordionWidget content={c} />;
+
+    case "tabs":
+      return <TabsWidget content={c} />;
+
+    case "progress-bar":
+      return <ProgressBarWidget content={c} />;
+
+    case "counter":
+      return <CounterWidget content={c} />;
+
+    case "rating":
+      return <RatingWidget content={c} />;
+
+    case "pricing-table":
+      return <PricingTableWidget content={c} />;
+
+    case "countdown":
+      return <CountdownWidget content={c} />;
+
+    case "breadcrumbs":
+      return <BreadcrumbsWidget content={c} />;
+
+    case "search-bar":
+      return <SearchBarWidget content={c} />;
+
+    case "marquee":
+      return <MarqueeWidget content={c} />;
+
+    case "popup-trigger":
+      return <PopupTriggerWidget content={c} isEditor={isEditor} />;
+
+    case "3d-scroll-experience":
+      return <ThreeDScrollExperienceWidget content={c} isEditor={isEditor} />;
+
+    case "3d-card":
+      return <ThreeDCardWidget content={c} />;
+
+    case "3d-carousel":
+      return <ThreeDCarouselWidget content={c} />;
+
+    case "3d-object-viewer":
+      return <ThreeDObjectViewerWidget content={c} />;
+
+    case "3d-text":
+      return <ThreeDTextWidget content={c} />;
+
+    case "3d-gallery":
+      return <ThreeDGalleryWidget content={c} />;
+
+    case "3d-scene":
+      return <ThreeDSceneWidget content={c} />;
+
     case "component-instance": {
       const compId = String(c.componentId || "");
       const compDef = compId ? liveContext?.componentsMap?.[compId] : undefined;
@@ -1856,6 +2070,9 @@ export function StudioPageRenderer({
       }
     >
       {scopedCss ? <style>{scopedCss}</style> : null}
+      {document?.pageSettings?.pageJs ? (
+        <IsolatedJsExecutor code={document.pageSettings.pageJs} isEditor={isEditor} />
+      ) : null}
       {rootNodes.map((sec) => (
         <StudioNodeView
           key={sec.id}

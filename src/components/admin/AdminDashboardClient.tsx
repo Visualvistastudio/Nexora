@@ -45,13 +45,21 @@ import type {
   RawTemplateRow,
 } from "@/components/admin/studio/ThemeChromeBuilder";
 import type { RawComponentRow } from "@/components/admin/studio/ComponentsManagerPanel";
-import { AdminPluginsPanel } from "@/components/admin/AdminPluginsPanel";
+import {
+  AdminPluginsPanel,
+  type PluginsWorkspaceStateProp,
+} from "@/components/admin/AdminPluginsPanel";
+import type { ElementorLiveContext } from "@/components/pages/ElementorPageRenderer";
 import type { SafeCmsPlugin } from "@/lib/plugins";
 import type {
   DynamicEntryRow,
   DynamicTypeRow,
 } from "@/components/admin/studio/CustomContentTypesPanel";
 import type { AuditLogRow } from "@/components/admin/studio/SiteAuditRegistryPanel";
+import type {
+  BuilderPopupRow,
+  DesignTokensPayload,
+} from "@/components/admin/studio/DesignTokensAndPopupsPanel";
 import { parseJson } from "@/lib/json";
 import { cn } from "@/lib/cn";
 
@@ -81,12 +89,16 @@ interface OverviewResponse {
   adminInvitations?: AdminInvitationRecord[];
   pages?: CmsPageRow[];
   plugins?: SafeCmsPlugin[];
+  marketplaceState?: PluginsWorkspaceStateProp | null;
+  pluginRuntime?: ElementorLiveContext["pluginRuntime"];
   templates?: RawTemplateRow[];
   menus?: RawNavMenuRow[];
   components?: RawComponentRow[];
   dynamicTypes?: DynamicTypeRow[];
   dynamicEntries?: DynamicEntryRow[];
   auditLogs?: AuditLogRow[];
+  designTokens?: DesignTokensPayload;
+  popups?: BuilderPopupRow[];
   permissions?: Record<string, boolean>;
   settings: Record<string, unknown> | null;
   analytics: {
@@ -532,6 +544,8 @@ export function AdminDashboardClient({
             dynamicTypes={data.dynamicTypes || []}
             dynamicEntries={data.dynamicEntries || []}
             auditLogs={data.auditLogs || []}
+            designTokens={data.designTokens}
+            popups={data.popups || []}
             permissions={data.permissions || {}}
             userRole={data.user.role || "ADMIN"}
             initialSubTab={initialQuery.studioSubTab}
@@ -641,6 +655,7 @@ export function AdminDashboardClient({
                 });
                 return acc;
               }, {}),
+              pluginRuntime: data.pluginRuntime,
             }}
           />
         ) : null}
@@ -648,6 +663,7 @@ export function AdminDashboardClient({
         {activeTab === "plugins" ? (
           <AdminPluginsPanel
             plugins={data.plugins || []}
+            marketplaceState={data.marketplaceState || undefined}
             dbConnected={data.dbConnected}
             onRefresh={refresh}
           />

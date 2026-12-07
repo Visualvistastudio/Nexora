@@ -19,6 +19,11 @@ import {
 } from "@/lib/plugins";
 import { getDefaultSystemCmsPages } from "@/lib/page-builder";
 import { getPermissionsMap, hasPermission } from "@/lib/permissions";
+import {
+  getActivePluginRuntimeData,
+  getFullPluginsWorkspaceState,
+} from "@/lib/plugins-sdk/service";
+import { DEFAULT_DESIGN_TOKENS } from "@/app/api/admin/design-tokens/route";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +57,10 @@ async function loadAdminDashboardData(session: SessionPayload) {
       dynamicTypes,
       dynamicEntries,
       auditLogs,
+      marketplaceState,
+      pluginRuntime,
+      designTokenRow,
+      popups,
     ] = await Promise.all([
       prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }),
@@ -124,6 +133,10 @@ async function loadAdminDashboardData(session: SessionPayload) {
             take: 80,
           })
         : Promise.resolve([]),
+      getFullPluginsWorkspaceState(),
+      getActivePluginRuntimeData(),
+      prisma.globalDesignToken.findUnique({ where: { id: "global" } }),
+      prisma.builderPopup.findMany({ orderBy: [{ updatedAt: "desc" }] }),
     ]);
 
     // Refresh lastLoginAt for returning cookie sessions if inactive for >15 minutes.
@@ -226,6 +239,25 @@ async function loadAdminDashboardData(session: SessionPayload) {
         ...al,
         createdAt: al.createdAt.toISOString(),
       })),
+      marketplaceState: JSON.parse(JSON.stringify(marketplaceState)),
+      pluginRuntime: JSON.parse(JSON.stringify(pluginRuntime)),
+      designTokens: designTokenRow
+        ? {
+            id: designTokenRow.id,
+            colors: { ...DEFAULT_DESIGN_TOKENS.colors, ...JSON.parse(designTokenRow.colorsJson || "{}") },
+            typography: { ...DEFAULT_DESIGN_TOKENS.typography, ...JSON.parse(designTokenRow.typographyJson || "{}") },
+            buttons: { ...DEFAULT_DESIGN_TOKENS.buttons, ...JSON.parse(designTokenRow.buttonsJson || "{}") },
+            radii: { ...DEFAULT_DESIGN_TOKENS.radii, ...JSON.parse(designTokenRow.radiiJson || "{}") },
+            spacing: { ...DEFAULT_DESIGN_TOKENS.spacing, ...JSON.parse(designTokenRow.spacingJson || "{}") },
+            customCss: designTokenRow.customCss,
+            customJs: designTokenRow.customJs,
+          }
+        : { id: "global", ...DEFAULT_DESIGN_TOKENS, customCss: "", customJs: "" },
+      popups: popups.map((pop) => ({
+        ...pop,
+        createdAt: pop.createdAt.toISOString(),
+        updatedAt: pop.updatedAt.toISOString(),
+      })),
       permissions: getPermissionsMap(session.role),
       settings: settings ? JSON.parse(JSON.stringify(settings)) : null,
       analytics: {
@@ -264,6 +296,16 @@ async function loadAdminDashboardData(session: SessionPayload) {
       dynamicTypes: [],
       dynamicEntries: [],
       auditLogs: [],
+      marketplaceState: null,
+      pluginRuntime: {
+        registeredWidgets: [],
+        frontendCssBlocks: [],
+        frontendJsBlocks: [],
+        motionPresets: [],
+        activePluginSlugs: [],
+      },
+      designTokens: { id: "global", ...DEFAULT_DESIGN_TOKENS, customCss: "", customJs: "" },
+      popups: [],
       permissions: getPermissionsMap(session.role),
       settings: JSON.parse(
         JSON.stringify({

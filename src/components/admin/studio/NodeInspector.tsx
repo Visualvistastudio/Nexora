@@ -25,6 +25,7 @@ import { FlexLayoutControls } from "@/components/admin/studio/FlexLayoutControls
 import { DynamicBindingSelect } from "@/components/admin/studio/DynamicBindingSelect";
 import type { StructuralFlexPresetId } from "@/lib/studio/layout-presets";
 import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
+import type { RegisteredRuntimeWidget } from "@/lib/plugins-sdk/types";
 import type {
   StudioAdvancedProps,
   StudioBreakpoint,
@@ -75,6 +76,8 @@ interface NodeInspectorProps {
     componentDef: BuilderComponentRecord
   ) => void;
   dynamicTypes?: Array<{ key: string; pluralName: string }>;
+  allDocumentIds?: string[];
+  registeredWidgets?: RegisteredRuntimeWidget[];
 }
 
 export function NodeInspector({
@@ -99,6 +102,8 @@ export function NodeInspector({
   onEditMasterComponent,
   onDetachComponent,
   dynamicTypes = [],
+  allDocumentIds = [],
+  registeredWidgets = [],
 }: NodeInspectorProps) {
   const [uploading, setUploading] = useState(false);
 
@@ -1172,6 +1177,649 @@ export function NodeInspector({
             </div>
           ) : null}
 
+          {node.type === "css" ? (
+            <div className="space-y-2">
+              <label className={labelCls}>Custom CSS Rules</label>
+              <textarea
+                rows={8}
+                disabled={Boolean(node.locked)}
+                value={String(c.css || "")}
+                onChange={(e) => setContentField("css", e.target.value)}
+                placeholder=".my-selector { color: #000; }"
+                className={cn(inputCls, "font-mono")}
+              />
+              <p className="text-[10px] text-[#252525]/60">
+                Sanitized against javascript:/@import rules automatically.
+              </p>
+            </div>
+          ) : null}
+
+          {node.type === "js" ? (
+            <div className="space-y-2.5">
+              <label className={labelCls}>Isolated Client JS Block</label>
+              <textarea
+                rows={8}
+                disabled={Boolean(node.locked)}
+                value={String(c.js || "")}
+                onChange={(e) => setContentField("js", e.target.value)}
+                placeholder="// Executed safely on live pages in try/catch"
+                className={cn(inputCls, "font-mono")}
+              />
+              <label className="flex items-center gap-2 text-xs text-[#252525]">
+                <input
+                  type="checkbox"
+                  checked={Boolean(c.runInPreview)}
+                  onChange={(e) => setContentField("runInPreview", e.target.checked)}
+                />
+                <span>Also execute inside Editor Preview</span>
+              </label>
+              <p className="text-[10px] text-[#252525]/60">
+                Wrapped inside an isolated try/catch runtime so exceptions cannot break the visual editor.
+              </p>
+            </div>
+          ) : null}
+
+          {node.type === "3d-scroll-experience" ? (
+            <div className="space-y-2.5">
+              <div>
+                <label className={labelCls}>Badge</label>
+                <input
+                  value={String(c.badge || "")}
+                  onChange={(e) => setContentField("badge", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Headline</label>
+                <input
+                  value={String(c.headline || "")}
+                  onChange={(e) => setContentField("headline", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Subtitle</label>
+                <textarea
+                  rows={2}
+                  value={String(c.subtitle || "")}
+                  onChange={(e) => setContentField("subtitle", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Max Tilt Deg</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={45}
+                    value={Number(c.maxRotateDeg ?? 18)}
+                    onChange={(e) => setContentField("maxRotateDeg", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Z Depth (px)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={200}
+                    value={Number(c.depthPx ?? 65)}
+                    onChange={(e) => setContentField("depthPx", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Stage Image URL (Optional)</label>
+                <input
+                  value={String(c.imageUrl || "")}
+                  onChange={(e) => setContentField("imageUrl", e.target.value)}
+                  placeholder="https://..."
+                  className={inputCls}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {node.type === "3d-card" ? (
+            <div className="space-y-2.5">
+              <div>
+                <label className={labelCls}>Eyebrow</label>
+                <input
+                  value={String(c.eyebrow || "")}
+                  onChange={(e) => setContentField("eyebrow", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Title</label>
+                <input
+                  value={String(c.title || "")}
+                  onChange={(e) => setContentField("title", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Description</label>
+                <textarea
+                  rows={2}
+                  value={String(c.body || "")}
+                  onChange={(e) => setContentField("body", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Badge</label>
+                  <input
+                    value={String(c.badge || "")}
+                    onChange={(e) => setContentField("badge", e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Max Tilt (deg)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={30}
+                    value={Number(c.maxTiltDeg ?? 14)}
+                    onChange={(e) => setContentField("maxTiltDeg", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Card Bg</label>
+                  <input
+                    type="color"
+                    value={String(c.bgColor || "#000000")}
+                    onChange={(e) => setContentField("bgColor", e.target.value)}
+                    className="w-full h-8 rounded border border-black/15 cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Accent Glow</label>
+                  <input
+                    type="color"
+                    value={String(c.accentColor || "#D5F36A")}
+                    onChange={(e) => setContentField("accentColor", e.target.value)}
+                    className="w-full h-8 rounded border border-black/15 cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {node.type === "3d-object-viewer" ? (
+            <div className="space-y-2.5">
+              <div>
+                <label className={labelCls}>3D Model URL (.glb / .gltf)</label>
+                <input
+                  value={String(c.modelUrl || "")}
+                  onChange={(e) => setContentField("modelUrl", e.target.value)}
+                  placeholder="https://.../model.glb (blank uses shape preset)"
+                  className={inputCls}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Fallback Geometry</label>
+                  <select
+                    value={String(c.shapePreset || "torusKnot")}
+                    onChange={(e) => setContentField("shapePreset", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="torusKnot">Torus Knot</option>
+                    <option value="icosahedron">Icosahedron</option>
+                    <option value="torus">Torus Ring</option>
+                    <option value="cube">Cube</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Height (px)</label>
+                  <input
+                    type="number"
+                    min={220}
+                    max={720}
+                    value={Number(c.heightPx ?? 340)}
+                    onChange={(e) => setContentField("heightPx", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-4 text-xs pt-1">
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={c.autoRotate !== false}
+                    onChange={(e) => setContentField("autoRotate", e.target.checked)}
+                  />
+                  <span>Auto Rotate</span>
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(c.wireframe)}
+                    onChange={(e) => setContentField("wireframe", e.target.checked)}
+                  />
+                  <span>Wireframe</span>
+                </label>
+              </div>
+              <div>
+                <label className={labelCls}>Caption</label>
+                <input
+                  value={String(c.caption || "")}
+                  onChange={(e) => setContentField("caption", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {node.type === "3d-text" ? (
+            <div className="space-y-2.5">
+              <div>
+                <label className={labelCls}>3D Extruded Headline</label>
+                <input
+                  value={String(c.text || "")}
+                  onChange={(e) => setContentField("text", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className={labelCls}>Face Color</label>
+                  <input
+                    type="color"
+                    value={String(c.color || "#000000")}
+                    onChange={(e) => setContentField("color", e.target.value)}
+                    className="w-full h-8 rounded border border-black/15"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Extrude Color</label>
+                  <input
+                    type="color"
+                    value={String(c.depthColor || "#D5F36A")}
+                    onChange={(e) => setContentField("depthColor", e.target.value)}
+                    className="w-full h-8 rounded border border-black/15"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Depth Layers</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={14}
+                    value={Number(c.extrudeDepth ?? 7)}
+                    onChange={(e) => setContentField("extrudeDepth", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {node.type === "3d-scene" ? (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>WebGL Preset</label>
+                  <select
+                    value={String(c.scenePreset || "orbital-rings")}
+                    onChange={(e) => setContentField("scenePreset", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="orbital-rings">Orbital Rings</option>
+                    <option value="particle-field">Particle Field</option>
+                    <option value="glass-cubes">Glass Cubes</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Height (px)</label>
+                  <input
+                    type="number"
+                    min={240}
+                    max={760}
+                    value={Number(c.heightPx ?? 400)}
+                    onChange={(e) => setContentField("heightPx", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Overlay Headline</label>
+                <input
+                  value={String(c.headline || "")}
+                  onChange={(e) => setContentField("headline", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Overlay Subtitle</label>
+                <textarea
+                  rows={2}
+                  value={String(c.subtitle || "")}
+                  onChange={(e) => setContentField("subtitle", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={String(c.ctaLabel || "")}
+                  onChange={(e) => setContentField("ctaLabel", e.target.value)}
+                  placeholder="CTA Label"
+                  className={inputCls}
+                />
+                <input
+                  value={String(c.ctaHref || "")}
+                  onChange={(e) => setContentField("ctaHref", e.target.value)}
+                  placeholder="#contact"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {node.type === "3d-carousel" ||
+          node.type === "3d-gallery" ||
+          node.type === "accordion" ||
+          node.type === "tabs" ||
+          node.type === "marquee" ? (
+            <div>
+              <label className={labelCls}>Structured Items JSON</label>
+              <textarea
+                rows={7}
+                defaultValue={JSON.stringify(c.items || [], null, 2)}
+                onBlur={(e) => {
+                  try {
+                    const parsed = JSON.parse(e.target.value);
+                    if (Array.isArray(parsed)) setContentField("items", parsed);
+                  } catch {
+                    // ignore invalid intermediate JSON
+                  }
+                }}
+                className={cn(inputCls, "font-mono")}
+              />
+              <p className="text-[10px] text-[#252525]/60 mt-1">
+                Edit valid JSON array items and blur/click outside to apply live.
+              </p>
+            </div>
+          ) : null}
+
+          {node.type === "progress-bar" ? (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="col-span-2">
+                <label className={labelCls}>Label</label>
+                <input
+                  value={String(c.label || "")}
+                  onChange={(e) => setContentField("label", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Percentage</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={Number(c.percentage ?? 95)}
+                  onChange={(e) => setContentField("percentage", Number(e.target.value))}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Bar Color</label>
+                <input
+                  type="color"
+                  value={String(c.barColor || "#D5F36A")}
+                  onChange={(e) => setContentField("barColor", e.target.value)}
+                  className="w-full h-8 rounded border border-black/15"
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {node.type === "counter" ? (
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className={labelCls}>Target Value</label>
+                <input
+                  type="number"
+                  value={Number(c.targetValue ?? 120)}
+                  onChange={(e) => setContentField("targetValue", Number(e.target.value))}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Suffix</label>
+                <input
+                  value={String(c.suffix || "+")}
+                  onChange={(e) => setContentField("suffix", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div className="col-span-2">
+                <label className={labelCls}>Label</label>
+                <input
+                  value={String(c.label || "")}
+                  onChange={(e) => setContentField("label", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {node.type === "rating" ? (
+            <div className="space-y-2">
+              <label className={labelCls}>Rating (0–5)</label>
+              <input
+                type="number"
+                min={0}
+                max={5}
+                step={0.5}
+                value={Number(c.rating ?? 5)}
+                onChange={(e) => setContentField("rating", Number(e.target.value))}
+                className={inputCls}
+              />
+              <label className={labelCls}>Caption</label>
+              <input
+                value={String(c.label || "")}
+                onChange={(e) => setContentField("label", e.target.value)}
+                className={inputCls}
+              />
+            </div>
+          ) : null}
+
+          {node.type === "pricing-table" ? (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={String(c.tierName || "")}
+                  onChange={(e) => setContentField("tierName", e.target.value)}
+                  placeholder="Tier Name"
+                  className={inputCls}
+                />
+                <input
+                  value={String(c.price || "")}
+                  onChange={(e) => setContentField("price", e.target.value)}
+                  placeholder="$4,500"
+                  className={inputCls}
+                />
+                <input
+                  value={String(c.period || "")}
+                  onChange={(e) => setContentField("period", e.target.value)}
+                  placeholder="/ month"
+                  className={inputCls}
+                />
+                <input
+                  value={String(c.badge || "")}
+                  onChange={(e) => setContentField("badge", e.target.value)}
+                  placeholder="Popular"
+                  className={inputCls}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={String(c.ctaLabel || "")}
+                  onChange={(e) => setContentField("ctaLabel", e.target.value)}
+                  placeholder="CTA Label"
+                  className={inputCls}
+                />
+                <input
+                  value={String(c.ctaHref || "")}
+                  onChange={(e) => setContentField("ctaHref", e.target.value)}
+                  placeholder="#contact"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {node.type === "countdown" || node.type === "breadcrumbs" || node.type === "search-bar" || node.type === "popup-trigger" ? (
+            <div className="space-y-2">
+              {node.type === "countdown" ? (
+                <>
+                  <label className={labelCls}>Heading</label>
+                  <input
+                    value={String(c.heading || "")}
+                    onChange={(e) => setContentField("heading", e.target.value)}
+                    className={inputCls}
+                  />
+                  <label className={labelCls}>Target ISO Timestamp</label>
+                  <input
+                    value={String(c.targetIso || "")}
+                    onChange={(e) => setContentField("targetIso", e.target.value)}
+                    placeholder="2027-01-01T00:00:00Z"
+                    className={inputCls}
+                  />
+                </>
+              ) : node.type === "breadcrumbs" ? (
+                <>
+                  <label className={labelCls}>Current Page Label</label>
+                  <input
+                    value={String(c.currentLabel || "")}
+                    onChange={(e) => setContentField("currentLabel", e.target.value)}
+                    className={inputCls}
+                  />
+                </>
+              ) : node.type === "search-bar" ? (
+                <>
+                  <label className={labelCls}>Search Placeholder</label>
+                  <input
+                    value={String(c.placeholder || "")}
+                    onChange={(e) => setContentField("placeholder", e.target.value)}
+                    className={inputCls}
+                  />
+                  <label className={labelCls}>Target Route Path</label>
+                  <input
+                    value={String(c.targetPath || "/insights")}
+                    onChange={(e) => setContentField("targetPath", e.target.value)}
+                    className={inputCls}
+                  />
+                </>
+              ) : (
+                <>
+                  <label className={labelCls}>Trigger Button Label</label>
+                  <input
+                    value={String(c.label || "")}
+                    onChange={(e) => setContentField("label", e.target.value)}
+                    className={inputCls}
+                  />
+                  <label className={labelCls}>Popup Slug (blank = first published)</label>
+                  <input
+                    value={String(c.popupSlug || "")}
+                    onChange={(e) => setContentField("popupSlug", e.target.value)}
+                    placeholder="promo-popup"
+                    className={inputCls}
+                  />
+                </>
+              )}
+            </div>
+          ) : null}
+
+          {node.type.startsWith("plugin:") ? (
+            <div className="space-y-3 pt-2 border-t border-black/10">
+              {(() => {
+                const pw = registeredWidgets.find((w) => w.fullType === node.type);
+                if (!pw) {
+                  return (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                      <strong>Plugin Inactive:</strong> This widget belongs to a deactivated plugin. Your configuration is preserved in page JSON; re-activate the plugin in the Plugins tab to edit and render live.
+                    </div>
+                  );
+                }
+                return pw.controls.map((ctrl) => {
+                  const val = c[ctrl.key] ?? ctrl.defaultValue;
+                  return (
+                    <div key={ctrl.key}>
+                      <label className={labelCls}>{ctrl.label}</label>
+                      {ctrl.type === "textarea" ? (
+                        <textarea
+                          rows={3}
+                          value={String(val ?? "")}
+                          onChange={(e) => setContentField(ctrl.key, e.target.value)}
+                          className={inputCls}
+                        />
+                      ) : ctrl.type === "toggle" ? (
+                        <label className="inline-flex items-center gap-2 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(val)}
+                            onChange={(e) => setContentField(ctrl.key, e.target.checked)}
+                          />
+                          <span>{ctrl.helpText || "Enabled"}</span>
+                        </label>
+                      ) : ctrl.type === "select" ? (
+                        <select
+                          value={String(val ?? "")}
+                          onChange={(e) => setContentField(ctrl.key, e.target.value)}
+                          className={inputCls}
+                        >
+                          {(ctrl.options || []).map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : ctrl.type === "color" ? (
+                        <input
+                          type="color"
+                          value={String(val ?? "#000000")}
+                          onChange={(e) => setContentField(ctrl.key, e.target.value)}
+                          className="w-full h-8 rounded border border-black/15"
+                        />
+                      ) : (
+                        <input
+                          type={ctrl.type === "number" || ctrl.type === "range" ? "number" : "text"}
+                          min={ctrl.min}
+                          max={ctrl.max}
+                          step={ctrl.step}
+                          value={String(val ?? "")}
+                          onChange={(e) =>
+                            setContentField(
+                              ctrl.key,
+                              ctrl.type === "number" || ctrl.type === "range"
+                                ? Number(e.target.value)
+                                : e.target.value
+                            )
+                          }
+                          className={inputCls}
+                        />
+                      )}
+                      {ctrl.helpText ? (
+                        <p className="text-[10px] text-[#252525]/60 mt-0.5">{ctrl.helpText}</p>
+                      ) : null}
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          ) : null}
+
           {node.type === "component-instance" ? (
             <div className="space-y-3">
               <div>
@@ -1848,6 +2496,113 @@ export function NodeInspector({
                 />
               </div>
             </div>
+
+            <div className="pt-2 border-t border-[#252525]/10 space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-black">
+                3D Transform Controls
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Perspective (px)</label>
+                  <input
+                    type="number"
+                    min={200}
+                    max={3000}
+                    value={effectiveStyle.perspective ?? ""}
+                    onChange={(e) =>
+                      setStyleProp(
+                        "perspective",
+                        e.target.value === "" ? undefined : Number(e.target.value)
+                      )
+                    }
+                    placeholder="1000"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Transform Style</label>
+                  <select
+                    value={effectiveStyle.transformStyle || "flat"}
+                    onChange={(e) =>
+                      setStyleProp(
+                        "transformStyle",
+                        e.target.value === "preserve-3d" ? "preserve-3d" : "flat"
+                      )
+                    }
+                    className={inputCls}
+                  >
+                    <option value="flat">Flat</option>
+                    <option value="preserve-3d">Preserve 3D</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                <div>
+                  <label className={labelCls}>Rot X°</label>
+                  <input
+                    type="number"
+                    min={-180}
+                    max={180}
+                    value={effectiveStyle.rotateX ?? ""}
+                    onChange={(e) =>
+                      setStyleProp(
+                        "rotateX",
+                        e.target.value === "" ? undefined : Number(e.target.value)
+                      )
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Rot Y°</label>
+                  <input
+                    type="number"
+                    min={-180}
+                    max={180}
+                    value={effectiveStyle.rotateY ?? ""}
+                    onChange={(e) =>
+                      setStyleProp(
+                        "rotateY",
+                        e.target.value === "" ? undefined : Number(e.target.value)
+                      )
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Rot Z°</label>
+                  <input
+                    type="number"
+                    min={-180}
+                    max={180}
+                    value={effectiveStyle.rotateZ ?? ""}
+                    onChange={(e) =>
+                      setStyleProp(
+                        "rotateZ",
+                        e.target.value === "" ? undefined : Number(e.target.value)
+                      )
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Depth Z</label>
+                  <input
+                    type="number"
+                    min={-400}
+                    max={400}
+                    value={effectiveStyle.translateZ ?? ""}
+                    onChange={(e) =>
+                      setStyleProp(
+                        "translateZ",
+                        e.target.value === "" ? undefined : Number(e.target.value)
+                      )
+                    }
+                    className={inputCls}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       ) : null}
@@ -1897,25 +2652,96 @@ export function NodeInspector({
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#252525]/10">
-            <div>
-              <label className={labelCls}>CSS ID</label>
-              <input
-                value={adv.cssId || ""}
-                onChange={(e) => setAdvField("cssId", e.target.value)}
-                placeholder="pricing-anchor"
-                className={inputCls}
-              />
+          <div className="space-y-2 pt-2 border-t border-[#252525]/10">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className={labelCls}>CSS ID</label>
+                <input
+                  value={adv.cssId || ""}
+                  onChange={(e) => setAdvField("cssId", e.target.value)}
+                  placeholder="pricing-anchor"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>CSS Classes</label>
+                <input
+                  value={adv.cssClasses || ""}
+                  onChange={(e) => setAdvField("cssClasses", e.target.value)}
+                  placeholder="custom-card"
+                  className={inputCls}
+                />
+              </div>
             </div>
-            <div>
-              <label className={labelCls}>CSS Classes</label>
-              <input
-                value={adv.cssClasses || ""}
-                onChange={(e) => setAdvField("cssClasses", e.target.value)}
-                placeholder="custom-card"
-                className={inputCls}
-              />
+            {(() => {
+              const cid = (adv.cssId || "").trim();
+              if (cid && allDocumentIds.filter((x) => x.trim() === cid).length > 1) {
+                return (
+                  <p className="text-[11px] font-semibold text-red-600 bg-red-50 border border-red-200 px-2.5 py-1.5 rounded-lg">
+                    Duplicate CSS ID &ldquo;#{cid}&rdquo; detected on this page. IDs should be unique.
+                  </p>
+                );
+              }
+              return null;
+            })()}
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-[#252525]/10">
+            <div className="flex items-center justify-between">
+              <label className={labelCls}>Custom HTML Attributes</label>
+              <button
+                type="button"
+                onClick={() =>
+                  setAdvField("attributes", [
+                    ...(adv.attributes || []),
+                    { key: "data-track", value: "" },
+                  ])
+                }
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-black hover:underline cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Add Attribute</span>
+              </button>
             </div>
+            {(adv.attributes || []).map((attr, idx) => (
+              <div key={idx} className="flex items-center gap-1.5">
+                <input
+                  value={attr.key}
+                  onChange={(e) => {
+                    const next = [...(adv.attributes || [])];
+                    next[idx] = { ...next[idx], key: e.target.value };
+                    setAdvField("attributes", next);
+                  }}
+                  placeholder="data-section"
+                  className={cn(inputCls, "font-mono")}
+                />
+                <input
+                  value={attr.value}
+                  onChange={(e) => {
+                    const next = [...(adv.attributes || [])];
+                    next[idx] = { ...next[idx], value: e.target.value };
+                    setAdvField("attributes", next);
+                  }}
+                  placeholder="value"
+                  className={inputCls}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAdvField(
+                      "attributes",
+                      (adv.attributes || []).filter((_, i) => i !== idx)
+                    )
+                  }
+                  className="p-1.5 rounded border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+            <p className="text-[10px] text-[#252525]/60">
+              Supports <code className="font-mono">data-*</code>, <code className="font-mono">aria-*</code>, <code className="font-mono">role</code>, <code className="font-mono">title</code>, <code className="font-mono">tabindex</code>. Inline <code className="font-mono">on*</code> attributes are blocked.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-2">

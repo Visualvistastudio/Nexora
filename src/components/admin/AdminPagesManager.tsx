@@ -41,6 +41,12 @@ import {
   SiteAuditRegistryPanel,
   type AuditLogRow,
 } from "@/components/admin/studio/SiteAuditRegistryPanel";
+import {
+  GlobalDesignTokensPanel,
+  PopupsManagerPanel,
+  type BuilderPopupRow,
+  type DesignTokensPayload,
+} from "@/components/admin/studio/DesignTokensAndPopupsPanel";
 import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
 import type { StudioDocument } from "@/lib/studio/types";
 
@@ -52,6 +58,8 @@ export function AdminPagesManager({
   dynamicTypes = [],
   dynamicEntries = [],
   auditLogs = [],
+  designTokens,
+  popups = [],
   permissions = {},
   userRole = "ADMIN",
   initialSubTab,
@@ -75,6 +83,8 @@ export function AdminPagesManager({
   dynamicTypes?: DynamicTypeRow[];
   dynamicEntries?: DynamicEntryRow[];
   auditLogs?: AuditLogRow[];
+  designTokens?: DesignTokensPayload;
+  popups?: BuilderPopupRow[];
   permissions?: Record<string, boolean>;
   userRole?: string;
   initialSubTab?: string;
@@ -98,6 +108,8 @@ export function AdminPagesManager({
     | "theme"
     | "menus"
     | "components"
+    | "design-tokens"
+    | "popups"
     | "audit"
   >(() => {
     if (
@@ -106,6 +118,8 @@ export function AdminPagesManager({
       initialSubTab === "theme" ||
       initialSubTab === "menus" ||
       initialSubTab === "components" ||
+      initialSubTab === "design-tokens" ||
+      initialSubTab === "popups" ||
       initialSubTab === "audit"
     ) {
       return initialSubTab;
@@ -115,6 +129,10 @@ export function AdminPagesManager({
   const [editingComponentId, setEditingComponentId] = useState<string | null>(
     null
   );
+  const [editingPopup, setEditingPopup] = useState<{
+    popup: BuilderPopupRow;
+    doc: StudioDocument;
+  } | null>(null);
   const [editingPage, setEditingPage] = useState<CmsPageRow | null>(() =>
     initialEditPageSlug
       ? pages.find((p) => p.slug === initialEditPageSlug) || null
@@ -408,7 +426,7 @@ export function AdminPagesManager({
         allPages={pages}
         allTemplates={templates}
         dynamicTypes={dynamicTypes}
-        liveContext={liveContext}
+        liveContext={enrichedLiveContext}
         componentsList={parsedComponents}
         editorTarget={{
           kind: "record-layout",
@@ -460,7 +478,7 @@ export function AdminPagesManager({
         allPages={pages}
         allTemplates={templates}
         dynamicTypes={dynamicTypes}
-        liveContext={liveContext}
+        liveContext={enrichedLiveContext}
         componentsList={parsedComponents}
         editorTarget={{
           kind: "dynamic-template",
@@ -476,6 +494,46 @@ export function AdminPagesManager({
         }}
         onSaved={onRefresh}
         onClose={() => setEditingTemplate(null)}
+      />
+    );
+  }
+
+  if (editingPopup) {
+    const freshPopup = popups.find((p) => p.id === editingPopup.popup.id) || editingPopup.popup;
+    const syntheticPopupPage: CmsPageRow = {
+      id: `popup:${freshPopup.id}`,
+      title: freshPopup.name,
+      slug: freshPopup.slug,
+      routePath: "/",
+      pageType: "CUSTOM",
+      renderMode: "BUILDER_FULL",
+      schemaVersion: 2,
+      elementsJson: "[]",
+      draftDocumentJson: freshPopup.documentJson,
+      publishedDocumentJson: freshPopup.documentJson,
+      pageCss: freshPopup.pageCss || "",
+      showInNav: false,
+      status: freshPopup.status,
+      seoTitle: "",
+      seoDescription: "",
+      updatedAt: freshPopup.updatedAt,
+    };
+    return (
+      <ElementorBuilder
+        page={syntheticPopupPage}
+        allPages={pages}
+        allTemplates={templates}
+        dynamicTypes={dynamicTypes}
+        liveContext={enrichedLiveContext}
+        componentsList={parsedComponents}
+        editorTarget={{
+          kind: "popup",
+          popupId: freshPopup.id,
+          popupName: freshPopup.name,
+          popupSlug: freshPopup.slug,
+        }}
+        onSaved={onRefresh}
+        onClose={() => setEditingPopup(null)}
       />
     );
   }
@@ -514,6 +572,8 @@ export function AdminPagesManager({
             { id: "theme", label: "Header & Footer Builder" },
             { id: "menus", label: "Menus & Mega Menus" },
             { id: "components", label: `Master Components (${components.length})` },
+            { id: "design-tokens", label: "Global Design Tokens" },
+            { id: "popups", label: `Popups (${popups.length})` },
             { id: "audit", label: "Editability Registry & Audit" },
           ] as const
         ).map((tab) => (
@@ -588,6 +648,22 @@ export function AdminPagesManager({
           components={components}
           editingComponentId={editingComponentId}
           onSelectEditComponent={setEditingComponentId}
+          onRefresh={onRefresh}
+        />
+      ) : null}
+
+      {studioArea === "design-tokens" ? (
+        <GlobalDesignTokensPanel
+          initialTokens={designTokens}
+          canEditCode={permissions["code:edit"] !== false}
+          onRefresh={onRefresh}
+        />
+      ) : null}
+
+      {studioArea === "popups" ? (
+        <PopupsManagerPanel
+          popups={popups}
+          onEditPopupVisual={(popup, doc) => setEditingPopup({ popup, doc })}
           onRefresh={onRefresh}
         />
       ) : null}

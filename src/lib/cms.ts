@@ -26,6 +26,7 @@ import {
   DEFAULT_PRIMARY_MENU_ITEMS,
   matchesThemeConditions,
 } from "@/lib/studio/theme-defaults";
+import { getActivePluginRuntimeData } from "@/lib/plugins-sdk/service";
 import type {
   BuilderComponentRecord,
   FooterConfig,
@@ -981,6 +982,7 @@ export async function getElementorLiveContext(options?: {
     teamMembers,
     componentsMap,
     customTypes,
+    pluginRuntime,
   ] = await Promise.all([
     getSiteSettings(),
     getPublishedServices(),
@@ -991,6 +993,7 @@ export async function getElementorLiveContext(options?: {
     getPublishedTeamMembers(),
     getPublishedBuilderComponentsMap(),
     getPublishedDynamicContentTypes(),
+    getActivePluginRuntimeData(),
   ]);
 
   const customEntriesByType: Record<
@@ -1100,5 +1103,96 @@ export async function getElementorLiveContext(options?: {
       profileImage: tm.profileImage,
     })),
     customEntriesByType,
+    pluginRuntime,
   };
+}
+
+export const DEFAULT_PUBLIC_DESIGN_TOKENS = {
+  colors: {
+    brandBlack: "#000000",
+    brandCharcoal: "#252525",
+    brandLime: "#D5F36A",
+    brandPeach: "#E7A17B",
+    brandIvory: "#F7F5EF",
+    surfaceWhite: "#FFFFFF",
+  },
+  typography: {
+    displayFont: "Archivo",
+    bodyFont: "Instrument Sans",
+    accentFont: "Caveat",
+    baseSizePx: 16,
+    headingWeight: "700",
+  },
+  buttons: {
+    borderRadiusPx: 9999,
+    paddingX: 24,
+    paddingY: 12,
+  },
+  radii: {
+    cardRadiusPx: 20,
+    inputRadiusPx: 12,
+  },
+  spacing: {
+    containerMaxWidthPx: 1280,
+    sectionPaddingYPx: 80,
+  },
+  customCss: "",
+  customJs: "",
+};
+
+export async function getPublishedGlobalDesignTokens() {
+  return withSafeDb(async () => {
+    const row = await prisma.globalDesignToken.findUnique({
+      where: { id: "global" },
+    });
+    if (!row) return DEFAULT_PUBLIC_DESIGN_TOKENS;
+    return {
+      colors: {
+        ...DEFAULT_PUBLIC_DESIGN_TOKENS.colors,
+        ...parseJson<Record<string, string>>(row.colorsJson, {}),
+      },
+      typography: {
+        ...DEFAULT_PUBLIC_DESIGN_TOKENS.typography,
+        ...parseJson<Record<string, unknown>>(row.typographyJson, {}),
+      },
+      buttons: {
+        ...DEFAULT_PUBLIC_DESIGN_TOKENS.buttons,
+        ...parseJson<Record<string, unknown>>(row.buttonsJson, {}),
+      },
+      radii: {
+        ...DEFAULT_PUBLIC_DESIGN_TOKENS.radii,
+        ...parseJson<Record<string, unknown>>(row.radiiJson, {}),
+      },
+      spacing: {
+        ...DEFAULT_PUBLIC_DESIGN_TOKENS.spacing,
+        ...parseJson<Record<string, unknown>>(row.spacingJson, {}),
+      },
+      customCss: row.customCss || "",
+      customJs: row.customJs || "",
+    };
+  }, DEFAULT_PUBLIC_DESIGN_TOKENS);
+}
+
+export async function getPublishedBuilderPopups() {
+  return withSafeDb(async () => {
+    const rows = await prisma.builderPopup.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: [{ updatedAt: "desc" }],
+    });
+    return rows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      pageCss: p.pageCss,
+      document: parseStudioDocumentJson(p.documentJson),
+      trigger: parseJson<{
+        type: "delay" | "scroll" | "exit-intent" | "click";
+        delaySeconds?: number;
+        scrollPercent?: number;
+        clickSelector?: string;
+        showOncePerSession?: boolean;
+      }>(p.triggerJson, { type: "delay", delaySeconds: 6, showOncePerSession: true }),
+      conditions: parseJson<ThemeCondition[]>(p.conditionsJson, []),
+    }));
+  }, []);
 }

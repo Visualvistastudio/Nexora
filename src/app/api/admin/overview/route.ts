@@ -18,6 +18,11 @@ import {
 import { getDefaultSystemCmsPages } from "@/lib/page-builder";
 import { getPermissionsMap, hasPermission } from "@/lib/permissions";
 import {
+  getActivePluginRuntimeData,
+  getFullPluginsWorkspaceState,
+} from "@/lib/plugins-sdk/service";
+import { DEFAULT_DESIGN_TOKENS } from "@/app/api/admin/design-tokens/route";
+import {
   BUILT_IN_CONTENT_TYPES,
   WEBSITE_ROUTE_INVENTORY,
 } from "@/lib/studio/universal-registry";
@@ -58,6 +63,10 @@ export async function GET() {
       dynamicEntries,
       recordLayouts,
       auditLogs,
+      marketplaceState,
+      pluginRuntime,
+      designTokenRow,
+      popups,
     ] = await Promise.all([
       prisma.service.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
       prisma.solution.findMany({ orderBy: [{ displayOrder: "asc" }] }),
@@ -133,6 +142,10 @@ export async function GET() {
             take: 80,
           })
         : Promise.resolve([]),
+      getFullPluginsWorkspaceState(),
+      getActivePluginRuntimeData(),
+      prisma.globalDesignToken.findUnique({ where: { id: "global" } }),
+      prisma.builderPopup.findMany({ orderBy: [{ updatedAt: "desc" }] }),
     ]);
 
     const eventSummary = events.reduce<Record<string, number>>((acc, ev) => {
@@ -164,6 +177,21 @@ export async function GET() {
       dynamicEntries,
       recordLayouts,
       auditLogs,
+      marketplaceState,
+      pluginRuntime,
+      designTokens: designTokenRow
+        ? {
+            id: designTokenRow.id,
+            colors: { ...DEFAULT_DESIGN_TOKENS.colors, ...JSON.parse(designTokenRow.colorsJson || "{}") },
+            typography: { ...DEFAULT_DESIGN_TOKENS.typography, ...JSON.parse(designTokenRow.typographyJson || "{}") },
+            buttons: { ...DEFAULT_DESIGN_TOKENS.buttons, ...JSON.parse(designTokenRow.buttonsJson || "{}") },
+            radii: { ...DEFAULT_DESIGN_TOKENS.radii, ...JSON.parse(designTokenRow.radiiJson || "{}") },
+            spacing: { ...DEFAULT_DESIGN_TOKENS.spacing, ...JSON.parse(designTokenRow.spacingJson || "{}") },
+            customCss: designTokenRow.customCss,
+            customJs: designTokenRow.customJs,
+          }
+        : { id: "global", ...DEFAULT_DESIGN_TOKENS, customCss: "", customJs: "" },
+      popups,
       permissions: getPermissionsMap(session.role),
       routeInventory: WEBSITE_ROUTE_INVENTORY,
       builtInContentTypes: BUILT_IN_CONTENT_TYPES,
@@ -199,6 +227,16 @@ export async function GET() {
       dynamicEntries: [],
       recordLayouts: [],
       auditLogs: [],
+      marketplaceState: null,
+      pluginRuntime: {
+        registeredWidgets: [],
+        frontendCssBlocks: [],
+        frontendJsBlocks: [],
+        motionPresets: [],
+        activePluginSlugs: [],
+      },
+      designTokens: { id: "global", ...DEFAULT_DESIGN_TOKENS, customCss: "", customJs: "" },
+      popups: [],
       permissions: getPermissionsMap(session.role),
       routeInventory: WEBSITE_ROUTE_INVENTORY,
       builtInContentTypes: BUILT_IN_CONTENT_TYPES,

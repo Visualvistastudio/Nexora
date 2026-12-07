@@ -472,3 +472,116 @@ model CmsPlugin {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
+
+model MarketplacePlugin {
+  id                String   @id @default(cuid())
+  slug              String   @unique
+  name              String
+  tagline           String   @default("")
+  description       String   @default("")
+  developerName     String   @default("Nexora Studio")
+  developerSlug     String   @default("nexora-studio")
+  category          String   @default("Page Builder Widgets")
+  iconName          String   @default("plug")
+  bannerUrl         String   @default("")
+  screenshotsJson   String   @default("[]")
+  docsMarkdown      String   @default("")
+  supportUrl        String   @default("")
+  homepageUrl       String   @default("")
+  pricingTier       String   @default("FREE") // FREE | PREMIUM
+  priceLabel        String   @default("Free")
+  minStudioVersion  String   @default("2.0.0")
+  testedUpToVersion String   @default("2.5.0")
+  isFeatured        Boolean  @default(false)
+  isRecommended     Boolean  @default(false)
+  isBuiltIn         Boolean  @default(false)
+  isPrivate         Boolean  @default(false)
+  isPublished       Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model PluginVersion {
+  id                  String   @id @default(cuid())
+  pluginSlug          String
+  version             String
+  changelog           String   @default("")
+  manifestJson        String   @default("{}")
+  bundleJson          String   @default("{}")
+  packageSha256       String   @default("")
+  dependenciesJson    String   @default("[]")
+  permissionsJson     String   @default("[]")
+  wpMetadataJson      String   @default("")
+  compatibilityStatus String   @default("COMPATIBLE") // COMPATIBLE | WP_INCOMPATIBLE | INCOMPATIBLE
+  compatibilityNotes  String   @default("")
+  sourceType          String   @default("MARKETPLACE") // MARKETPLACE | UPLOADED_ZIP | BUILTIN
+  createdAt           DateTime @default(now())
+
+  @@unique([pluginSlug, version])
+  @@index([pluginSlug])
+}
+
+model PluginInstallation {
+  id                      String    @id @default(cuid())
+  siteId                  String    @default("default")
+  pluginSlug              String
+  installedVersion        String    @default("1.0.0")
+  previousVersion         String    @default("")
+  status                  String    @default("INACTIVE") // INSTALLED | ACTIVE | INACTIVE | FAILED
+  configJson              String    @default("{}")
+  approvedPermissionsJson String    @default("[]")
+  preserveDataOnUninstall Boolean   @default(true)
+  backupSnapshotJson      String    @default("{}")
+  installedBy             String    @default("")
+  activatedAt             DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@unique([siteId, pluginSlug])
+  @@index([siteId, status])
+}
+
+model PluginExtensionItem {
+  id           String   @id @default(cuid())
+  siteId       String   @default("default")
+  pluginSlug   String
+  kind         String   // WIDGET | CATEGORY | CONTROL | MOTION_PRESET | DYNAMIC_SOURCE | SCRIPT | STYLE | ADMIN_PANEL
+  extensionKey String
+  label        String   @default("")
+  category     String   @default("")
+  payloadJson  String   @default("{}")
+  enabled      Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([siteId, pluginSlug, kind, extensionKey])
+  @@index([siteId, kind, enabled])
+}
+
+model GlobalDesignToken {
+  id             String   @id @default("global")
+  colorsJson     String   @default("{}")
+  typographyJson String   @default("{}")
+  buttonsJson    String   @default("{}")
+  radiiJson      String   @default("{}")
+  shadowsJson    String   @default("{}")
+  spacingJson    String   @default("{}")
+  customCss      String   @default("")
+  customJs       String   @default("")
+  updatedBy      String   @default("")
+  updatedAt      DateTime @updatedAt
+}
+
+model BuilderPopup {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  status         String   @default("DRAFT") // DRAFT | PUBLISHED
+  documentJson   String   @default("{}")
+  triggerJson    String   @default("{}")
+  conditionsJson String   @default("[]")
+  pageCss        String   @default("")
+  updatedBy      String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}

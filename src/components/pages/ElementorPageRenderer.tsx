@@ -34,6 +34,7 @@ import type {
 } from "@/lib/page-builder";
 import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
 import type { DynamicActiveRecord } from "@/lib/studio/data-binding";
+import type { RegisteredRuntimeWidget } from "@/lib/plugins-sdk/types";
 
 export interface ElementorLiveContext {
   budgetOptions?: string[];
@@ -106,6 +107,13 @@ export interface ElementorLiveContext {
       data?: Record<string, unknown>;
     }>
   >;
+  pluginRuntime?: {
+    registeredWidgets: RegisteredRuntimeWidget[];
+    frontendCssBlocks: string[];
+    frontendJsBlocks: string[];
+    motionPresets?: Array<{ id: string; label: string; cssKeyframes: string; animationValue: string }>;
+    activePluginSlugs: string[];
+  };
 }
 
 export interface ElementorInteractiveProps {

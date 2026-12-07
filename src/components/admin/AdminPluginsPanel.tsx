@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Plug,
   Settings,
@@ -12,9 +12,26 @@ import {
   ArrowLeft,
   Power,
   Mail,
+  Store,
+  Upload,
+  Code2,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { parseJson } from "@/lib/json";
 import type { SafeCmsPlugin } from "@/lib/plugins";
+import {
+  PluginMarketplaceBrowser,
+  type CatalogPluginRow,
+  type PluginInstallationRow,
+  type PluginVersionRow,
+} from "@/components/admin/plugins/PluginMarketplaceBrowser";
+import { PluginUploadAndSdkPanel } from "@/components/admin/plugins/PluginUploadAndSdkPanel";
+import {
+  PLUGIN_MARKETPLACE_CATEGORIES,
+  type PluginControlField,
+  type StudioPluginManifest,
+} from "@/lib/plugins-sdk/types";
 
 const MAIL_PRESETS = [
   {
@@ -51,19 +68,40 @@ const MAIL_PRESETS = [
   },
 ];
 
+export interface PluginsWorkspaceStateProp {
+  catalog: CatalogPluginRow[];
+  versions: PluginVersionRow[];
+  installations: PluginInstallationRow[];
+  extensions?: Array<Record<string, unknown>>;
+}
+
 export function AdminPluginsPanel({
   plugins,
+  marketplaceState,
   dbConnected = true,
   onRefresh,
 }: {
   plugins: SafeCmsPlugin[];
+  marketplaceState?: PluginsWorkspaceStateProp;
   dbConnected?: boolean;
   onRefresh: () => Promise<void>;
 }) {
-  const [subView, setSubView] = useState<"installed" | "add" | "configure">(
-    "installed"
-  );
+  const [subView, setSubView] = useState<
+    "installed" | "marketplace" | "upload" | "sdk" | "admin" | "add" | "configure"
+  >("installed");
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+
+  // Marketplace Catalog Admin creation state
+  const [newCatalogName, setNewCatalogName] = useState("");
+  const [newCatalogSlug, setNewCatalogSlug] = useState("");
+  const [newCatalogTagline, setNewCatalogTagline] = useState("");
+  const [newCatalogCategory, setNewCatalogCategory] = useState<string>(
+    PLUGIN_MARKETPLACE_CATEGORIES[0]
+  );
+  const [newCatalogTier, setNewCatalogTier] = useState<"FREE" | "PREMIUM">("FREE");
+  const [newCatalogPrice, setNewCatalogPrice] = useState("Free");
+  const [newCatalogPrivate, setNewCatalogPrivate] = useState(false);
+  const [savingCatalog, setSavingCatalog] = useState(false);
 
   const [busySlug, setBusySlug] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
@@ -112,6 +150,56 @@ export function AdminPluginsPanel({
 
   const activePlugin =
     plugins.find((p) => p.slug === selectedSlug) || null;
+  const selectedInstall = useMemo(
+    () =>
+      marketplaceState?.installations.find((i) => i.pluginSlug === selectedSlug) ||
+      null,
+    [marketplaceState, selectedSlug]
+  );
+  const selectedCatalog = useMemo(
+    () =>
+      marketplaceState?.catalog.find((c) => c.slug === selectedSlug) || null,
+    [marketplaceState, selectedSlug]
+  );
+  const selectedManifest = useMemo<StudioPluginManifest | null>(() => {
+    if (!marketplaceState || !selectedSlug) return null;
+    const ver =
+      marketplaceState.versions.find(
+        (v) =>
+          v.pluginSlug === selectedSlug &&
+          (!selectedInstall || v.version === selectedInstall.installedVersion)
+      ) || marketplaceState.versions.find((v) => v.pluginSlug === selectedSlug);
+    return ver ? parseJson<StudioPluginManifest | null>(ver.manifestJson, null) : null;
+  }, [marketplaceState, selectedSlug, selectedInstall]);
+
+  const openPluginBySlug = (slug: string) => {
+    const legacyMatch = plugins.find((p) => p.slug === slug);
+    if (legacyMatch) {
+      openPluginSettings(legacyMatch);
+      return;
+    }
+    setErrorMsg("");
+    setNotice("");
+    setTestResult(null);
+    setSelectedSlug(slug);
+    const inst = marketplaceState?.installations.find((i) => i.pluginSlug === slug);
+    const ver =
+      marketplaceState?.versions.find(
+        (v) => v.pluginSlug === slug && (!inst || v.version === inst.installedVersion)
+      ) || marketplaceState?.versions.find((v) => v.pluginSlug === slug);
+    const manifest = ver
+      ? parseJson<StudioPluginManifest | null>(ver.manifestJson, null)
+      : null;
+    const savedConfig = inst
+      ? parseJson<Record<string, unknown>>(inst.configJson, {})
+      : {};
+    const defaults: Record<string, unknown> = {};
+    for (const f of manifest?.globalSettingsSchema || []) {
+      defaults[f.key] = f.defaultValue;
+    }
+    setGenericConfigDraft({ ...defaults, ...savedConfig });
+    setSubView("configure");
+  };
 
   const openPluginSettings = (plugin: SafeCmsPlugin) => {
     setErrorMsg("");
@@ -248,31 +336,125 @@ export function AdminPluginsPanel({
 
   const handleSaveGenericConfig = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activePlugin || savingConfig) return;
+    if (!selectedSlug || savingConfig) return;
     setSavingConfig(true);
     setErrorMsg("");
     setNotice("");
     try {
-      const res = await fetch("/api/admin/plugins", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: activePlugin.id,
-          config: genericConfigDraft,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErrorMsg(data.error || "Could not save plugin settings.");
-        return;
+      if (activePlugin) {
+        const res = await fetch("/api/admin/plugins", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: activePlugin.id,
+            config: genericConfigDraft,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setErrorMsg(data.error || "Could not save plugin settings.");
+          return;
+        }
       }
-      setNotice(`${activePlugin.name} settings saved.`);
+
+      if (selectedInstall) {
+        const lcRes = await fetch("/api/admin/plugins/lifecycle", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "configure",
+            pluginSlug: selectedSlug,
+            config: genericConfigDraft,
+          }),
+        });
+        const lcData = await lcRes.json().catch(() => ({}));
+        if (!lcRes.ok) {
+          setErrorMsg(lcData.error || "Could not save plugin settings.");
+          return;
+        }
+      }
+
+      setNotice(`${activePlugin?.name || selectedCatalog?.name || selectedSlug} settings saved.`);
       await onRefresh();
     } catch {
       setErrorMsg("Network error saving plugin settings.");
     } finally {
       setSavingConfig(false);
     }
+  };
+
+  const handleCreateCatalogListing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatalogName.trim() || savingCatalog) return;
+    setSavingCatalog(true);
+    setErrorMsg("");
+    setNotice("");
+    try {
+      const slug = (newCatalogSlug || newCatalogName)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-|-$/g, "");
+      const res = await fetch("/api/admin/marketplace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug,
+          name: newCatalogName.trim(),
+          tagline: newCatalogTagline.trim(),
+          description: newCatalogTagline.trim() || `${newCatalogName.trim()} Studio plugin`,
+          category: newCatalogCategory,
+          pricingTier: newCatalogTier,
+          priceLabel: newCatalogTier === "FREE" ? "Free" : newCatalogPrice || "$29",
+          isPrivate: newCatalogPrivate,
+          isPublished: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data.error || "Failed creating marketplace entry.");
+        return;
+      }
+      setNewCatalogName("");
+      setNewCatalogSlug("");
+      setNewCatalogTagline("");
+      setNotice("Marketplace catalog entry added.");
+      await onRefresh();
+    } finally {
+      setSavingCatalog(false);
+    }
+  };
+
+  const handleToggleCatalogFlag = async (
+    item: CatalogPluginRow,
+    patch: Partial<CatalogPluginRow>
+  ) => {
+    setErrorMsg("");
+    const res = await fetch("/api/admin/marketplace", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id, ...patch }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErrorMsg(data.error || "Failed updating catalog listing.");
+      return;
+    }
+    await onRefresh();
+  };
+
+  const handleDeleteCatalogItem = async (item: CatalogPluginRow) => {
+    if (!confirm(`Delete marketplace listing "${item.name}"?`)) return;
+    const res = await fetch(`/api/admin/marketplace?id=${encodeURIComponent(item.id)}`, {
+      method: "DELETE",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErrorMsg(data.error || "Failed deleting catalog entry.");
+      return;
+    }
+    setNotice(`Deleted catalog listing "${item.name}".`);
+    await onRefresh();
   };
 
   const handleInstallCustomPlugin = async (e: React.FormEvent) => {
@@ -351,7 +533,7 @@ export function AdminPluginsPanel({
         </div>
       ) : null}
 
-      {/* WordPress-Style Header Bar */}
+      {/* WordPress + Studio Marketplace Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -361,14 +543,90 @@ export function AdminPluginsPanel({
               setSelectedSlug(null);
             }}
             className={cn(
-              "px-4 py-2 rounded-full text-xs font-bold cursor-pointer",
+              "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer",
               subView === "installed"
                 ? "bg-[#000000] text-[#D5F36A]"
                 : "bg-white border border-[#252525]/20 text-[#252525]"
             )}
           >
-            Installed Plugins ({plugins.length})
+            <Plug className="w-3.5 h-3.5" />
+            <span>
+              Installed ({marketplaceState ? marketplaceState.installations.length : plugins.length})
+            </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSubView("marketplace");
+              setSelectedSlug(null);
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer",
+              subView === "marketplace"
+                ? "bg-[#000000] text-[#D5F36A]"
+                : "bg-white border border-[#252525]/20 text-[#252525]"
+            )}
+          >
+            <Store className="w-3.5 h-3.5" />
+            <span>
+              Marketplace ({marketplaceState ? marketplaceState.catalog.length : 0})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!dbConnected}
+            onClick={() => {
+              setSubView("upload");
+              setSelectedSlug(null);
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer disabled:opacity-50",
+              subView === "upload"
+                ? "bg-[#000000] text-[#D5F36A]"
+                : "bg-white border border-[#252525]/20 text-[#252525]"
+            )}
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Upload ZIP</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSubView("sdk");
+              setSelectedSlug(null);
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer",
+              subView === "sdk"
+                ? "bg-[#000000] text-[#D5F36A]"
+                : "bg-white border border-[#252525]/20 text-[#252525]"
+            )}
+          >
+            <Code2 className="w-3.5 h-3.5" />
+            <span>Developer SDK</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!dbConnected}
+            onClick={() => {
+              setSubView("admin");
+              setSelectedSlug(null);
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer disabled:opacity-50",
+              subView === "admin"
+                ? "bg-[#000000] text-[#D5F36A]"
+                : "bg-white border border-[#252525]/20 text-[#252525]"
+            )}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Catalog Admin</span>
+          </button>
+
           <button
             type="button"
             disabled={!dbConnected}
@@ -377,18 +635,18 @@ export function AdminPluginsPanel({
               setSelectedSlug(null);
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer disabled:opacity-50",
+              "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer disabled:opacity-50",
               subView === "add"
                 ? "bg-[#000000] text-[#D5F36A]"
                 : "bg-white border border-[#252525]/20 text-[#252525]"
             )}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add New Plugin</span>
+            <span>Quick Register</span>
           </button>
         </div>
 
-        {smtpPlugin && subView === "installed" ? (
+        {smtpPlugin && (subView === "installed" || subView === "marketplace") ? (
           <button
             type="button"
             onClick={() => openPluginSettings(smtpPlugin)}
@@ -400,8 +658,215 @@ export function AdminPluginsPanel({
         ) : null}
       </div>
 
-      {/* Subview 1: Installed Plugins List */}
-      {subView === "installed" ? (
+      {/* Subview: Marketplace Directory */}
+      {subView === "marketplace" ? (
+        marketplaceState ? (
+          <PluginMarketplaceBrowser
+            mode="marketplace"
+            catalog={marketplaceState.catalog}
+            versions={marketplaceState.versions}
+            installations={marketplaceState.installations}
+            onOpenConfigure={openPluginBySlug}
+            onRefresh={onRefresh}
+          />
+        ) : (
+          <div className="rounded-2xl border border-black/15 bg-white p-6 text-sm text-[#252525]/70">
+            Connect a database to browse and install plugins from the Marketplace Directory.
+          </div>
+        )
+      ) : null}
+
+      {/* Subview: Upload Plugin ZIP */}
+      {subView === "upload" ? (
+        <PluginUploadAndSdkPanel
+          mode="upload"
+          onRefresh={onRefresh}
+          onJumpToInstalled={() => setSubView("installed")}
+        />
+      ) : null}
+
+      {/* Subview: Developer SDK & Reference */}
+      {subView === "sdk" ? (
+        <PluginUploadAndSdkPanel
+          mode="sdk"
+          onRefresh={onRefresh}
+          onJumpToInstalled={() => setSubView("installed")}
+        />
+      ) : null}
+
+      {/* Subview: Marketplace Catalog Administration */}
+      {subView === "admin" ? (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleCreateCatalogListing}
+            className="rounded-2xl border border-black/15 bg-white p-6 space-y-4 max-w-3xl"
+          >
+            <div>
+              <h3 className="font-display text-lg font-bold text-black">
+                Add Marketplace Catalog Entry
+              </h3>
+              <p className="text-xs text-[#252525]/70 mt-0.5">
+                Create a curated or private organizational plugin listing, or toggle visibility/featured flags on existing plugins.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                required
+                value={newCatalogName}
+                onChange={(e) => setNewCatalogName(e.target.value)}
+                placeholder="Plugin Display Name *"
+                className="px-3.5 py-2.5 rounded-xl border border-black/20 text-sm"
+              />
+              <input
+                value={newCatalogSlug}
+                onChange={(e) => setNewCatalogSlug(e.target.value)}
+                placeholder="Slug (auto-generated if blank)"
+                className="px-3.5 py-2.5 rounded-xl border border-black/20 text-sm font-mono"
+              />
+              <select
+                value={newCatalogCategory}
+                onChange={(e) => setNewCatalogCategory(e.target.value)}
+                className="px-3.5 py-2.5 rounded-xl border border-black/20 text-sm bg-white"
+              >
+                {PLUGIN_MARKETPLACE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <div className="flex items-center gap-2">
+                <select
+                  value={newCatalogTier}
+                  onChange={(e) =>
+                    setNewCatalogTier(e.target.value as "FREE" | "PREMIUM")
+                  }
+                  className="px-3 py-2.5 rounded-xl border border-black/20 text-sm bg-white"
+                >
+                  <option value="FREE">Free</option>
+                  <option value="PREMIUM">Premium</option>
+                </select>
+                {newCatalogTier === "PREMIUM" ? (
+                  <input
+                    value={newCatalogPrice}
+                    onChange={(e) => setNewCatalogPrice(e.target.value)}
+                    placeholder="$29/site"
+                    className="flex-1 px-3 py-2.5 rounded-xl border border-black/20 text-sm"
+                  />
+                ) : null}
+              </div>
+            </div>
+            <input
+              value={newCatalogTagline}
+              onChange={(e) => setNewCatalogTagline(e.target.value)}
+              placeholder="Concise tagline & summary"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-black/20 text-sm"
+            />
+            <label className="inline-flex items-center gap-2 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={newCatalogPrivate}
+                onChange={(e) => setNewCatalogPrivate(e.target.checked)}
+              />
+              <span>Private / Organization-only listing</span>
+            </label>
+            <div>
+              <button
+                type="submit"
+                disabled={savingCatalog}
+                className="px-5 py-2.5 rounded-full bg-black text-[#D5F36A] text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {savingCatalog ? "Saving..." : "Publish Catalog Listing"}
+              </button>
+            </div>
+          </form>
+
+          {marketplaceState ? (
+            <div className="rounded-2xl border border-black/15 bg-white overflow-hidden">
+              <div className="p-4 border-b border-black/10 font-bold text-sm text-black">
+                Manage Marketplace Listings ({marketplaceState.catalog.length})
+              </div>
+              <div className="divide-y divide-black/10">
+                {marketplaceState.catalog.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-black">{item.name}</p>
+                      <p className="text-[#252525]/65">
+                        {item.slug} · {item.category} · {item.priceLabel}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleToggleCatalogFlag(item, { isFeatured: !item.isFeatured })
+                        }
+                        className={cn(
+                          "px-2.5 py-1 rounded-full font-bold border cursor-pointer",
+                          item.isFeatured
+                            ? "bg-[#D5F36A] border-black text-black"
+                            : "bg-white border-black/20 text-[#252525]"
+                        )}
+                      >
+                        {item.isFeatured ? "Featured" : "Feature"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleToggleCatalogFlag(item, { isPrivate: !item.isPrivate })
+                        }
+                        className={cn(
+                          "px-2.5 py-1 rounded-full font-bold border cursor-pointer",
+                          item.isPrivate
+                            ? "bg-amber-100 border-amber-300 text-amber-900"
+                            : "bg-white border-black/20 text-[#252525]"
+                        )}
+                      >
+                        {item.isPrivate ? "Private" : "Public"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleToggleCatalogFlag(item, { isPublished: !item.isPublished })
+                        }
+                        className="px-2.5 py-1 rounded-full font-bold border border-black/20 bg-white cursor-pointer"
+                      >
+                        {item.isPublished ? "Published" : "Hidden"}
+                      </button>
+                      {!item.isBuiltIn ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCatalogItem(item)}
+                          className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                          title="Delete catalog entry"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Subview 1: Installed Plugins (Marketplace Lifecycle View when available, else Legacy Fallback) */}
+      {subView === "installed" && marketplaceState && marketplaceState.catalog.length > 0 ? (
+        <PluginMarketplaceBrowser
+          mode="installed"
+          catalog={marketplaceState.catalog}
+          versions={marketplaceState.versions}
+          installations={marketplaceState.installations}
+          onOpenConfigure={openPluginBySlug}
+          onRefresh={onRefresh}
+        />
+      ) : null}
+
+      {subView === "installed" && (!marketplaceState || marketplaceState.catalog.length === 0) ? (
         <div className="rounded-2xl border border-[#252525]/15 bg-white overflow-hidden">
           <div className="p-5 border-b border-[#252525]/10">
             <h3 className="font-display text-lg font-bold text-[#000000] flex items-center gap-2">
@@ -599,7 +1064,7 @@ export function AdminPluginsPanel({
       ) : null}
 
       {/* Subview 3: Plugin Settings (Including WordPress-Style Mail SMTP Wizard) */}
-      {subView === "configure" && activePlugin ? (
+      {subView === "configure" && (activePlugin || selectedInstall || selectedCatalog) ? (
         <div className="space-y-6">
           <button
             type="button"
@@ -613,7 +1078,7 @@ export function AdminPluginsPanel({
             <span>Back to Installed Plugins</span>
           </button>
 
-          {activePlugin.slug === "nexora-smtp" ? (
+          {selectedSlug === "nexora-smtp" && activePlugin ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <form
                 onSubmit={handleSaveSmtp}
@@ -891,50 +1356,116 @@ export function AdminPluginsPanel({
               className="rounded-2xl border border-[#252525]/15 bg-white p-6 space-y-4 max-w-2xl"
             >
               <h3 className="font-display text-lg font-bold text-[#000000]">
-                {activePlugin.name} — Settings
+                {activePlugin?.name || selectedCatalog?.name || selectedSlug} — Settings
               </h3>
               <p className="text-xs text-[#252525]/70">
-                {activePlugin.description}
+                {activePlugin?.description ||
+                  selectedCatalog?.description ||
+                  "Configure plugin runtime options."}
               </p>
 
-              {Object.keys(genericConfigDraft).length === 0 ? (
-                <p className="text-xs text-[#252525]/60 py-2">
-                  This plugin runs automatically when active with no extra configuration fields.
-                </p>
-              ) : (
-                Object.entries(genericConfigDraft).map(([key, value]) => (
-                  <div key={key}>
+              {(selectedManifest?.globalSettingsSchema || []).map((field: PluginControlField) => {
+                const val = genericConfigDraft[field.key] ?? field.defaultValue;
+                return (
+                  <div key={field.key}>
                     <label className="block text-xs font-bold uppercase tracking-wider text-[#252525]/75 mb-1">
-                      {key}
+                      {field.label}
                     </label>
-                    {typeof value === "boolean" ? (
+                    {field.type === "toggle" ? (
                       <label className="inline-flex items-center gap-2 text-xs font-semibold">
                         <input
                           type="checkbox"
-                          checked={value}
+                          checked={Boolean(val)}
                           onChange={(e) =>
                             setGenericConfigDraft((prev) => ({
                               ...prev,
-                              [key]: e.target.checked,
+                              [field.key]: e.target.checked,
                             }))
                           }
                         />
-                        <span>Enabled</span>
+                        <span>{field.helpText || "Enabled"}</span>
                       </label>
-                    ) : (
-                      <input
-                        value={String(value ?? "")}
+                    ) : field.type === "select" ? (
+                      <select
+                        value={String(val ?? "")}
                         onChange={(e) =>
                           setGenericConfigDraft((prev) => ({
                             ...prev,
-                            [key]: e.target.value,
+                            [field.key]: e.target.value,
+                          }))
+                        }
+                        className="w-full px-3.5 py-2 rounded-xl border border-[#252525]/20 text-sm bg-white"
+                      >
+                        {(field.options || []).map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type={field.type === "number" ? "number" : "text"}
+                        value={String(val ?? "")}
+                        onChange={(e) =>
+                          setGenericConfigDraft((prev) => ({
+                            ...prev,
+                            [field.key]:
+                              field.type === "number" ? Number(e.target.value) : e.target.value,
                           }))
                         }
                         className="w-full px-3.5 py-2 rounded-xl border border-[#252525]/20 text-sm"
                       />
                     )}
                   </div>
-                ))
+                );
+              })}
+
+              {Object.keys(genericConfigDraft).length === 0 &&
+              (selectedManifest?.globalSettingsSchema || []).length === 0 ? (
+                <p className="text-xs text-[#252525]/60 py-2">
+                  This plugin runs automatically when active with no extra configuration fields.
+                </p>
+              ) : (
+                Object.entries(genericConfigDraft)
+                  .filter(
+                    ([k]) =>
+                      !(selectedManifest?.globalSettingsSchema || []).some(
+                        (f) => f.key === k
+                      )
+                  )
+                  .map(([key, value]) => (
+                    <div key={key}>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[#252525]/75 mb-1">
+                        {key}
+                      </label>
+                      {typeof value === "boolean" ? (
+                        <label className="inline-flex items-center gap-2 text-xs font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={value}
+                            onChange={(e) =>
+                              setGenericConfigDraft((prev) => ({
+                                ...prev,
+                                [key]: e.target.checked,
+                              }))
+                            }
+                          />
+                          <span>Enabled</span>
+                        </label>
+                      ) : (
+                        <input
+                          value={String(value ?? "")}
+                          onChange={(e) =>
+                            setGenericConfigDraft((prev) => ({
+                              ...prev,
+                              [key]: e.target.value,
+                            }))
+                          }
+                          className="w-full px-3.5 py-2 rounded-xl border border-[#252525]/20 text-sm"
+                        />
+                      )}
+                    </div>
+                  ))
               )}
 
               <button

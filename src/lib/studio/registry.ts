@@ -481,6 +481,318 @@ export const STUDIO_WIDGET_REGISTRY: StudioWidgetDefinition[] = [
       }),
   },
   {
+    type: "css",
+    label: "Custom CSS Widget",
+    category: "Interactive & Code",
+    description: "Scoped or page stylesheet rules injected dynamically",
+    isContainer: false,
+    defaultName: "Custom CSS",
+    createDefault: (name = "Custom CSS") =>
+      baseNode("css", name, {
+        css: "/* Custom widget CSS */\n.nx-accent-badge { background: #D5F36A; color: #000000; }",
+      }),
+  },
+  {
+    type: "js",
+    label: "Custom JS Lifecycle",
+    category: "Interactive & Code",
+    description: "Isolated client-side JavaScript interaction block",
+    isContainer: false,
+    defaultName: "Custom JS",
+    createDefault: (name = "Custom JS") =>
+      baseNode("js", name, {
+        js: "// Runs safely on live routes inside try/catch\nconsole.log('Custom widget mounted');",
+        runInPreview: false,
+      }),
+  },
+  {
+    type: "accordion",
+    label: "Accordion",
+    category: "Interactive & Code",
+    description: "Expandable collapsible FAQ & spec accordion",
+    isContainer: false,
+    defaultName: "Accordion",
+    createDefault: (name = "Accordion") =>
+      baseNode("accordion", name, {
+        items: [
+          { title: "How does visual editing work?", body: "Select any block on the canvas and adjust layout, styles, or interactions visually." },
+          { title: "Are plugins modular?", body: "Yes. Activate, configure, update, or deactivate plugins cleanly at any time." },
+        ],
+      }),
+  },
+  {
+    type: "tabs",
+    label: "Tabs Panel",
+    category: "Interactive & Code",
+    description: "Interactive tabbed content switcher",
+    isContainer: false,
+    defaultName: "Tabs",
+    createDefault: (name = "Tabs") =>
+      baseNode("tabs", name, {
+        items: [
+          { label: "Architecture", content: "Clean server-first foundation paired with fluid client interactions." },
+          { label: "Performance", content: "Zero-bloat code splitting ensures fast Core Web Vitals." },
+          { label: "Scalability", content: "Custom post types, reusable components, and marketplace plugins." },
+        ],
+      }),
+  },
+  {
+    type: "progress-bar",
+    label: "Progress Bar",
+    category: "Interactive & Code",
+    description: "Animated KPI / benchmark progress meter",
+    isContainer: false,
+    defaultName: "Progress Bar",
+    createDefault: (name = "Progress Bar") =>
+      baseNode("progress-bar", name, {
+        label: "Lighthouse Performance",
+        percentage: 98,
+        barColor: "#D5F36A",
+      }),
+  },
+  {
+    type: "counter",
+    label: "Animated Counter",
+    category: "Typography",
+    description: "Viewport-triggered numeric stat roll-up counter",
+    isContainer: false,
+    defaultName: "Counter",
+    createDefault: (name = "Counter") =>
+      baseNode("counter", name, {
+        targetValue: 140,
+        prefix: "",
+        suffix: "+",
+        label: "Digital Products Shipped",
+        durationMs: 900,
+      }),
+  },
+  {
+    type: "rating",
+    label: "Star Rating",
+    category: "Typography",
+    description: "Verified star score indicator badge",
+    isContainer: false,
+    defaultName: "Rating",
+    createDefault: (name = "Rating") =>
+      baseNode("rating", name, {
+        rating: 5,
+        label: "5.0 Verified Agency Rating",
+      }),
+  },
+  {
+    type: "pricing-table",
+    label: "Pricing Card",
+    category: "Cards",
+    description: "Conversion-ready tier card with highlighted CTA",
+    isContainer: false,
+    defaultName: "Pricing Tier",
+    createDefault: (name = "Pricing Tier") =>
+      baseNode("pricing-table", name, {
+        tierName: "Growth Retainer",
+        price: "$4,500",
+        period: "/ month",
+        badge: "Most Popular",
+        highlighted: true,
+        features: [
+          "Custom Next.js Storefront",
+          "Studio Visual CMS & 3D",
+          "Conversion Rate Sprints",
+          "Priority Support",
+        ],
+        ctaLabel: "Book Strategy Call",
+        ctaHref: "#contact",
+      }),
+  },
+  {
+    type: "countdown",
+    label: "Countdown Timer",
+    category: "Interactive & Code",
+    description: "Live launch & offer countdown clock",
+    isContainer: false,
+    defaultName: "Countdown",
+    createDefault: (name = "Countdown") =>
+      baseNode("countdown", name, {
+        heading: "Campaign Launch Countdown",
+        targetIso: "",
+      }),
+  },
+  {
+    type: "breadcrumbs",
+    label: "Breadcrumbs",
+    category: "CMS & Dynamic",
+    description: "Accessible route breadcrumb trail",
+    isContainer: false,
+    defaultName: "Breadcrumbs",
+    createDefault: (name = "Breadcrumbs") =>
+      baseNode("breadcrumbs", name, {
+        currentLabel: "Overview",
+        separator: "/",
+      }),
+  },
+  {
+    type: "search-bar",
+    label: "Site Search Bar",
+    category: "Interactive & Code",
+    description: "Live search bar routing queries cleanly",
+    isContainer: false,
+    defaultName: "Search Bar",
+    createDefault: (name = "Search Bar") =>
+      baseNode("search-bar", name, {
+        placeholder: "Search case studies, services & insights...",
+        targetPath: "/insights",
+      }),
+  },
+  {
+    type: "marquee",
+    label: "Rolling Ticker",
+    category: "Interactive & Code",
+    description: "High-contrast brand statement ribbon",
+    isContainer: false,
+    defaultName: "Ticker",
+    createDefault: (name = "Ticker") =>
+      baseNode("marquee", name, {
+        items: ["NEXT.JS", "STUDIO BUILDER", "3D EXPERIENCES", "CUSTOM PLUGINS", "CONVERSION UX"],
+      }),
+  },
+  {
+    type: "popup-trigger",
+    label: "Popup Trigger Button",
+    category: "Buttons",
+    description: "Opens a published Studio Popup Overlay on click",
+    isContainer: false,
+    defaultName: "Popup Trigger",
+    createDefault: (name = "Popup Trigger") =>
+      baseNode("popup-trigger", name, {
+        label: "Unlock Free Growth Audit",
+        popupSlug: "",
+      }),
+  },
+  {
+    type: "3d-scroll-experience",
+    label: "3D Scroll Experience",
+    category: "3D & Immersive Experiences",
+    description: "Viewport scroll-driven perspective depth card with scrubber & reduced-motion support",
+    isContainer: false,
+    defaultName: "3D Scroll Experience",
+    createDefault: (name = "3D Scroll Experience") =>
+      baseNode("3d-scroll-experience", name, {
+        badge: "3D Scroll Story",
+        headline: "Spatial Storytelling on Scroll",
+        subtitle: "Smooth GPU-composited 3D perspective tied to scroll depth.",
+        maxRotateDeg: 18,
+        depthPx: 65,
+        stickyMode: true,
+        imageUrl: "",
+      }),
+  },
+  {
+    type: "3d-card",
+    label: "3D Tilt Card",
+    category: "3D & Immersive Experiences",
+    description: "Pointer-reactive 3D card with Z-layered badge and glare highlight",
+    isContainer: false,
+    defaultName: "3D Card",
+    createDefault: (name = "3D Card") =>
+      baseNode("3d-card", name, {
+        eyebrow: "Interactive 3D",
+        badge: "Preserve 3D",
+        title: "Multi-Layer Parallax Card",
+        body: "Hover across any quadrant to tilt the Z-axis and inspect dynamic light glare.",
+        maxTiltDeg: 14,
+        bgColor: "#000000",
+        textColor: "#FFFFFF",
+        accentColor: "#D5F36A",
+      }),
+  },
+  {
+    type: "3d-carousel",
+    label: "3D Showcase Carousel",
+    category: "3D & Immersive Experiences",
+    description: "Perspective rotated interactive showcase deck",
+    isContainer: false,
+    defaultName: "3D Carousel",
+    createDefault: (name = "3D Carousel") =>
+      baseNode("3d-carousel", name, {
+        autoRotate: true,
+        items: [
+          { tag: "01", title: "Flagship Storefront", summary: "Bespoke headless architecture built for revenue." },
+          { tag: "02", title: "Immersive Launch", summary: "3D hero choreography with zero layout shift." },
+          { tag: "03", title: "Modular Plugins", summary: "Extend every slot with validated Studio widgets." },
+        ],
+      }),
+  },
+  {
+    type: "3d-object-viewer",
+    label: "3D Object Viewer (WebGL)",
+    category: "3D & Immersive Experiences",
+    description: "Lazy-loaded Three.js orbitable .glb/.gltf model or geometric mesh canvas",
+    isContainer: false,
+    defaultName: "3D Object Viewer",
+    createDefault: (name = "3D Object Viewer") =>
+      baseNode("3d-object-viewer", name, {
+        modelUrl: "",
+        shapePreset: "torusKnot",
+        color: "#D5F36A",
+        autoRotate: true,
+        allowZoom: true,
+        wireframe: false,
+        heightPx: 340,
+        caption: "Drag to inspect in 3D space",
+        fallbackImageUrl: "",
+      }),
+  },
+  {
+    type: "3d-text",
+    label: "3D Extruded Headline",
+    category: "3D & Immersive Experiences",
+    description: "Interactive extruded multi-depth display typography",
+    isContainer: false,
+    defaultName: "3D Headline",
+    createDefault: (name = "3D Headline") =>
+      baseNode("3d-text", name, {
+        text: "STUDIO 3D ENGINE",
+        color: "#000000",
+        depthColor: "#D5F36A",
+        extrudeDepth: 7,
+      }),
+  },
+  {
+    type: "3d-gallery",
+    label: "3D Spatial Gallery",
+    category: "3D & Immersive Experiences",
+    description: "Depth-reactive perspective showcase gallery with lightbox",
+    isContainer: false,
+    defaultName: "3D Gallery",
+    createDefault: (name = "3D Gallery") =>
+      baseNode("3d-gallery", name, {
+        items: [
+          { title: "Product Stage 01", subtitle: "Hover to bring forward on Z-plane", imageUrl: "" },
+          { title: "Product Stage 02", subtitle: "Hardware-accelerated perspective", imageUrl: "" },
+          { title: "Product Stage 03", subtitle: "Full lightbox view on click", imageUrl: "" },
+        ],
+      }),
+  },
+  {
+    type: "3d-scene",
+    label: "3D Interactive Scene (WebGL)",
+    category: "3D & Immersive Experiences",
+    description: "Lazy Three.js WebGL ambient orbital/particle scene hero container",
+    isContainer: false,
+    defaultName: "3D Scene Hero",
+    createDefault: (name = "3D Scene Hero") =>
+      baseNode("3d-scene", name, {
+        scenePreset: "orbital-rings",
+        primaryColor: "#0B0C10",
+        accentColor: "#D5F36A",
+        speed: 1,
+        heightPx: 400,
+        headline: "Engineered For Spatial Web",
+        subtitle: "Full WebGL depth rendered lazily only on pages using 3D widgets.",
+        ctaLabel: "Start Your Project",
+        ctaHref: "#contact",
+      }),
+  },
+  {
     type: "component-instance",
     label: "Reusable Component",
     category: "Cards",

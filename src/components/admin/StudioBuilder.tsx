@@ -119,6 +119,12 @@ export type StudioEditorTarget =
       recordTitle: string;
       livePath: string;
       onOpenFormEditor?: () => void;
+    }
+  | {
+      kind: "popup";
+      popupId: string;
+      popupName: string;
+      popupSlug: string;
     };
 
 type LeftPanelMode = "widgets" | "inspector" | "navigator" | "page" | "history";
@@ -355,9 +361,38 @@ export function StudioBuilder({
     [doc.root]
   );
 
+  const activePluginWidgets = useMemo(
+    () => liveContext?.pluginRuntime?.registeredWidgets || [],
+    [liveContext?.pluginRuntime?.registeredWidgets]
+  );
+
+  const allDocumentCssIds = useMemo(() => {
+    const ids: string[] = [];
+    const walk = (nodes: StudioNode[]) => {
+      for (const n of nodes) {
+        if (n.advanced?.cssId?.trim()) ids.push(n.advanced.cssId.trim());
+        if (n.children?.length) walk(n.children);
+      }
+    };
+    walk(doc.root);
+    return ids;
+  }, [doc.root]);
+
   const handleAddWidget = useCallback(
     (type: StudioNodeType, explicitParentId?: string | null) => {
-      const newNode = createStudioNode(type);
+      const pluginSpec = type.startsWith("plugin:")
+        ? activePluginWidgets.find((w) => w.fullType === type)
+        : undefined;
+      const newNode: StudioNode = pluginSpec
+        ? {
+            id: `plg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            type,
+            name: pluginSpec.defaultName || pluginSpec.label,
+            content: { ...(pluginSpec.defaultContent || {}) },
+            styles: { ...(pluginSpec.defaultStyles as StudioStyleProps) },
+            children: [],
+          }
+        : createStudioNode(type);
       if (type === "section") {
         const nextRoot = insertNode(doc.root, null, null, newNode);
         commitDoc(nextRoot);
@@ -387,7 +422,7 @@ export function StudioBuilder({
       setSelectedNodeId(newNode.id);
       setLeftTab("inspector");
     },
-    [commitDoc, doc.root, insertTargetParentId, scrollNodeIntoCanvasView]
+    [activePluginWidgets, commitDoc, doc.root, insertTargetParentId, scrollNodeIntoCanvasView]
   );
 
   const handleAddPresetSection = (
@@ -715,6 +750,33 @@ export function StudioBuilder({
           return true;
         }
 
+        if (editorTarget.kind === "popup") {
+          const res = await fetch("/api/admin/popups", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: editorTarget.popupId,
+              document: docWithCss,
+              pageCss,
+              status: action === "publish" ? "PUBLISHED" : undefined,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            setError(data.error || "Could not save Popup design.");
+            return false;
+          }
+          setDirty(false);
+          if (action === "publish") {
+            setStatus("PUBLISHED");
+            setNotice(`Published Popup "${editorTarget.popupName}" live.`);
+          } else if (!silent) {
+            setNotice(`Saved Popup "${editorTarget.popupName}".`);
+          }
+          await onSaved();
+          return true;
+        }
+
         const res = await fetch("/api/admin/pages", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -890,9 +952,29 @@ export function StudioBuilder({
     }
   };
 
+  const allLibraryWidgets = useMemo(() => {
+    const core = STUDIO_WIDGET_REGISTRY.map((w) => ({
+      type: w.type,
+      label: w.label,
+      category: w.category,
+      description: w.description,
+      isPlugin: false,
+      pluginName: "",
+    }));
+    const ext = activePluginWidgets.map((w) => ({
+      type: w.fullType as StudioNodeType,
+      label: w.label,
+      category: w.category || "Plugin Extensions",
+      description: w.description,
+      isPlugin: true,
+      pluginName: w.pluginName,
+    }));
+    return [...core, ...ext];
+  }, [activePluginWidgets]);
+
   const filteredWidgets = useMemo(() => {
     const q = widgetQuery.trim().toLowerCase();
-    return STUDIO_WIDGET_REGISTRY.filter((w) => {
+    return allLibraryWidgets.filter((w) => {
       if (widgetCategory !== "All" && w.category !== widgetCategory) return false;
       if (
         q &&
@@ -904,14 +986,14 @@ export function StudioBuilder({
       }
       return true;
     });
-  }, [widgetQuery, widgetCategory]);
+  }, [allLibraryWidgets, widgetQuery, widgetCategory]);
 
   const widgetCategories = useMemo(
     () => [
       "All",
-      ...Array.from(new Set(STUDIO_WIDGET_REGISTRY.map((w) => w.category))),
+      ...Array.from(new Set(allLibraryWidgets.map((w) => w.category))),
     ],
-    []
+    [allLibraryWidgets]
   );
 
   const canvasWidthStyle = customWidthPx
@@ -1377,6 +1459,8 @@ export function StudioBuilder({
                   onChangeSubTab={setInspectorSubTab}
                   onSelectNode={(id) => handleSelectNode(id, true)}
                   dynamicTypes={dynamicTypes}
+                  allDocumentIds={allDocumentCssIds}
+                  registeredWidgets={activePluginWidgets}
                   onUpdateNode={(updater) =>
                     commitDoc(updateNode(doc.root, selectedNode.id, updater))
                   }
@@ -1644,6 +1728,26 @@ export function StudioBuilder({
                       setDirty(true);
                     }}
                     placeholder="/* Page-level rules */"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20 font-mono"
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-[#252525]/10">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
+                    Page-Level Custom JavaScript
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={doc.pageSettings?.pageJs || ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDoc((prev) => ({
+                        ...prev,
+                        pageSettings: { ...(prev.pageSettings || {}), pageJs: val },
+                      }));
+                      setDirty(true);
+                    }}
+                    placeholder="// Runs cleanly on live page mount inside try/catch"
                     className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20 font-mono"
                   />
                 </div>
