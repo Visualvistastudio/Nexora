@@ -266,10 +266,10 @@ export async function PATCH(req: Request) {
     if (parsed.data.title !== undefined) updateData.title = parsed.data.title;
     if (parsed.data.pageCss !== undefined) updateData.pageCss = parsed.data.pageCss;
     if (parsed.data.headerTemplateId !== undefined) {
-      updateData.headerTemplateId = parsed.data.headerTemplateId;
+      updateData.headerTemplateId = parsed.data.headerTemplateId ?? "";
     }
     if (parsed.data.footerTemplateId !== undefined) {
-      updateData.footerTemplateId = parsed.data.footerTemplateId;
+      updateData.footerTemplateId = parsed.data.footerTemplateId ?? "";
     }
     if (parsed.data.pageRole !== undefined) {
       updateData.pageRole = parsed.data.pageRole;
