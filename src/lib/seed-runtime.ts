@@ -13,6 +13,7 @@ import {
   SYSTEM_PAGE_DEFINITIONS,
   createStarterSectionsForSystemPage,
 } from "@/lib/page-builder";
+import { createFullStudioDocumentForSystemPage } from "@/lib/studio/system-templates";
 import { BUILT_IN_PLUGINS } from "@/lib/plugins";
 import {
   DEFAULT_FOOTER_CONFIG,
@@ -239,9 +240,17 @@ export async function ensureBuiltInPagesAndPlugins(): Promise<void> {
     const starterJson = JSON.stringify(
       createStarterSectionsForSystemPage(def.slug)
     );
+    const fullDoc = createFullStudioDocumentForSystemPage(def.slug);
+    const fullDocJson = JSON.stringify(fullDoc);
     const existing = await prisma.cmsPage.findUnique({
       where: { slug: def.slug },
-      select: { id: true, renderMode: true, elementsJson: true },
+      select: {
+        id: true,
+        renderMode: true,
+        elementsJson: true,
+        draftDocumentJson: true,
+        publishedDocumentJson: true,
+      },
     });
     if (!existing) {
       await prisma.cmsPage.create({
@@ -251,21 +260,46 @@ export async function ensureBuiltInPagesAndPlugins(): Promise<void> {
           routePath: def.routePath,
           pageType: "SYSTEM",
           renderMode: "DEFAULT",
+          schemaVersion: 2,
           elementsJson: starterJson,
+          draftDocumentJson: fullDocJson,
           showInNav: false,
           status: "PUBLISHED",
           seoTitle: `${def.title} | Nexora`,
           seoDescription: def.seoDescription,
         },
       });
-    } else if (
-      existing.renderMode === "DEFAULT" &&
-      (!existing.elementsJson || existing.elementsJson.trim() === "[]")
-    ) {
-      await prisma.cmsPage.update({
-        where: { id: existing.id },
-        data: { elementsJson: starterJson },
-      });
+    } else if (existing.renderMode === "DEFAULT") {
+      const needsStarter =
+        !existing.elementsJson || existing.elementsJson.trim() === "[]";
+      let needsFullDraft =
+        !existing.draftDocumentJson ||
+        existing.draftDocumentJson.trim() === "" ||
+        existing.draftDocumentJson.trim() === "null";
+      if (!needsFullDraft && !existing.publishedDocumentJson) {
+        try {
+          const parsedDraft = JSON.parse(existing.draftDocumentJson);
+          const curLen = Array.isArray(parsedDraft?.root)
+            ? parsedDraft.root.length
+            : 0;
+          if (curLen < fullDoc.root.length) {
+            needsFullDraft = true;
+          }
+        } catch {
+          needsFullDraft = true;
+        }
+      }
+      if (needsStarter || needsFullDraft) {
+        await prisma.cmsPage.update({
+          where: { id: existing.id },
+          data: {
+            ...(needsStarter ? { elementsJson: starterJson } : {}),
+            ...(needsFullDraft
+              ? { draftDocumentJson: fullDocJson, schemaVersion: 2 }
+              : {}),
+          },
+        });
+      }
     }
   }
 

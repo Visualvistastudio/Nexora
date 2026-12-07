@@ -78,6 +78,8 @@ import {
 } from "@/lib/studio/components-runtime";
 import type { BuilderComponentRecord } from "@/lib/studio/theme-types";
 import { recordToFlatFields } from "@/lib/studio/data-binding";
+import { MediaLibraryModal } from "@/components/admin/media/MediaLibraryPanel";
+import { DEFAULT_SERVICES, DEFAULT_PROJECTS } from "@/lib/default-data";
 
 export interface CmsPageRow {
   id: string;
@@ -196,6 +198,12 @@ export function StudioBuilder({
   );
   const [conflictState, setConflictState] = useState(false);
   const [previewRecordId, setPreviewRecordId] = useState<string>("");
+  const [restoringDefaults, setRestoringDefaults] = useState(false);
+  const [mediaPickerState, setMediaPickerState] = useState<{
+    title?: string;
+    allowedKinds?: Array<"IMAGE" | "VIDEO" | "ICON" | "MODEL_3D" | "DOCUMENT">;
+    onSelect: (url: string) => void;
+  } | null>(null);
 
   const [viewport, setViewport] = useState<StudioBreakpoint>("desktop");
   const [customWidthPx, setCustomWidthPx] = useState<number | null>(null);
@@ -436,6 +444,182 @@ export function StudioBuilder({
     setLeftTab("inspector");
     requestAnimationFrame(() => scrollNodeIntoCanvasView(section.id));
   };
+
+  const handleConvertGridToCards = useCallback(
+    (gridNode: StudioNode) => {
+      const c = gridNode.content || {};
+      const cols = Math.max(1, Math.min(4, Number(c.columns || 3)));
+      const overrides = (c.itemOverrides && typeof c.itemOverrides === "object"
+        ? c.itemOverrides
+        : {}) as Record<string, Record<string, string | undefined>>;
+
+      const gridContainer = createStudioNode("grid", `${gridNode.name} (Editable Cards)`, {
+        content: {
+          columns: cols,
+          preset: cols === 2 ? "2-col" : cols === 4 ? "4-col" : "3-col",
+        },
+        styles: {
+          ...gridNode.styles,
+          gap: 24,
+        },
+        advanced: gridNode.advanced ? { ...gridNode.advanced } : undefined,
+      });
+
+      const makeCard = (item: {
+        badge?: string;
+        title: string;
+        description: string;
+        imageUrl?: string;
+        buttonLabel?: string;
+        buttonHref?: string;
+      }) => {
+        const cardNode = createStudioNode("card", item.title, {
+          content: {
+            equalHeight: true,
+            cardVariant: String(c.cardVariant || "auto"),
+            contentAlign: String(c.contentAlign || "left"),
+            topImageUrl: item.imageUrl || "",
+            badge: item.badge || "",
+            iconCustomUrl: String(c.iconCustomUrl || ""),
+          },
+          styles: {
+            paddingTop: 24,
+            paddingRight: 24,
+            paddingBottom: 24,
+            paddingLeft: 24,
+            shapePreset: c.cardShape as StudioStyleProps["shapePreset"],
+            backgroundColor: c.cardBgColor ? String(c.cardBgColor) : undefined,
+            textColor: c.cardTextColor ? String(c.cardTextColor) : undefined,
+            borderColor: c.cardBorderColor ? String(c.cardBorderColor) : undefined,
+          },
+        });
+        const hNode = createStudioNode("heading", item.title, {
+          content: { tag: "h4", text: item.title },
+          styles: { fontSize: "lg", fontFamily: "display" },
+        });
+        const pNode = createStudioNode("text", "Description", {
+          content: { text: item.description },
+          styles: { fontSize: "sm" },
+        });
+        const children = [hNode, pNode];
+        if (item.buttonLabel) {
+          children.push(
+            createStudioNode("button", item.buttonLabel, {
+              content: {
+                label: item.buttonLabel,
+                href: item.buttonHref || "#",
+                variant: "lime",
+              },
+              styles: {
+                backgroundColor: c.buttonBgColor ? String(c.buttonBgColor) : undefined,
+                textColor: c.buttonTextColor ? String(c.buttonTextColor) : undefined,
+              },
+            })
+          );
+        }
+        cardNode.children = children;
+        return cardNode;
+      };
+
+      if (gridNode.type === "services-grid") {
+        const limit = Math.max(1, Math.min(12, Number(c.limit || 6)));
+        const list = (liveContext?.services || DEFAULT_SERVICES).slice(0, limit);
+        gridContainer.children = list.map((svc) => {
+          const ov = overrides[svc.slug] || overrides[svc.id] || {};
+          return makeCard({
+            badge: ov.badge || svc.category.replace(/_/g, " "),
+            title: ov.title || svc.name,
+            description: ov.description || svc.shortDescription,
+            imageUrl: ov.imageUrl,
+            buttonLabel: ov.ctaLabel || String(c.ctaLabel || "Explore Service"),
+            buttonHref: ov.ctaHref || `/services/${svc.slug}`,
+          });
+        });
+      } else if (gridNode.type === "projects-grid") {
+        const limit = Math.max(1, Math.min(9, Number(c.limit || 3)));
+        const list = (liveContext?.projects || DEFAULT_PROJECTS).slice(0, limit);
+        gridContainer.children = list.map((proj) => {
+          const ov = overrides[proj.slug] || overrides[proj.id] || {};
+          return makeCard({
+            badge: ov.badge || `${proj.industry} · ${proj.platform}`,
+            title: ov.title || proj.name,
+            description: ov.description || proj.shortDescription,
+            imageUrl: ov.imageUrl || proj.coverImage,
+            buttonLabel: ov.ctaLabel || String(c.ctaLabel || "View Case Study"),
+            buttonHref: ov.ctaHref || `/work/${proj.slug}`,
+          });
+        });
+      } else if (gridNode.type === "card-grid") {
+        const list = Array.isArray(c.cards)
+          ? (c.cards as Array<Record<string, string>>)
+          : [];
+        gridContainer.children = list.map((card) =>
+          makeCard({
+            badge: card.badge,
+            title: card.title || "Card Title",
+            description: card.description || "",
+            imageUrl: card.imageUrl,
+            buttonLabel: card.buttonLabel,
+            buttonHref: card.buttonHref,
+          })
+        );
+      }
+
+      if (gridContainer.children.length === 0) return;
+      commitDoc(updateNode(doc.root, gridNode.id, () => gridContainer));
+      setSelectedNodeId(gridContainer.id);
+      setNotice(`Converted "${gridNode.name}" into individual editable Studio cards.`);
+    },
+    [commitDoc, doc.root, liveContext?.projects, liveContext?.services]
+  );
+
+  const handleRestoreDefaultSystemContent = useCallback(async () => {
+    if (page.pageType !== "SYSTEM" || restoringDefaults) return;
+    if (
+      !window.confirm(
+        `Restore full default website sections for "${page.title}" into Studio Builder draft? You can still review before publishing.`
+      )
+    ) {
+      return;
+    }
+    setRestoringDefaults(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/pages", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: page.id,
+          action: "restore-default",
+          forceOverwrite: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Could not restore default website content.");
+        return;
+      }
+      if (data.page?.draftDocumentJson) {
+        const restored = resolveStudioDocument({
+          draftDocumentJson: data.page.draftDocumentJson,
+          elementsJson: data.page.elementsJson,
+          pageCss: data.page.pageCss,
+        });
+        setDoc(restored);
+        setHistory([restored]);
+        setHistoryIdx(0);
+        setSelectedNodeId(restored.root[0]?.id || null);
+        if (data.page.updatedAt) setExpectedUpdatedAt(data.page.updatedAt);
+        setDirty(false);
+        setNotice(`Restored all built-in website sections for "${page.title}".`);
+      }
+      await onSaved();
+    } catch {
+      setError("Network error while restoring default website sections.");
+    } finally {
+      setRestoringDefaults(false);
+    }
+  }, [onSaved, page.id, page.pageType, page.title, restoringDefaults]);
 
   const handleInsertStructuralFlexPreset = useCallback(
     (preset: StructuralFlexPresetId, parentIdOverride?: string | null) => {
@@ -1498,6 +1682,8 @@ export function StudioBuilder({
                     setLeftTab("widgets");
                   }}
                   onUploadFile={handleUploadFile}
+                  onOpenMediaPicker={(opts) => setMediaPickerState(opts)}
+                  onConvertGridToCards={handleConvertGridToCards}
                   componentsList={componentsList}
                   onSaveAsComponent={(n) => void handleSaveAsComponent(n)}
                   onEditMasterComponent={
@@ -1583,26 +1769,41 @@ export function StudioBuilder({
                 </div>
 
                 {page.pageType === "SYSTEM" ? (
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
-                      Built-In Route Mode
-                    </label>
-                    <select
-                      value={renderMode}
-                      onChange={(e) => {
-                        setRenderMode(e.target.value);
-                        setDirty(true);
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20"
+                  <div className="space-y-2.5">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#252525]/65 mb-1">
+                        Built-In Route Mode
+                      </label>
+                      <select
+                        value={renderMode}
+                        onChange={(e) => {
+                          setRenderMode(e.target.value);
+                          setDirty(true);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#252525]/20"
+                      >
+                        <option value="DEFAULT">Original Coded Layout</option>
+                        <option value="BUILDER_APPEND">
+                          Append Studio Sections Below Original
+                        </option>
+                        <option value="BUILDER_FULL">
+                          Replace Live Page With Studio Canvas
+                        </option>
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={restoringDefaults}
+                      onClick={() => void handleRestoreDefaultSystemContent()}
+                      className="w-full py-2 px-3 rounded-xl border border-[#252525]/25 bg-[#F7F5EF] hover:border-[#000000] hover:bg-[#D5F36A]/40 text-[#000000] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
-                      <option value="DEFAULT">Original Coded Layout</option>
-                      <option value="BUILDER_APPEND">
-                        Append Studio Sections Below Original
-                      </option>
-                      <option value="BUILDER_FULL">
-                        Replace Live Page With Studio Canvas
-                      </option>
-                    </select>
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>
+                        {restoringDefaults
+                          ? "Restoring Full Website Sections..."
+                          : "Restore Full Built-In Page Sections"}
+                      </span>
+                    </button>
                   </div>
                 ) : (
                   <>
@@ -2010,6 +2211,17 @@ export function StudioBuilder({
           }}
         />
       ) : null}
+
+      <MediaLibraryModal
+        open={Boolean(mediaPickerState)}
+        title={mediaPickerState?.title}
+        allowedKinds={mediaPickerState?.allowedKinds}
+        onSelect={(url) => {
+          mediaPickerState?.onSelect(url);
+          setMediaPickerState(null);
+        }}
+        onClose={() => setMediaPickerState(null)}
+      />
     </div>
   );
 }

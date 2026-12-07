@@ -17,8 +17,11 @@ import {
   Unlink,
   ExternalLink,
   LayoutGrid,
+  FolderOpen,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { DEFAULT_SERVICES, DEFAULT_PROJECTS } from "@/lib/default-data";
 import { resolveEffectiveStyle } from "@/lib/studio/style-resolver";
 import { isContainerNodeType } from "@/lib/studio/tree";
 import { FlexLayoutControls } from "@/components/admin/studio/FlexLayoutControls";
@@ -33,6 +36,8 @@ import type {
   StudioInspectorTab,
   StudioNode,
   StudioStyleProps,
+  StudioTextAnimationType,
+  StudioTextSegment,
 } from "@/lib/studio/types";
 
 const COLOR_SWATCHES = [
@@ -68,6 +73,12 @@ interface NodeInspectorProps {
   onInsertPresetContainer?: (preset: StructuralFlexPresetId) => void;
   onSelectCustomBreakpointWidth?: (maxWidthPx: number | null) => void;
   onUploadFile: (file: File) => Promise<string | null>;
+  onOpenMediaPicker?: (opts: {
+    title?: string;
+    allowedKinds?: Array<"IMAGE" | "VIDEO" | "ICON" | "MODEL_3D" | "DOCUMENT">;
+    onSelect: (url: string) => void;
+  }) => void;
+  onConvertGridToCards?: (node: StudioNode) => void;
   componentsList?: BuilderComponentRecord[];
   onSaveAsComponent?: (node: StudioNode) => void;
   onEditMasterComponent?: (componentId: string) => void;
@@ -97,6 +108,8 @@ export function NodeInspector({
   onInsertPresetContainer,
   onSelectCustomBreakpointWidth,
   onUploadFile,
+  onOpenMediaPicker,
+  onConvertGridToCards,
   componentsList = [],
   onSaveAsComponent,
   onEditMasterComponent,
@@ -458,18 +471,168 @@ export function NodeInspector({
           ) : null}
 
           {node.type === "card" ? (
-            <div>
-              <label className={labelCls}>Whole-Card Link URL (optional)</label>
-              <input
-                disabled={Boolean(node.locked)}
-                value={String(c.linkUrl || "")}
-                onChange={(e) => setContentField("linkUrl", e.target.value)}
-                placeholder="/services or https://..."
-                className={inputCls}
-              />
-              <p className="text-[10px] text-[#252525]/60 mt-1">
-                Tip: Click any child element inside the card (or in Structure Navigator) to edit its individual text, icon, or button.
-              </p>
+            <div className="space-y-2.5">
+              <div>
+                <label className={labelCls}>Card Content Alignment</label>
+                <div className="grid grid-cols-3 gap-1">
+                  {(["left", "center", "right"] as const).map((dir) => (
+                    <button
+                      key={dir}
+                      type="button"
+                      disabled={Boolean(node.locked)}
+                      onClick={() => setContentField("contentAlign", dir)}
+                      className={cn(
+                        "py-1.5 rounded-lg text-[11px] font-bold uppercase border cursor-pointer",
+                        String(c.contentAlign || "left") === dir
+                          ? "bg-[#000000] text-[#D5F36A] border-[#000000]"
+                          : "bg-white text-[#252525] border-[#252525]/15 hover:border-[#000000]"
+                      )}
+                    >
+                      {dir}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Surface Style</label>
+                  <select
+                    disabled={Boolean(node.locked)}
+                    value={String(c.cardVariant || "auto")}
+                    onChange={(e) => setContentField("cardVariant", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="auto">Section Auto</option>
+                    <option value="minimal">Minimal</option>
+                    <option value="elevated">Elevated White</option>
+                    <option value="dark">Obsidian Dark</option>
+                    <option value="lime">Nexora Lime</option>
+                    <option value="glass">Frosted Glass</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Card Shape</label>
+                  <select
+                    disabled={Boolean(node.locked)}
+                    value={effectiveStyle.shapePreset || ""}
+                    onChange={(e) =>
+                      setStyleProp(
+                        "shapePreset",
+                        (e.target.value || undefined) as StudioStyleProps["shapePreset"]
+                      )
+                    }
+                    className={inputCls}
+                  >
+                    <option value="">Rounded Default</option>
+                    <option value="sharp">Sharp Square</option>
+                    <option value="squircle">Squircle</option>
+                    <option value="pill">Pill</option>
+                    <option value="arch">Arch</option>
+                    <option value="cut-corner">Cut Corner</option>
+                    <option value="hexagon">Hexagon</option>
+                    <option value="blob">Organic Blob</option>
+                    <option value="custom">Custom clip-path</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Badge Label (Optional)</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.badge || "")}
+                  onChange={(e) => setContentField("badge", e.target.value)}
+                  placeholder="FEATURED"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Card Top Image (Optional)</label>
+                <div className="flex gap-1.5">
+                  <input
+                    disabled={Boolean(node.locked)}
+                    value={String(c.topImageUrl || "")}
+                    onChange={(e) => setContentField("topImageUrl", e.target.value)}
+                    placeholder="/api/media/..."
+                    className={inputCls}
+                  />
+                  {onOpenMediaPicker ? (
+                    <button
+                      type="button"
+                      disabled={Boolean(node.locked)}
+                      onClick={() =>
+                        onOpenMediaPicker({
+                          title: "Pick Card Top Image",
+                          allowedKinds: ["IMAGE", "ICON"],
+                          onSelect: (url) => setContentField("topImageUrl", url),
+                        })
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-[#000000] text-[#D5F36A] text-[10px] font-bold shrink-0 cursor-pointer"
+                    >
+                      Media
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Card Icon</label>
+                  <select
+                    disabled={Boolean(node.locked)}
+                    value={String(c.icon || "")}
+                    onChange={(e) => setContentField("icon", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="">None</option>
+                    <option value="sparkles">Sparkles</option>
+                    <option value="zap">Zap</option>
+                    <option value="shield">Shield</option>
+                    <option value="target">Target</option>
+                    <option value="layers">Layers</option>
+                    <option value="chart">Analytics</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Custom Icon / SVG</label>
+                  <div className="flex gap-1">
+                    <input
+                      disabled={Boolean(node.locked)}
+                      value={String(c.iconCustomUrl || "")}
+                      onChange={(e) => setContentField("iconCustomUrl", e.target.value)}
+                      placeholder="/api/media/..."
+                      className={inputCls}
+                    />
+                    {onOpenMediaPicker ? (
+                      <button
+                        type="button"
+                        disabled={Boolean(node.locked)}
+                        onClick={() =>
+                          onOpenMediaPicker({
+                            title: "Pick Card Icon",
+                            allowedKinds: ["ICON", "IMAGE"],
+                            onSelect: (url) => setContentField("iconCustomUrl", url),
+                          })
+                        }
+                        className="px-2 py-1 rounded bg-[#000000] text-[#D5F36A] text-[10px] font-bold shrink-0 cursor-pointer"
+                      >
+                        Pick
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Whole-Card Link URL (optional)</label>
+                <input
+                  disabled={Boolean(node.locked)}
+                  value={String(c.linkUrl || "")}
+                  onChange={(e) => setContentField("linkUrl", e.target.value)}
+                  placeholder="/services or https://..."
+                  className={inputCls}
+                />
+                <p className="text-[10px] text-[#252525]/60 mt-1">
+                  Click any child text, icon, or button inside this card to customize its content and styles individually.
+                </p>
+              </div>
             </div>
           ) : null}
 
@@ -510,20 +673,38 @@ export function NodeInspector({
                   <option value="h4">H4 (Card)</option>
                 </select>
               </div>
+              <RichTextAndAnimationControls
+                c={c}
+                plainText={String(c.text || "")}
+                locked={Boolean(node.locked)}
+                labelCls={labelCls}
+                inputCls={inputCls}
+                setContentField={setContentField}
+              />
             </>
           ) : null}
 
           {node.type === "text" ? (
-            <div>
-              <label className={labelCls}>Body Copy</label>
-              <textarea
-                rows={6}
-                disabled={Boolean(node.locked)}
-                value={String(c.text || "")}
-                onChange={(e) => setContentField("text", e.target.value)}
-                className={inputCls}
+            <div className="space-y-3">
+              <div>
+                <label className={labelCls}>Body Copy</label>
+                <textarea
+                  rows={6}
+                  disabled={Boolean(node.locked)}
+                  value={String(c.text || "")}
+                  onChange={(e) => setContentField("text", e.target.value)}
+                  className={inputCls}
+                />
+                <DynamicBindingSelect node={node} targetProp="text" kind="text" onUpdateNode={onUpdateNode} />
+              </div>
+              <RichTextAndAnimationControls
+                c={c}
+                plainText={String(c.text || "")}
+                locked={Boolean(node.locked)}
+                labelCls={labelCls}
+                inputCls={inputCls}
+                setContentField={setContentField}
               />
-              <DynamicBindingSelect node={node} targetProp="text" kind="text" onUpdateNode={onUpdateNode} />
             </div>
           ) : null}
 
@@ -566,36 +747,97 @@ export function NodeInspector({
                   <option value="/start-a-project">Start a Project (/start-a-project)</option>
                 </select>
               </div>
-              <div>
-                <label className={labelCls}>Preset Variant</label>
-                <select
-                  disabled={Boolean(node.locked)}
-                  value={String(c.variant || "lime")}
-                  onChange={(e) => setContentField("variant", e.target.value)}
-                  className={inputCls}
-                >
-                  <option value="lime">Lime Primary (#D5F36A)</option>
-                  <option value="black">Obsidian Solid (#000000)</option>
-                  <option value="outline-dark">Outline Dark</option>
-                  <option value="outline-light">Outline Light</option>
-                </select>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Preset Variant</label>
+                  <select
+                    disabled={Boolean(node.locked)}
+                    value={String(c.variant || "lime")}
+                    onChange={(e) => setContentField("variant", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="lime">Lime Primary (#D5F36A)</option>
+                    <option value="black">Obsidian Solid (#000000)</option>
+                    <option value="outline-dark">Outline Dark</option>
+                    <option value="outline-light">Outline Light</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Icon Side</label>
+                  <select
+                    disabled={Boolean(node.locked)}
+                    value={String(c.iconPosition || "right")}
+                    onChange={(e) => setContentField("iconPosition", e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="right">Right Arrow</option>
+                    <option value="left">Left Arrow</option>
+                    <option value="none">No Icon</option>
+                  </select>
+                </div>
               </div>
-              <label className="flex items-center gap-2 text-xs text-[#252525]">
-                <input
-                  type="checkbox"
-                  disabled={Boolean(node.locked)}
-                  checked={Boolean(c.openInNewTab)}
-                  onChange={(e) => setContentField("openInNewTab", e.target.checked)}
-                />
-                <span>Open link in new tab</span>
-              </label>
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <div>
+                  <label className={labelCls}>Button Fill</label>
+                  <input
+                    type="color"
+                    disabled={Boolean(node.locked)}
+                    value={effectiveStyle.backgroundColor || "#D5F36A"}
+                    onChange={(e) => setStyleProp("backgroundColor", e.target.value)}
+                    className="w-full h-8 rounded border border-black/15 cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Label Color</label>
+                  <input
+                    type="color"
+                    disabled={Boolean(node.locked)}
+                    value={effectiveStyle.textColor || "#000000"}
+                    onChange={(e) => setStyleProp("textColor", e.target.value)}
+                    className="w-full h-8 rounded border border-black/15 cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Border Color</label>
+                  <input
+                    type="color"
+                    disabled={Boolean(node.locked)}
+                    value={String(c.borderColor || effectiveStyle.borderColor || "#000000")}
+                    onChange={(e) => {
+                      setContentField("borderColor", e.target.value);
+                      setStyleProp("borderColor", e.target.value);
+                    }}
+                    className="w-full h-8 rounded border border-black/15 cursor-pointer"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-4 pt-1">
+                <label className="flex items-center gap-1.5 text-xs text-[#252525]">
+                  <input
+                    type="checkbox"
+                    disabled={Boolean(node.locked)}
+                    checked={Boolean(c.fullWidth)}
+                    onChange={(e) => setContentField("fullWidth", e.target.checked)}
+                  />
+                  <span>Full Width</span>
+                </label>
+                <label className="flex items-center gap-1.5 text-xs text-[#252525]">
+                  <input
+                    type="checkbox"
+                    disabled={Boolean(node.locked)}
+                    checked={Boolean(c.openInNewTab)}
+                    onChange={(e) => setContentField("openInNewTab", e.target.checked)}
+                  />
+                  <span>New Tab</span>
+                </label>
+              </div>
             </>
           ) : null}
 
           {node.type === "image" ? (
             <>
               <div>
-                <label className={labelCls}>Image URL or Upload</label>
+                <label className={labelCls}>Image URL or Media Library</label>
                 <div className="flex gap-1.5">
                   <input
                     disabled={Boolean(node.locked)}
@@ -619,6 +861,23 @@ export function NodeInspector({
                     />
                   </label>
                 </div>
+                {onOpenMediaPicker ? (
+                  <button
+                    type="button"
+                    disabled={Boolean(node.locked)}
+                    onClick={() =>
+                      onOpenMediaPicker({
+                        title: "Select Image or Icon from Media Library",
+                        allowedKinds: ["IMAGE", "ICON"],
+                        onSelect: (url) => setContentField("url", url),
+                      })
+                    }
+                    className="mt-1.5 w-full py-1.5 px-2.5 rounded-lg border border-[#252525]/25 bg-[#F7F5EF] hover:border-[#000000] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Browse Website Media Library</span>
+                  </button>
+                ) : null}
                 <DynamicBindingSelect node={node} targetProp="url" kind="image" onUpdateNode={onUpdateNode} />
               </div>
               <div>
@@ -684,13 +943,47 @@ export function NodeInspector({
             <>
               <div>
                 <label className={labelCls}>Video URL (YouTube, Vimeo, MP4)</label>
-                <input
-                  disabled={Boolean(node.locked)}
-                  value={String(c.url || "")}
-                  onChange={(e) => setContentField("url", e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  className={inputCls}
-                />
+                <div className="flex gap-1.5">
+                  <input
+                    disabled={Boolean(node.locked)}
+                    value={String(c.url || "")}
+                    onChange={(e) => setContentField("url", e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=... or /api/media/..."
+                    className={inputCls}
+                  />
+                  <label className="px-2.5 py-1.5 rounded-lg bg-[#000000] text-[#D5F36A] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0">
+                    <Upload className="w-3 h-3" />
+                    <span>{uploading ? "..." : "Upload"}</span>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime"
+                      disabled={Boolean(node.locked)}
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUpload(e.target.files?.[0], (url) =>
+                          setContentField("url", url)
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+                {onOpenMediaPicker ? (
+                  <button
+                    type="button"
+                    disabled={Boolean(node.locked)}
+                    onClick={() =>
+                      onOpenMediaPicker({
+                        title: "Choose or Upload Video",
+                        allowedKinds: ["VIDEO"],
+                        onSelect: (url) => setContentField("url", url),
+                      })
+                    }
+                    className="mt-1.5 w-full py-1.5 px-2.5 rounded-lg border border-[#252525]/25 bg-[#F7F5EF] hover:border-[#000000] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Browse Video Library</span>
+                  </button>
+                ) : null}
               </div>
               <div>
                 <label className={labelCls}>Title</label>
@@ -722,6 +1015,32 @@ export function NodeInspector({
                   <option value="chart">Analytics</option>
                 </select>
               </div>
+              {onOpenMediaPicker ? (
+                <div>
+                  <label className={labelCls}>Custom Icon / SVG (Optional)</label>
+                  <div className="flex gap-1.5">
+                    <input
+                      value={String(c.iconCustomUrl || "")}
+                      onChange={(e) => setContentField("iconCustomUrl", e.target.value)}
+                      placeholder="/api/media/... or /logo.svg"
+                      className={inputCls}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenMediaPicker({
+                          title: "Pick Custom Icon / SVG",
+                          allowedKinds: ["ICON", "IMAGE"],
+                          onSelect: (url) => setContentField("iconCustomUrl", url),
+                        })
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-[#000000] text-[#D5F36A] text-[11px] font-bold shrink-0 cursor-pointer"
+                    >
+                      Pick
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               <div>
                 <label className={labelCls}>Title</label>
                 <input
@@ -830,6 +1149,60 @@ export function NodeInspector({
                   className={inputCls}
                 />
               </div>
+              <div>
+                <label className={labelCls}>Content Alignment</label>
+                <div className="grid grid-cols-3 gap-1">
+                  {(["left", "center", "right"] as const).map((dir) => (
+                    <button
+                      key={dir}
+                      type="button"
+                      disabled={Boolean(node.locked)}
+                      onClick={() => setContentField("contentAlign", dir)}
+                      className={cn(
+                        "py-1.5 rounded-lg text-[11px] font-bold uppercase border cursor-pointer",
+                        String(c.contentAlign || "left") === dir
+                          ? "bg-[#000000] text-[#D5F36A] border-[#000000]"
+                          : "bg-white text-[#252525] border-[#252525]/15"
+                      )}
+                    >
+                      {dir}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <div>
+                  <label className={labelCls}>Btn Bg</label>
+                  <input
+                    type="color"
+                    disabled={Boolean(node.locked)}
+                    value={String(c.buttonBgColor || "#D5F36A")}
+                    onChange={(e) => setContentField("buttonBgColor", e.target.value)}
+                    className="w-full h-7 rounded border border-black/15 cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Btn Text</label>
+                  <input
+                    type="color"
+                    disabled={Boolean(node.locked)}
+                    value={String(c.buttonTextColor || "#000000")}
+                    onChange={(e) => setContentField("buttonTextColor", e.target.value)}
+                    className="w-full h-7 rounded border border-black/15 cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Radius (px)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={999}
+                    value={String(c.buttonRadius ?? "9999")}
+                    onChange={(e) => setContentField("buttonRadius", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+              </div>
             </>
           ) : null}
 
@@ -867,8 +1240,20 @@ export function NodeInspector({
           ) : null}
 
           {node.type === "metric-row" ? (
-            <div className="space-y-2">
-              {((c.items as Array<{ value?: string; label?: string }>) || []).map(
+            <div className="space-y-3">
+              <div>
+                <label className={labelCls}>Grid Columns</label>
+                <select
+                  value={Number(c.columns || 3)}
+                  onChange={(e) => setContentField("columns", Number(e.target.value))}
+                  className={inputCls}
+                >
+                  <option value={2}>2 Columns</option>
+                  <option value={3}>3 Columns</option>
+                  <option value={4}>4 Columns</option>
+                </select>
+              </div>
+              {((c.items as Array<{ value?: string; label?: string; detail?: string }>) || []).map(
                 (item, idx, arr) => (
                   <div
                     key={idx}
@@ -882,6 +1267,16 @@ export function NodeInspector({
                         setContentField("items", next);
                       }}
                       placeholder="Value (e.g. 30%+)"
+                      className={inputCls}
+                    />
+                    <input
+                      value={item.detail || ""}
+                      onChange={(e) => {
+                        const next = [...arr];
+                        next[idx] = { ...next[idx], detail: e.target.value };
+                        setContentField("items", next);
+                      }}
+                      placeholder="Sub-detail (optional)"
                       className={inputCls}
                     />
                     <div className="flex gap-1.5">
@@ -923,6 +1318,216 @@ export function NodeInspector({
               >
                 + Add Metric Item
               </button>
+              <CardAndButtonStyleControls
+                c={{ ...c, contentAlign: c.contentAlign || "center" }}
+                locked={Boolean(node.locked)}
+                labelCls={labelCls}
+                inputCls={inputCls}
+                setContentField={setContentField}
+              />
+            </div>
+          ) : null}
+
+          {node.type === "card-grid" ? (
+            <div className="space-y-3">
+              <div>
+                <label className={labelCls}>Columns</label>
+                <select
+                  value={Number(c.columns || 3)}
+                  onChange={(e) => setContentField("columns", Number(e.target.value))}
+                  className={inputCls}
+                >
+                  <option value={1}>1 Column</option>
+                  <option value={2}>2 Columns</option>
+                  <option value={3}>3 Columns</option>
+                  <option value={4}>4 Columns</option>
+                </select>
+              </div>
+              {(
+                (c.cards as Array<{
+                  badge?: string;
+                  title?: string;
+                  description?: string;
+                  imageUrl?: string;
+                  icon?: string;
+                  iconCustomUrl?: string;
+                  buttonLabel?: string;
+                  buttonHref?: string;
+                  buttonBgColor?: string;
+                  buttonTextColor?: string;
+                }>) || []
+              ).map((card, idx, arr) => (
+                <div
+                  key={idx}
+                  className="p-2.5 rounded-xl border border-[#252525]/15 bg-[#F7F5EF] space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-extrabold uppercase text-[#000000]">
+                      Card #{idx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setContentField(
+                          "cards",
+                          arr.filter((_, i) => i !== idx)
+                        )
+                      }
+                      className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <input
+                    value={card.badge || ""}
+                    onChange={(e) => {
+                      const next = [...arr];
+                      next[idx] = { ...next[idx], badge: e.target.value };
+                      setContentField("cards", next);
+                    }}
+                    placeholder="Badge (optional)"
+                    className={inputCls}
+                  />
+                  <input
+                    value={card.title || ""}
+                    onChange={(e) => {
+                      const next = [...arr];
+                      next[idx] = { ...next[idx], title: e.target.value };
+                      setContentField("cards", next);
+                    }}
+                    placeholder="Card Heading"
+                    className={inputCls}
+                  />
+                  <textarea
+                    rows={2}
+                    value={card.description || ""}
+                    onChange={(e) => {
+                      const next = [...arr];
+                      next[idx] = { ...next[idx], description: e.target.value };
+                      setContentField("cards", next);
+                    }}
+                    placeholder="Card Body Text"
+                    className={inputCls}
+                  />
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input
+                      value={card.buttonLabel || ""}
+                      onChange={(e) => {
+                        const next = [...arr];
+                        next[idx] = { ...next[idx], buttonLabel: e.target.value };
+                        setContentField("cards", next);
+                      }}
+                      placeholder="Button Text"
+                      className={inputCls}
+                    />
+                    <input
+                      value={card.buttonHref || ""}
+                      onChange={(e) => {
+                        const next = [...arr];
+                        next[idx] = { ...next[idx], buttonHref: e.target.value };
+                        setContentField("cards", next);
+                      }}
+                      placeholder="/link"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label className={labelCls}>Btn Bg</label>
+                      <input
+                        type="color"
+                        value={card.buttonBgColor || String(c.buttonBgColor || "#D5F36A")}
+                        onChange={(e) => {
+                          const next = [...arr];
+                          next[idx] = { ...next[idx], buttonBgColor: e.target.value };
+                          setContentField("cards", next);
+                        }}
+                        className="w-full h-7 rounded border border-black/15 cursor-pointer"
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Btn Text</label>
+                      <input
+                        type="color"
+                        value={card.buttonTextColor || String(c.buttonTextColor || "#000000")}
+                        onChange={(e) => {
+                          const next = [...arr];
+                          next[idx] = { ...next[idx], buttonTextColor: e.target.value };
+                          setContentField("cards", next);
+                        }}
+                        className="w-full h-7 rounded border border-black/15 cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input
+                      value={card.imageUrl || ""}
+                      onChange={(e) => {
+                        const next = [...arr];
+                        next[idx] = { ...next[idx], imageUrl: e.target.value };
+                        setContentField("cards", next);
+                      }}
+                      placeholder="Card Image URL (optional)"
+                      className={inputCls}
+                    />
+                    {onOpenMediaPicker ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenMediaPicker({
+                            title: `Select Image for Card #${idx + 1}`,
+                            allowedKinds: ["IMAGE", "ICON"],
+                            onSelect: (url) => {
+                              const next = [...arr];
+                              next[idx] = { ...next[idx], imageUrl: url };
+                              setContentField("cards", next);
+                            },
+                          })
+                        }
+                        className="px-2.5 py-1 rounded bg-[#000000] text-[#D5F36A] text-[10px] font-bold shrink-0 cursor-pointer"
+                      >
+                        Media
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setContentField("cards", [
+                    ...((c.cards as Array<Record<string, string>>) || []),
+                    {
+                      badge: "Feature",
+                      title: "New Card Title",
+                      description: "Describe the key benefit here.",
+                      buttonLabel: "Learn More",
+                      buttonHref: "/start-a-project",
+                    },
+                  ])
+                }
+                className="w-full py-1.5 rounded-lg border border-dashed border-[#252525]/30 text-xs font-semibold hover:border-[#000000] cursor-pointer"
+              >
+                + Add Card Item
+              </button>
+              <CardAndButtonStyleControls
+                c={c}
+                locked={Boolean(node.locked)}
+                labelCls={labelCls}
+                inputCls={inputCls}
+                setContentField={setContentField}
+                onOpenMediaPicker={onOpenMediaPicker}
+              />
+              {onConvertGridToCards ? (
+                <button
+                  type="button"
+                  disabled={Boolean(node.locked)}
+                  onClick={() => onConvertGridToCards(node)}
+                  className="w-full py-2 px-3 rounded-xl border border-[#000000] bg-[#F7F5EF] hover:bg-[#D5F36A] text-[#000000] text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  Detach Into Individual Editable Cards
+                </button>
+              ) : null}
             </div>
           ) : null}
 
@@ -1147,20 +1752,118 @@ export function NodeInspector({
                   />
                 </div>
               </div>
+              <CardAndButtonStyleControls
+                c={c}
+                locked={Boolean(node.locked)}
+                labelCls={labelCls}
+                inputCls={inputCls}
+                setContentField={setContentField}
+                onOpenMediaPicker={onOpenMediaPicker}
+                showIconToggle
+              />
             </div>
           ) : null}
 
           {node.type === "services-grid" || node.type === "projects-grid" ? (
-            <div>
-              <label className={labelCls}>Max Items to Show</label>
-              <input
-                type="number"
-                min={1}
-                max={12}
-                value={Number(c.limit || 6)}
-                onChange={(e) => setContentField("limit", Number(e.target.value))}
-                className={inputCls}
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelCls}>Max Items</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={Number(c.limit || (node.type === "projects-grid" ? 3 : 6))}
+                    onChange={(e) => setContentField("limit", Number(e.target.value))}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Columns</label>
+                  <select
+                    value={Number(c.columns || 3)}
+                    onChange={(e) => setContentField("columns", Number(e.target.value))}
+                    className={inputCls}
+                  >
+                    <option value={1}>1 Column</option>
+                    <option value={2}>2 Columns</option>
+                    <option value={3}>3 Columns</option>
+                    <option value={4}>4 Columns</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className={labelCls}>Default Button Text</label>
+                <input
+                  value={String(
+                    c.ctaLabel ||
+                      (node.type === "projects-grid"
+                        ? "View Case Study"
+                        : "Explore Service")
+                  )}
+                  onChange={(e) => setContentField("ctaLabel", e.target.value)}
+                  className={inputCls}
+                />
+              </div>
+              <div className="flex items-center gap-4 text-xs">
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={c.showBadge !== false}
+                    onChange={(e) => setContentField("showBadge", e.target.checked)}
+                  />
+                  <span>Badge</span>
+                </label>
+                {node.type === "projects-grid" ? (
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={c.showImage !== false}
+                      onChange={(e) => setContentField("showImage", e.target.checked)}
+                    />
+                    <span>Cover Image</span>
+                  </label>
+                ) : (
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(c.showIcon)}
+                      onChange={(e) => setContentField("showIcon", e.target.checked)}
+                    />
+                    <span>Card Icon</span>
+                  </label>
+                )}
+              </div>
+
+              <CardAndButtonStyleControls
+                c={c}
+                locked={Boolean(node.locked)}
+                labelCls={labelCls}
+                inputCls={inputCls}
+                setContentField={setContentField}
+                onOpenMediaPicker={onOpenMediaPicker}
+                showIconToggle={node.type === "services-grid"}
               />
+
+              <GridItemOverridesEditor
+                kind={node.type === "projects-grid" ? "projects" : "services"}
+                c={c}
+                labelCls={labelCls}
+                inputCls={inputCls}
+                setContentField={setContentField}
+                onOpenMediaPicker={onOpenMediaPicker}
+              />
+
+              {onConvertGridToCards ? (
+                <button
+                  type="button"
+                  disabled={Boolean(node.locked)}
+                  onClick={() => onConvertGridToCards(node)}
+                  className="w-full py-2 px-3 rounded-xl border border-[#000000] bg-[#F7F5EF] hover:bg-[#D5F36A] text-[#000000] text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  Detach Into Individual Editable Cards
+                </button>
+              ) : null}
             </div>
           ) : null}
 
@@ -1357,12 +2060,45 @@ export function NodeInspector({
             <div className="space-y-2.5">
               <div>
                 <label className={labelCls}>3D Model URL (.glb / .gltf)</label>
-                <input
-                  value={String(c.modelUrl || "")}
-                  onChange={(e) => setContentField("modelUrl", e.target.value)}
-                  placeholder="https://.../model.glb (blank uses shape preset)"
-                  className={inputCls}
-                />
+                <div className="flex gap-1.5">
+                  <input
+                    value={String(c.modelUrl || "")}
+                    onChange={(e) => setContentField("modelUrl", e.target.value)}
+                    placeholder="/api/media/... (blank uses shape preset)"
+                    className={inputCls}
+                  />
+                  <label className="px-2.5 py-1.5 rounded-lg bg-[#000000] text-[#D5F36A] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0">
+                    <Upload className="w-3 h-3" />
+                    <span>{uploading ? "..." : "Upload"}</span>
+                    <input
+                      type="file"
+                      accept=".glb,.gltf"
+                      disabled={Boolean(node.locked)}
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUpload(e.target.files?.[0], (url) =>
+                          setContentField("modelUrl", url)
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+                {onOpenMediaPicker ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenMediaPicker({
+                        title: "Select 3D Model (.GLB / .GLTF)",
+                        allowedKinds: ["MODEL_3D"],
+                        onSelect: (url) => setContentField("modelUrl", url),
+                      })
+                    }
+                    className="mt-1.5 w-full py-1.5 px-2.5 rounded-lg border border-[#252525]/25 bg-[#F7F5EF] hover:border-[#000000] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Browse 3D Assets</span>
+                  </button>
+                ) : null}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -2051,9 +2787,10 @@ export function NodeInspector({
                   className={inputCls}
                 >
                   <option value="">Default</option>
-                  <option value="display">Display (Archivo)</option>
-                  <option value="sans">Body (Instrument)</option>
-                  <option value="accent">Accent (Caveat)</option>
+                  <option value="display">Display (Syne Bold)</option>
+                  <option value="sans">Body (Jakarta Sans)</option>
+                  <option value="accent">Accent (Instrument Serif Italic)</option>
+                  <option value="mono">Monospace Technical</option>
                 </select>
               </div>
               <div>
@@ -2238,11 +2975,12 @@ export function NodeInspector({
                     onChange={(e) =>
                       setStyleProp("backgroundImageUrl", e.target.value)
                     }
-                    placeholder="/images/..."
+                    placeholder="/api/media/... or /images/..."
                     className={inputCls}
                   />
-                  <label className="px-2 py-1 rounded bg-[#000000] text-[#D5F36A] text-[10px] font-bold cursor-pointer">
-                    Upload
+                  <label className="px-2.5 py-1.5 rounded-lg bg-[#000000] text-[#D5F36A] text-[10px] font-bold cursor-pointer inline-flex items-center gap-1 shrink-0">
+                    <Upload className="w-3 h-3" />
+                    <span>{uploading ? "..." : "Upload"}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -2255,25 +2993,107 @@ export function NodeInspector({
                     />
                   </label>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    value={effectiveStyle.overlayColor || ""}
-                    onChange={(e) => setStyleProp("overlayColor", e.target.value)}
-                    placeholder="Overlay #000000"
-                    className={inputCls}
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={effectiveStyle.overlayOpacity ?? 0.4}
-                    onChange={(e) =>
-                      setStyleProp("overlayOpacity", Number(e.target.value))
+                {onOpenMediaPicker ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenMediaPicker({
+                        title: "Select Background Image from Media Library",
+                        allowedKinds: ["IMAGE", "ICON"],
+                        onSelect: (url) => setStyleProp("backgroundImageUrl", url),
+                      })
                     }
-                    placeholder="Opacity 0-1"
-                    className={inputCls}
-                  />
+                    className="w-full py-1.5 px-2.5 rounded-lg border border-[#252525]/25 bg-[#F7F5EF] hover:border-[#000000] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Choose Background From Media Library</span>
+                  </button>
+                ) : null}
+                <div className="grid grid-cols-3 gap-1.5">
+                  <div>
+                    <label className={labelCls}>Size</label>
+                    <select
+                      value={effectiveStyle.backgroundSize || "cover"}
+                      onChange={(e) =>
+                        setStyleProp(
+                          "backgroundSize",
+                          e.target.value as StudioStyleProps["backgroundSize"]
+                        )
+                      }
+                      className={inputCls}
+                    >
+                      <option value="cover">Cover</option>
+                      <option value="contain">Contain</option>
+                      <option value="auto">Original</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Position</label>
+                    <select
+                      value={effectiveStyle.backgroundPosition || "center"}
+                      onChange={(e) =>
+                        setStyleProp("backgroundPosition", e.target.value)
+                      }
+                      className={inputCls}
+                    >
+                      <option value="center">Center</option>
+                      <option value="top center">Top</option>
+                      <option value="bottom center">Bottom</option>
+                      <option value="left center">Left</option>
+                      <option value="right center">Right</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Scroll</label>
+                    <select
+                      value={effectiveStyle.backgroundAttachment || "scroll"}
+                      onChange={(e) =>
+                        setStyleProp(
+                          "backgroundAttachment",
+                          e.target.value === "fixed" ? "fixed" : "scroll"
+                        )
+                      }
+                      className={inputCls}
+                    >
+                      <option value="scroll">Normal</option>
+                      <option value="fixed">Fixed Parallax</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className={labelCls}>Overlay Color</label>
+                    <div className="flex gap-1">
+                      <input
+                        type="color"
+                        value={effectiveStyle.overlayColor || "#000000"}
+                        onChange={(e) => setStyleProp("overlayColor", e.target.value)}
+                        className="w-8 h-8 rounded border border-black/15 cursor-pointer shrink-0"
+                      />
+                      <input
+                        value={effectiveStyle.overlayColor || ""}
+                        onChange={(e) => setStyleProp("overlayColor", e.target.value)}
+                        placeholder="#000000"
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelCls}>
+                      Overlay Opacity ({Math.round((effectiveStyle.overlayOpacity ?? 0.4) * 100)}%)
+                    </label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={0.95}
+                      step={0.05}
+                      value={effectiveStyle.overlayOpacity ?? 0.4}
+                      onChange={(e) =>
+                        setStyleProp("overlayOpacity", Number(e.target.value))
+                      }
+                      className="w-full mt-2"
+                    />
+                  </div>
                 </div>
               </div>
             ) : null}
@@ -2439,6 +3259,98 @@ export function NodeInspector({
                 </select>
               </div>
             </div>
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#252525]/10">
+              <div>
+                <label className={labelCls}>Component Style Preset</label>
+                <select
+                  value={effectiveStyle.componentPreset || ""}
+                  onChange={(e) => {
+                    const v = e.target.value as StudioStyleProps["componentPreset"];
+                    if (!v || v === "default") {
+                      applyStyleUpdates({ componentPreset: undefined });
+                    } else if (v === "dark-card") {
+                      applyStyleUpdates({
+                        componentPreset: v,
+                        backgroundColor: "#000000",
+                        textColor: "#FFFFFF",
+                        borderColor: "rgba(255,255,255,0.18)",
+                        borderWidth: 1,
+                      });
+                    } else if (v === "lime-highlight") {
+                      applyStyleUpdates({
+                        componentPreset: v,
+                        backgroundColor: "#D5F36A",
+                        textColor: "#000000",
+                        borderColor: "#000000",
+                        borderWidth: 1,
+                      });
+                    } else if (v === "glass") {
+                      applyStyleUpdates({
+                        componentPreset: v,
+                        backgroundColor: "rgba(255,255,255,0.12)",
+                        textColor: "#FFFFFF",
+                        borderColor: "rgba(255,255,255,0.28)",
+                        borderWidth: 1,
+                      });
+                    } else if (v === "elevated") {
+                      applyStyleUpdates({
+                        componentPreset: v,
+                        backgroundColor: "#FFFFFF",
+                        textColor: "#252525",
+                        boxShadow: "lg",
+                      });
+                    } else {
+                      setStyleProp("componentPreset", v);
+                    }
+                  }}
+                  className={inputCls}
+                >
+                  <option value="">Default Surface</option>
+                  <option value="minimal">Minimal Flat</option>
+                  <option value="elevated">Elevated White</option>
+                  <option value="dark-card">Obsidian Dark</option>
+                  <option value="lime-highlight">Nexora Lime</option>
+                  <option value="glass">Frosted Glass</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Element Shape</label>
+                <select
+                  value={effectiveStyle.shapePreset || ""}
+                  onChange={(e) =>
+                    setStyleProp(
+                      "shapePreset",
+                      (e.target.value || undefined) as StudioStyleProps["shapePreset"]
+                    )
+                  }
+                  className={inputCls}
+                >
+                  <option value="">Default Corners</option>
+                  <option value="sharp">Sharp Square (0px)</option>
+                  <option value="rounded">Rounded (16px)</option>
+                  <option value="squircle">Squircle (28px)</option>
+                  <option value="pill">Pill / Capsule</option>
+                  <option value="arch">Architectural Arch</option>
+                  <option value="cut-corner">Cut Corner Chamfer</option>
+                  <option value="hexagon">Hexagon Badge</option>
+                  <option value="blob">Organic Blob</option>
+                  <option value="custom">Custom CSS clip-path</option>
+                </select>
+              </div>
+            </div>
+            {effectiveStyle.shapePreset === "custom" ? (
+              <div>
+                <label className={labelCls}>Custom CSS clip-path</label>
+                <input
+                  value={effectiveStyle.customClipPath || ""}
+                  onChange={(e) =>
+                    setStyleProp("customClipPath", e.target.value || undefined)
+                  }
+                  placeholder="polygon(0 0, 100% 0, 92% 100%, 0 100%)"
+                  className={cn(inputCls, "font-mono")}
+                />
+              </div>
+            ) : null}
 
             <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#252525]/10">
               <div>
@@ -2610,6 +3522,162 @@ export function NodeInspector({
       {/* ADVANCED TAB */}
       {subTab === "advanced" ? (
         <div className="space-y-3.5">
+          {(isContainerNodeType(node.type) ||
+            node.type === "card-grid" ||
+            node.type === "metric-row" ||
+            node.type === "services-grid" ||
+            node.type === "projects-grid") ? (
+            <div className="p-3 rounded-xl bg-[#F7F5EF] border border-[#252525]/15 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#000000] flex items-center gap-1">
+                  <Sparkles className="w-3 h-3 text-[#000000]" />
+                  <span>Container Ticker &amp; Carousel Effects</span>
+                </p>
+                {adv.containerEffect && adv.containerEffect !== "none" ? (
+                  <span className="px-2 py-0.5 rounded-full bg-[#D5F36A] text-[#000000] text-[9px] font-extrabold uppercase">
+                    Active
+                  </span>
+                ) : null}
+              </div>
+              <div>
+                <label className={labelCls}>Motion Display Effect</label>
+                <select
+                  value={adv.containerEffect || "none"}
+                  onChange={(e) =>
+                    setAdvField(
+                      "containerEffect",
+                      e.target.value as StudioAdvancedProps["containerEffect"]
+                    )
+                  }
+                  className={inputCls}
+                >
+                  <option value="none">Static Layout (Off)</option>
+                  <option value="ticker">Continuous Scrolling Ticker (Marquee)</option>
+                  <option value="carousel">Interactive Snap Carousel</option>
+                  <option value="peek-slider">Peek Edge Slider</option>
+                </select>
+              </div>
+              {adv.containerEffect && adv.containerEffect !== "none" ? (
+                <div className="space-y-2 pt-1">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className={labelCls}>Gap (px)</label>
+                      <input
+                        type="number"
+                        min={8}
+                        max={80}
+                        value={adv.effectGapPx ?? 24}
+                        onChange={(e) =>
+                          setAdvField("effectGapPx", Number(e.target.value || 24))
+                        }
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>
+                        {adv.containerEffect === "ticker"
+                          ? "Loop Duration (s)"
+                          : "Items Per View"}
+                      </label>
+                      {adv.containerEffect === "ticker" ? (
+                        <input
+                          type="number"
+                          min={6}
+                          max={120}
+                          value={adv.effectSpeedSeconds ?? 26}
+                          onChange={(e) =>
+                            setAdvField(
+                              "effectSpeedSeconds",
+                              Number(e.target.value || 26)
+                            )
+                          }
+                          className={inputCls}
+                        />
+                      ) : (
+                        <select
+                          value={adv.effectItemsPerView ?? 3}
+                          onChange={(e) =>
+                            setAdvField("effectItemsPerView", Number(e.target.value))
+                          }
+                          className={inputCls}
+                        >
+                          <option value={1}>1 per slide</option>
+                          <option value={2}>2 per slide</option>
+                          <option value={3}>3 per slide</option>
+                          <option value={4}>4 per slide</option>
+                        </select>
+                      )}
+                    </div>
+                  </div>
+
+                  {adv.containerEffect === "ticker" ? (
+                    <div className="grid grid-cols-2 gap-2 items-end">
+                      <div>
+                        <label className={labelCls}>Scroll Direction</label>
+                        <select
+                          value={adv.effectDirection || "left"}
+                          onChange={(e) =>
+                            setAdvField(
+                              "effectDirection",
+                              e.target.value === "right" ? "right" : "left"
+                            )
+                          }
+                          className={inputCls}
+                        >
+                          <option value="left">Right → Left</option>
+                          <option value="right">Left → Right</option>
+                        </select>
+                      </div>
+                      <label className="flex items-center gap-1.5 text-[11px] pb-1.5">
+                        <input
+                          type="checkbox"
+                          checked={adv.effectPauseOnHover !== false}
+                          onChange={(e) =>
+                            setAdvField("effectPauseOnHover", e.target.checked)
+                          }
+                        />
+                        <span>Pause on Hover</span>
+                      </label>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-3 text-[11px] pt-1">
+                      <label className="flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(adv.effectAutoPlay)}
+                          onChange={(e) =>
+                            setAdvField("effectAutoPlay", e.target.checked)
+                          }
+                        />
+                        <span>Auto-Play</span>
+                      </label>
+                      <label className="flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={adv.effectShowArrows !== false}
+                          onChange={(e) =>
+                            setAdvField("effectShowArrows", e.target.checked)
+                          }
+                        />
+                        <span>Arrows</span>
+                      </label>
+                      <label className="flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={adv.effectShowDots !== false}
+                          onChange={(e) =>
+                            setAdvField("effectShowDots", e.target.checked)
+                          }
+                        />
+                        <span>Dots</span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div>
             <label className={labelCls}>Element Name (in Navigator)</label>
             <input
@@ -2790,6 +3858,619 @@ export function NodeInspector({
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function RichTextAndAnimationControls({
+  c,
+  plainText,
+  locked,
+  labelCls,
+  inputCls,
+  setContentField,
+}: {
+  c: Record<string, unknown>;
+  plainText: string;
+  locked: boolean;
+  labelCls: string;
+  inputCls: string;
+  setContentField: (key: string, value: unknown) => void;
+}) {
+  const segments = Array.isArray(c.segments)
+    ? (c.segments as StudioTextSegment[])
+    : [];
+  const textAnim = String(c.textAnimation || "none") as StudioTextAnimationType;
+
+  return (
+    <div className="p-2.5 rounded-xl bg-[#F7F5EF] border border-[#252525]/15 space-y-2.5">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+        Word Animations &amp; Mixed Fonts
+      </p>
+      <div>
+        <label className={labelCls}>Text / Partial Animation</label>
+        <select
+          disabled={locked}
+          value={textAnim}
+          onChange={(e) => setContentField("textAnimation", e.target.value)}
+          className={inputCls}
+        >
+          <option value="none">None (Static)</option>
+          <option value="fade-up-words">Words Fade Up</option>
+          <option value="typewriter">Typewriter Typing</option>
+          <option value="word-rotate">Rotating Highlight Word</option>
+          <option value="gradient-sweep">Gradient Color Sweep</option>
+          <option value="letter-wave">Letter Bounce Wave</option>
+          <option value="highlight-draw">Underline Highlight Draw</option>
+          <option value="blur-reveal">Blur-to-Crisp Reveal</option>
+        </select>
+      </div>
+
+      {textAnim === "word-rotate" ? (
+        <div>
+          <label className={labelCls}>Rotating Words (comma-separated)</label>
+          <input
+            disabled={locked}
+            value={String(c.rotateWords || "")}
+            onChange={(e) => setContentField("rotateWords", e.target.value)}
+            placeholder="faster, profitably, at scale"
+            className={inputCls}
+          />
+        </div>
+      ) : null}
+
+      <label className="flex items-center gap-2 text-xs text-[#252525]">
+        <input
+          type="checkbox"
+          disabled={locked}
+          checked={Boolean(c.useRichSegments)}
+          onChange={(e) => {
+            const on = e.target.checked;
+            setContentField("useRichSegments", on);
+            if (on && segments.length === 0) {
+              setContentField("segments", [
+                {
+                  text: plainText || "First part ",
+                  fontFamily: "display",
+                },
+                {
+                  text: "highlighted",
+                  fontFamily: "accent",
+                  highlightBg: "#D5F36A",
+                  color: "#000000",
+                  animate: true,
+                },
+              ]);
+            }
+          }}
+        />
+        <span>Use Mixed Fonts / Colored Segments</span>
+      </label>
+
+      {Boolean(c.useRichSegments) ? (
+        <div className="space-y-2 pt-1">
+          {segments.map((seg, idx) => (
+            <div
+              key={idx}
+              className="p-2 rounded-lg bg-white border border-black/10 space-y-1.5"
+            >
+              <div className="flex items-center gap-1.5">
+                <input
+                  disabled={locked}
+                  value={seg.text}
+                  onChange={(e) => {
+                    const next = [...segments];
+                    next[idx] = { ...next[idx], text: e.target.value };
+                    setContentField("segments", next);
+                  }}
+                  placeholder="Segment text (include trailing space)"
+                  className={inputCls}
+                />
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() =>
+                    setContentField(
+                      "segments",
+                      segments.filter((_, i) => i !== idx)
+                    )
+                  }
+                  className="p-1.5 rounded text-red-600 hover:bg-red-50 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <select
+                  disabled={locked}
+                  value={seg.fontFamily || "inherit"}
+                  onChange={(e) => {
+                    const next = [...segments];
+                    next[idx] = {
+                      ...next[idx],
+                      fontFamily: e.target.value as StudioTextSegment["fontFamily"],
+                    };
+                    setContentField("segments", next);
+                  }}
+                  className={inputCls}
+                >
+                  <option value="inherit">Inherit Font</option>
+                  <option value="display">Syne Display</option>
+                  <option value="sans">Jakarta Sans</option>
+                  <option value="accent">Instrument Serif</option>
+                  <option value="mono">Monospace</option>
+                </select>
+                <input
+                  type="color"
+                  title="Text Color"
+                  disabled={locked}
+                  value={seg.color || "#000000"}
+                  onChange={(e) => {
+                    const next = [...segments];
+                    next[idx] = { ...next[idx], color: e.target.value };
+                    setContentField("segments", next);
+                  }}
+                  className="w-full h-7 rounded border border-black/15 cursor-pointer"
+                />
+                <input
+                  type="color"
+                  title="Highlight Bg"
+                  disabled={locked}
+                  value={seg.highlightBg || "#FFFFFF"}
+                  onChange={(e) => {
+                    const next = [...segments];
+                    next[idx] = {
+                      ...next[idx],
+                      highlightBg: e.target.value === "#FFFFFF" ? undefined : e.target.value,
+                    };
+                    setContentField("segments", next);
+                  }}
+                  className="w-full h-7 rounded border border-black/15 cursor-pointer"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2.5 text-[10px]">
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(seg.bold)}
+                    onChange={(e) => {
+                      const next = [...segments];
+                      next[idx] = { ...next[idx], bold: e.target.checked };
+                      setContentField("segments", next);
+                    }}
+                  />
+                  <span>Bold</span>
+                </label>
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(seg.italic)}
+                    onChange={(e) => {
+                      const next = [...segments];
+                      next[idx] = { ...next[idx], italic: e.target.checked };
+                      setContentField("segments", next);
+                    }}
+                  />
+                  <span>Italic</span>
+                </label>
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(seg.underline)}
+                    onChange={(e) => {
+                      const next = [...segments];
+                      next[idx] = { ...next[idx], underline: e.target.checked };
+                      setContentField("segments", next);
+                    }}
+                  />
+                  <span>Underline</span>
+                </label>
+                <label className="flex items-center gap-1 font-bold text-[#000000]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(seg.animate)}
+                    onChange={(e) => {
+                      const next = [...segments];
+                      next[idx] = { ...next[idx], animate: e.target.checked };
+                      setContentField("segments", next);
+                    }}
+                  />
+                  <span>Animate</span>
+                </label>
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            disabled={locked}
+            onClick={() =>
+              setContentField("segments", [
+                ...segments,
+                { text: " new word", fontFamily: "accent" },
+              ])
+            }
+            className="w-full py-1.5 rounded-lg border border-dashed border-[#252525]/30 text-[11px] font-semibold hover:border-[#000000] cursor-pointer"
+          >
+            + Add Font / Style Segment
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function CardAndButtonStyleControls({
+  c,
+  locked,
+  labelCls,
+  inputCls,
+  setContentField,
+  onOpenMediaPicker,
+  showIconToggle = false,
+}: {
+  c: Record<string, unknown>;
+  locked: boolean;
+  labelCls: string;
+  inputCls: string;
+  setContentField: (key: string, value: unknown) => void;
+  onOpenMediaPicker?: NodeInspectorProps["onOpenMediaPicker"];
+  showIconToggle?: boolean;
+}) {
+  const align = String(c.contentAlign || "left");
+
+  return (
+    <div className="p-2.5 rounded-xl bg-[#F7F5EF] border border-[#252525]/15 space-y-2.5">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+        Card Alignment, Shape &amp; Button Colors
+      </p>
+
+      <div>
+        <label className={labelCls}>Card Content Alignment</label>
+        <div className="grid grid-cols-3 gap-1">
+          {(["left", "center", "right"] as const).map((dir) => (
+            <button
+              key={dir}
+              type="button"
+              disabled={locked}
+              onClick={() => setContentField("contentAlign", dir)}
+              className={cn(
+                "py-1.5 rounded-lg text-[11px] font-bold uppercase border cursor-pointer",
+                align === dir
+                  ? "bg-[#000000] text-[#D5F36A] border-[#000000]"
+                  : "bg-white text-[#252525] border-[#252525]/15 hover:border-[#000000]"
+              )}
+            >
+              {dir}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className={labelCls}>Card Style Variant</label>
+          <select
+            disabled={locked}
+            value={String(c.cardVariant || "auto")}
+            onChange={(e) => setContentField("cardVariant", e.target.value)}
+            className={inputCls}
+          >
+            <option value="auto">Section Auto</option>
+            <option value="minimal">Minimal Flat</option>
+            <option value="elevated">Elevated White</option>
+            <option value="dark">Obsidian Dark</option>
+            <option value="lime">Nexora Lime</option>
+            <option value="glass">Frosted Glass</option>
+          </select>
+        </div>
+        <div>
+          <label className={labelCls}>Card Shape</label>
+          <select
+            disabled={locked}
+            value={String(c.cardShape || "rounded")}
+            onChange={(e) => setContentField("cardShape", e.target.value)}
+            className={inputCls}
+          >
+            <option value="rounded">Rounded</option>
+            <option value="sharp">Sharp Square</option>
+            <option value="squircle">Squircle</option>
+            <option value="pill">Pill Capsule</option>
+            <option value="arch">Arch Top</option>
+            <option value="cut-corner">Cut Corner</option>
+            <option value="hexagon">Hexagon</option>
+            <option value="blob">Organic Blob</option>
+            <option value="custom">Custom clip-path</option>
+          </select>
+        </div>
+      </div>
+
+      {c.cardShape === "custom" ? (
+        <input
+          disabled={locked}
+          value={String(c.cardCustomClipPath || "")}
+          onChange={(e) => setContentField("cardCustomClipPath", e.target.value)}
+          placeholder="polygon(0 0, 100% 0, 94% 100%, 0 100%)"
+          className={cn(inputCls, "font-mono")}
+        />
+      ) : null}
+
+      <div className="grid grid-cols-3 gap-1.5">
+        <div>
+          <label className={labelCls}>Card Fill</label>
+          <input
+            type="color"
+            disabled={locked}
+            value={String(c.cardBgColor || "#FFFFFF")}
+            onChange={(e) => setContentField("cardBgColor", e.target.value)}
+            className="w-full h-7 rounded border border-black/15 cursor-pointer"
+          />
+        </div>
+        <div>
+          <label className={labelCls}>Text Color</label>
+          <input
+            type="color"
+            disabled={locked}
+            value={String(c.cardTextColor || "#000000")}
+            onChange={(e) => setContentField("cardTextColor", e.target.value)}
+            className="w-full h-7 rounded border border-black/15 cursor-pointer"
+          />
+        </div>
+        <div>
+          <label className={labelCls}>Border</label>
+          <input
+            type="color"
+            disabled={locked}
+            value={String(c.cardBorderColor || "#252525")}
+            onChange={(e) => setContentField("cardBorderColor", e.target.value)}
+            className="w-full h-7 rounded border border-black/15 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className={labelCls}>Card Button Style</label>
+          <select
+            disabled={locked}
+            value={String(c.buttonStyle || "link")}
+            onChange={(e) => setContentField("buttonStyle", e.target.value)}
+            className={inputCls}
+          >
+            <option value="link">Inline Link + Arrow</option>
+            <option value="solid">Solid Filled Button</option>
+            <option value="pill">Dark Pill Button</option>
+            <option value="outline">Outlined Button</option>
+          </select>
+        </div>
+        <div>
+          <label className={labelCls}>Button Radius (px)</label>
+          <input
+            type="number"
+            min={0}
+            max={999}
+            disabled={locked}
+            value={String(c.buttonRadius ?? "9999")}
+            onChange={(e) => setContentField("buttonRadius", Number(e.target.value))}
+            className={inputCls}
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        <div>
+          <label className={labelCls}>Btn Bg</label>
+          <input
+            type="color"
+            disabled={locked}
+            value={String(c.buttonBgColor || "#D5F36A")}
+            onChange={(e) => setContentField("buttonBgColor", e.target.value)}
+            className="w-full h-7 rounded border border-black/15 cursor-pointer"
+          />
+        </div>
+        <div>
+          <label className={labelCls}>Btn Text</label>
+          <input
+            type="color"
+            disabled={locked}
+            value={String(c.buttonTextColor || "#000000")}
+            onChange={(e) => setContentField("buttonTextColor", e.target.value)}
+            className="w-full h-7 rounded border border-black/15 cursor-pointer"
+          />
+        </div>
+        <div>
+          <label className={labelCls}>Btn Border</label>
+          <input
+            type="color"
+            disabled={locked}
+            value={String(c.buttonBorderColor || "#000000")}
+            onChange={(e) => setContentField("buttonBorderColor", e.target.value)}
+            className="w-full h-7 rounded border border-black/15 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      {showIconToggle ? (
+        <div>
+          <label className={labelCls}>Shared Card Icon / SVG (Optional)</label>
+          <div className="flex gap-1.5">
+            <input
+              disabled={locked}
+              value={String(c.iconCustomUrl || "")}
+              onChange={(e) => setContentField("iconCustomUrl", e.target.value)}
+              placeholder="/api/media/..."
+              className={inputCls}
+            />
+            {onOpenMediaPicker ? (
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() =>
+                  onOpenMediaPicker({
+                    title: "Pick Card Icon / Image",
+                    allowedKinds: ["ICON", "IMAGE"],
+                    onSelect: (url) => {
+                      setContentField("iconCustomUrl", url);
+                      setContentField("showIcon", true);
+                    },
+                  })
+                }
+                className="px-2.5 py-1.5 rounded-lg bg-[#000000] text-[#D5F36A] text-[10px] font-bold shrink-0 cursor-pointer"
+              >
+                Pick
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function GridItemOverridesEditor({
+  kind,
+  c,
+  labelCls,
+  inputCls,
+  setContentField,
+  onOpenMediaPicker,
+}: {
+  kind: "services" | "projects";
+  c: Record<string, unknown>;
+  labelCls: string;
+  inputCls: string;
+  setContentField: (key: string, value: unknown) => void;
+  onOpenMediaPicker?: NodeInspectorProps["onOpenMediaPicker"];
+}) {
+  const [selectedSlug, setSelectedSlug] = useState<string>(() =>
+    kind === "services" ? DEFAULT_SERVICES[0]?.slug || "" : DEFAULT_PROJECTS[0]?.slug || ""
+  );
+  const baseList =
+    kind === "services"
+      ? DEFAULT_SERVICES.map((s) => ({ slug: s.slug, label: s.name }))
+      : DEFAULT_PROJECTS.map((p) => ({ slug: p.slug, label: p.name }));
+  const overrides = (
+    c.itemOverrides && typeof c.itemOverrides === "object"
+      ? c.itemOverrides
+      : {}
+  ) as Record<
+    string,
+    {
+      badge?: string;
+      title?: string;
+      description?: string;
+      ctaLabel?: string;
+      ctaHref?: string;
+      imageUrl?: string;
+      buttonBgColor?: string;
+      buttonTextColor?: string;
+    }
+  >;
+  const current = overrides[selectedSlug] || {};
+
+  const updateItemField = (field: string, value: string) => {
+    setContentField("itemOverrides", {
+      ...overrides,
+      [selectedSlug]: {
+        ...current,
+        [field]: value || undefined,
+      },
+    });
+  };
+
+  return (
+    <div className="p-2.5 rounded-xl bg-white border border-[#252525]/15 space-y-2">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-[#000000]">
+        Edit Individual Card Text, Image &amp; Button
+      </p>
+      <select
+        value={selectedSlug}
+        onChange={(e) => setSelectedSlug(e.target.value)}
+        className={inputCls}
+      >
+        {baseList.map((item) => (
+          <option key={item.slug} value={item.slug}>
+            {item.label} {overrides[item.slug] ? "✦ Edited" : ""}
+          </option>
+        ))}
+      </select>
+      <div className="space-y-1.5">
+        <input
+          value={current.badge || ""}
+          onChange={(e) => updateItemField("badge", e.target.value)}
+          placeholder="Override Badge text"
+          className={inputCls}
+        />
+        <input
+          value={current.title || ""}
+          onChange={(e) => updateItemField("title", e.target.value)}
+          placeholder="Override Card Heading"
+          className={inputCls}
+        />
+        <textarea
+          rows={2}
+          value={current.description || ""}
+          onChange={(e) => updateItemField("description", e.target.value)}
+          placeholder="Override Card Body Copy"
+          className={inputCls}
+        />
+        <div className="grid grid-cols-2 gap-1.5">
+          <input
+            value={current.ctaLabel || ""}
+            onChange={(e) => updateItemField("ctaLabel", e.target.value)}
+            placeholder="Override Button Label"
+            className={inputCls}
+          />
+          <input
+            value={current.ctaHref || ""}
+            onChange={(e) => updateItemField("ctaHref", e.target.value)}
+            placeholder="/custom-link"
+            className={inputCls}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <div>
+            <label className={labelCls}>Item Btn Bg</label>
+            <input
+              type="color"
+              value={current.buttonBgColor || "#D5F36A"}
+              onChange={(e) => updateItemField("buttonBgColor", e.target.value)}
+              className="w-full h-7 rounded border border-black/15 cursor-pointer"
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Item Btn Text</label>
+            <input
+              type="color"
+              value={current.buttonTextColor || "#000000"}
+              onChange={(e) => updateItemField("buttonTextColor", e.target.value)}
+              className="w-full h-7 rounded border border-black/15 cursor-pointer"
+            />
+          </div>
+        </div>
+        <div className="flex gap-1.5">
+          <input
+            value={current.imageUrl || ""}
+            onChange={(e) => updateItemField("imageUrl", e.target.value)}
+            placeholder="Card Image URL (optional)"
+            className={inputCls}
+          />
+          {onOpenMediaPicker ? (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenMediaPicker({
+                  title: "Select Card Image",
+                  allowedKinds: ["IMAGE", "ICON"],
+                  onSelect: (url) => updateItemField("imageUrl", url),
+                })
+              }
+              className="px-2.5 py-1.5 rounded-lg bg-[#000000] text-[#D5F36A] text-[10px] font-bold shrink-0 cursor-pointer"
+            >
+              Media
+            </button>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

@@ -51,6 +51,10 @@ import {
 } from "@/lib/plugins-sdk/registry-runtime";
 import type { RegisteredRuntimeWidget } from "@/lib/plugins-sdk/types";
 import {
+  ContainerEffectWrapper,
+  RichAnimatedTextRenderer,
+} from "@/components/pages/widgets/ContainerEffectsAndText";
+import {
   ThreeDCardWidget,
   ThreeDCarouselWidget,
   ThreeDGalleryWidget,
@@ -78,6 +82,8 @@ import type {
   StudioNode,
   StudioNodeType,
   StudioStyleProps,
+  StudioTextAnimationType,
+  StudioTextSegment,
 } from "@/lib/studio/types";
 
 export const STUDIO_DND_MIME = "application/nexora-studio";
@@ -359,6 +365,119 @@ function PluginRuntimeWidgetRenderer({
   );
 }
 
+function getInlineShapeCss(
+  shape?: string,
+  customClip?: string,
+  fallbackRadius = "16px"
+): React.CSSProperties {
+  switch (shape) {
+    case "sharp":
+      return { borderRadius: "0px" };
+    case "squircle":
+      return { borderRadius: "28px" };
+    case "pill":
+      return { borderRadius: "9999px" };
+    case "arch":
+      return { borderRadius: "160px 160px 18px 18px" };
+    case "cut-corner":
+      return {
+        borderRadius: "0px",
+        clipPath:
+          "polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px)",
+      };
+    case "hexagon":
+      return {
+        clipPath: "polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0% 50%)",
+      };
+    case "blob":
+      return { borderRadius: "42% 58% 45% 55% / 48% 44% 56% 52%" };
+    case "custom":
+      return customClip?.trim()
+        ? { clipPath: customClip.trim() }
+        : { borderRadius: fallbackRadius };
+    case "rounded":
+    default:
+      return { borderRadius: fallbackRadius };
+  }
+}
+
+function getCardAlignClasses(align?: string) {
+  if (align === "center") return { box: "text-center items-center", self: "mx-auto" };
+  if (align === "right") return { box: "text-right items-end", self: "ml-auto" };
+  return { box: "text-left items-start", self: "" };
+}
+
+function getCardVariantClasses(variant: string, isDarkContext: boolean) {
+  switch (variant) {
+    case "dark":
+      return { cls: "bg-[#000000] text-white border-white/15", dark: true };
+    case "lime":
+      return { cls: "bg-[#D5F36A] text-[#000000] border-[#000000]/20", dark: false };
+    case "glass":
+      return { cls: "bg-white/15 backdrop-blur-md text-white border-white/25", dark: true };
+    case "elevated":
+      return { cls: "bg-white text-[#252525] border-[#252525]/10 shadow-xl", dark: false };
+    case "minimal":
+      return { cls: "bg-transparent border-transparent shadow-none", dark: isDarkContext };
+    default:
+      return {
+        cls: isDarkContext ? "bg-white/[0.04] border-white/15" : "bg-white border-[#252525]/15",
+        dark: isDarkContext,
+      };
+  }
+}
+
+function resolveCardButtonPresentation(opts: {
+  buttonStyle?: string;
+  buttonBgColor?: string;
+  buttonTextColor?: string;
+  buttonBorderColor?: string;
+  buttonRadius?: unknown;
+  cardIsDark: boolean;
+}) {
+  const styleMode = opts.buttonStyle || "link";
+  const renderAsPill =
+    styleMode !== "link" || Boolean(opts.buttonBgColor || opts.buttonBorderColor);
+  const radius =
+    opts.buttonRadius !== undefined && opts.buttonRadius !== "" && Number.isFinite(Number(opts.buttonRadius))
+      ? `${Number(opts.buttonRadius)}px`
+      : "9999px";
+  const inline: React.CSSProperties | undefined = renderAsPill
+    ? {
+        backgroundColor:
+          opts.buttonBgColor ||
+          (styleMode === "solid"
+            ? "#D5F36A"
+            : styleMode === "pill"
+              ? "#000000"
+              : "transparent"),
+        color:
+          opts.buttonTextColor ||
+          (styleMode === "solid"
+            ? "#000000"
+            : styleMode === "pill"
+              ? "#D5F36A"
+              : opts.cardIsDark
+                ? "#FFFFFF"
+                : "#000000"),
+        borderColor:
+          opts.buttonBorderColor ||
+          (styleMode === "outline"
+            ? opts.cardIsDark
+              ? "rgba(255,255,255,0.4)"
+              : "rgba(0,0,0,0.3)"
+            : "transparent"),
+        borderWidth: styleMode === "outline" || opts.buttonBorderColor ? "1px" : undefined,
+        borderStyle: styleMode === "outline" || opts.buttonBorderColor ? "solid" : undefined,
+        borderRadius: radius,
+      }
+    : opts.buttonTextColor
+      ? { color: opts.buttonTextColor }
+      : undefined;
+
+  return { renderAsPill, inline };
+}
+
 function StudioLeafWidget({
   node,
   effectiveStyle,
@@ -388,6 +507,8 @@ function StudioLeafWidget({
       ? "font-accent"
       : effectiveStyle.fontFamily === "display"
       ? "font-display"
+      : effectiveStyle.fontFamily === "mono"
+      ? "font-mono"
       : "font-sans";
   const alignClass =
     effectiveStyle.textAlign === "center"
@@ -527,7 +648,30 @@ function StudioLeafWidget({
         delete cleanCss.fontSize;
       }
 
-      const contentEl = renderEditableSpan("text", text, false);
+      const segments = Array.isArray(c.segments)
+        ? (c.segments as StudioTextSegment[])
+        : undefined;
+      const useRichSegments = Boolean(c.useRichSegments && segments?.length);
+      const textAnim = String(c.textAnimation || "none") as StudioTextAnimationType;
+      const rotateWordsRaw = String(c.rotateWords || "");
+      const hasAnimatedOrRich =
+        useRichSegments || (textAnim !== "none" && textAnim !== undefined);
+      const contentEl =
+        isEditor && editingField === "text" && !node.locked
+          ? renderEditableSpan("text", text, false)
+          : hasAnimatedOrRich
+            ? (
+                <RichAnimatedTextRenderer
+                  plainText={text}
+                  segments={segments}
+                  useRichSegments={useRichSegments}
+                  animation={textAnim}
+                  rotateWordsRaw={rotateWordsRaw}
+                  durationMs={effectiveStyle.animationDurationMs}
+                  isDarkContext={isDarkContext}
+                />
+              )
+            : renderEditableSpan("text", text, false);
       const TagEl =
         tag === "h1" ? (
           <h1 className={classes}>{contentEl}</h1>
@@ -576,6 +720,15 @@ function StudioLeafWidget({
       if (effectiveStyle.fontSize && sizeMap[effectiveStyle.fontSize]) {
         delete cleanCss.fontSize;
       }
+      const textVal = String(c.text || "");
+      const segments = Array.isArray(c.segments)
+        ? (c.segments as StudioTextSegment[])
+        : undefined;
+      const useRichSegments = Boolean(c.useRichSegments && segments?.length);
+      const textAnim = String(c.textAnimation || "none") as StudioTextAnimationType;
+      const rotateWordsRaw = String(c.rotateWords || "");
+      const hasAnimatedOrRich =
+        useRichSegments || (textAnim !== "none" && textAnim !== undefined);
       return (
         <div
           className={cn(
@@ -597,7 +750,21 @@ function StudioLeafWidget({
             setEditingField("text");
           }}
         >
-          {renderEditableSpan("text", String(c.text || ""), true)}
+          {isEditor && editingField === "text" && !node.locked
+            ? renderEditableSpan("text", textVal, true)
+            : hasAnimatedOrRich
+              ? (
+                  <RichAnimatedTextRenderer
+                    plainText={textVal}
+                    segments={segments}
+                    useRichSegments={useRichSegments}
+                    animation={textAnim}
+                    rotateWordsRaw={rotateWordsRaw}
+                    durationMs={effectiveStyle.animationDurationMs}
+                    isDarkContext={isDarkContext}
+                  />
+                )
+              : renderEditableSpan("text", textVal, true)}
         </div>
       );
     }
@@ -634,8 +801,25 @@ function StudioLeafWidget({
       if (effectiveStyle.textColor) {
         customButtonInline.color = effectiveStyle.textColor;
       }
+      if (effectiveStyle.borderColor || c.borderColor) {
+        customButtonInline.borderColor = String(
+          effectiveStyle.borderColor || c.borderColor
+        );
+        customButtonInline.borderWidth = effectiveStyle.borderWidth || "1px";
+        customButtonInline.borderStyle = "solid";
+      }
       if (effectiveStyle.borderRadius) {
         customButtonInline.borderRadius = effectiveStyle.borderRadius;
+      }
+      if (effectiveStyle.shapePreset || effectiveStyle.customClipPath) {
+        Object.assign(
+          customButtonInline,
+          getInlineShapeCss(
+            effectiveStyle.shapePreset,
+            effectiveStyle.customClipPath,
+            customButtonInline.borderRadius?.toString() || "9999px"
+          )
+        );
       }
       if (effectiveStyle.widgetGap) {
         customButtonInline.gap = effectiveStyle.widgetGap;
@@ -647,6 +831,10 @@ function StudioLeafWidget({
       const iconNode =
         iconPos === "none" ? null : <ArrowUpRight className="w-4 h-4 shrink-0" />;
 
+      const hasCustomBtnColors = Boolean(
+        effectiveStyle.backgroundColor || effectiveStyle.textColor || c.borderColor
+      );
+
       const inner = (
         <span
           style={customButtonInline}
@@ -654,7 +842,9 @@ function StudioLeafWidget({
             "items-center justify-center gap-2 px-6 py-3.5 rounded-full text-sm font-bold transition-all",
             isFullWidth ? "flex w-full" : "inline-flex",
             iconPos === "left" ? "flex-row-reverse" : "flex-row",
-            btnStyles[variant] || btnStyles.lime
+            !hasCustomBtnColors
+              ? btnStyles[variant] || btnStyles.lime
+              : "hover:opacity-90"
           )}
           onDoubleClick={(e) => {
             if (!isEditor || node.locked) return;
@@ -929,8 +1119,27 @@ function StudioLeafWidget({
     case "cta-banner": {
       const btnHref = String(c.buttonHref || "/start-a-project");
       const btnLabel = String(c.buttonLabel || "Get Started");
+      const contentAlign = String(c.contentAlign || "left");
+      const alignMeta = getCardAlignClasses(contentAlign);
+      const btnBg = String(c.buttonBgColor || "#D5F36A");
+      const btnText = String(c.buttonTextColor || "#000000");
+      const btnBorder = String(c.buttonBorderColor || "");
+      const btnRadius =
+        c.buttonRadius !== undefined && Number.isFinite(Number(c.buttonRadius))
+          ? `${Number(c.buttonRadius)}px`
+          : "9999px";
       const buttonInner = (
-        <span className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#D5F36A] text-[#000000] text-sm font-bold shrink-0">
+        <span
+          style={{
+            backgroundColor: btnBg,
+            color: btnText,
+            borderColor: btnBorder || "transparent",
+            borderWidth: btnBorder ? "1px" : undefined,
+            borderStyle: btnBorder ? "solid" : undefined,
+            borderRadius: btnRadius,
+          }}
+          className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-bold shrink-0 hover:opacity-90 transition-opacity"
+        >
           <span>{btnLabel}</span>
           <ArrowUpRight className="w-4 h-4" />
         </span>
@@ -938,20 +1147,28 @@ function StudioLeafWidget({
 
       return (
         <div
-          className="rounded-3xl bg-[#000000] text-white border border-white/15 p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6"
+          className={cn(
+            "rounded-3xl bg-[#000000] text-white border border-white/15 p-8 sm:p-10 flex flex-col gap-6",
+            contentAlign === "center"
+              ? "items-center text-center"
+              : "md:flex-row md:items-center justify-between"
+          )}
           style={css}
         >
-          <div className="space-y-2 max-w-2xl">
+          <div className={cn("space-y-2 max-w-2xl flex flex-col", alignMeta.box)}>
             {c.eyebrow ? (
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#D5F36A]">
                 {String(c.eyebrow)}
               </p>
             ) : null}
-            <h3 className="font-display text-2xl sm:text-3xl font-bold text-white">
+            <h3
+              className="font-display text-2xl sm:text-3xl font-bold"
+              style={{ color: effectiveStyle.textColor || "#FFFFFF" }}
+            >
               {String(c.heading || "Ready to build?")}
             </h3>
             {c.description ? (
-              <p className="text-sm text-white/75 leading-relaxed">
+              <p className="text-sm opacity-80 leading-relaxed">
                 {String(c.description)}
               </p>
             ) : null}
@@ -969,94 +1186,274 @@ function StudioLeafWidget({
 
     case "card-grid": {
       const cards = Array.isArray(c.cards)
-        ? (c.cards as Array<{ badge?: string; title?: string; description?: string }>)
+        ? (c.cards as Array<{
+            badge?: string;
+            title?: string;
+            description?: string;
+            imageUrl?: string;
+            icon?: string;
+            iconCustomUrl?: string;
+            buttonLabel?: string;
+            buttonHref?: string;
+            buttonBgColor?: string;
+            buttonTextColor?: string;
+          }>)
         : [];
-      const cols = Number(c.columns || 3);
+      const cols = Math.max(1, Math.min(4, Number(c.columns || 3)));
       const vp = interactive?.viewport;
       const gridCls =
         isEditor && vp === "mobile"
           ? "grid-cols-1"
           : isEditor && vp === "tablet"
           ? "grid-cols-2"
+          : cols === 4
+          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
           : cols === 2
           ? "grid-cols-1 md:grid-cols-2"
+          : cols === 1
+          ? "grid-cols-1"
           : "grid-cols-1 md:grid-cols-3";
+      const contentAlign = String(c.contentAlign || "left");
+      const alignMeta = getCardAlignClasses(contentAlign);
+      const cardVariant = String(c.cardVariant || "auto");
+      const cardShape = String(c.cardShape || "rounded");
+      const cardCustomClip = String(c.cardCustomClipPath || "");
+      const cardBgColor = String(c.cardBgColor || "");
+      const cardTextColor = String(c.cardTextColor || "");
+      const cardBorderColor = String(c.cardBorderColor || "");
+      const globalBtnStyle = String(c.buttonStyle || "solid");
+      const globalBtnBg = String(c.buttonBgColor || "");
+      const globalBtnText = String(c.buttonTextColor || "");
+      const globalBtnBorder = String(c.buttonBorderColor || "");
+      const varMeta =
+        cardVariant === "auto"
+          ? {
+              cls: isDarkContext
+                ? "border-white/15 bg-white/[0.04]"
+                : "border-[#252525]/15 bg-[#F7F5EF]",
+              dark: isDarkContext,
+            }
+          : getCardVariantClasses(cardVariant, isDarkContext);
+      const hasEffect =
+        Boolean(node.advanced?.containerEffect) &&
+        node.advanced?.containerEffect !== "none";
+
+      const renderedCards = cards.map((card, idx) => {
+        const IconComp =
+          ICONS[(card.icon as keyof typeof ICONS) || "sparkles"] || Sparkles;
+        const btnPres = resolveCardButtonPresentation({
+          buttonStyle: globalBtnStyle,
+          buttonBgColor: card.buttonBgColor || globalBtnBg,
+          buttonTextColor: card.buttonTextColor || globalBtnText,
+          buttonBorderColor: globalBtnBorder,
+          buttonRadius: c.buttonRadius,
+          cardIsDark: varMeta.dark,
+        });
+        const cardBtnLabel = String(card.buttonLabel || "").trim();
+        const cardBtnHref = String(card.buttonHref || "#");
+
+        return (
+          <div
+            key={`${idx}-${card.title}`}
+            style={{
+              ...getInlineShapeCss(cardShape, cardCustomClip, "16px"),
+              ...(cardBgColor ? { backgroundColor: cardBgColor } : {}),
+              ...(cardTextColor ? { color: cardTextColor } : {}),
+              ...(cardBorderColor ? { borderColor: cardBorderColor } : {}),
+            }}
+            className={cn(
+              "border overflow-hidden flex flex-col justify-between h-full transition-all",
+              varMeta.cls
+            )}
+          >
+            {card.imageUrl ? (
+              <div className="aspect-[16/10] bg-black/10 overflow-hidden shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={card.imageUrl}
+                  alt={card.title || ""}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : null}
+            <div className={cn("p-6 flex-1 flex flex-col justify-between gap-4", alignMeta.box)}>
+              <div className={cn("w-full flex flex-col gap-2.5", alignMeta.box)}>
+                {card.iconCustomUrl ? (
+                  <div
+                    className={cn(
+                      "w-11 h-11 rounded-xl overflow-hidden bg-[#D5F36A]/20 p-1.5 flex items-center justify-center",
+                      alignMeta.self
+                    )}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={card.iconCustomUrl} alt="" className="w-full h-full object-contain" />
+                  </div>
+                ) : card.icon ? (
+                  <div
+                    className={cn(
+                      "w-10 h-10 rounded-xl bg-[#D5F36A] text-[#000000] flex items-center justify-center",
+                      alignMeta.self
+                    )}
+                  >
+                    <IconComp className="w-5 h-5" />
+                  </div>
+                ) : null}
+                {card.badge ? (
+                  <span
+                    className={cn(
+                      "inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold",
+                      cardVariant === "lime"
+                        ? "bg-[#000000] text-[#D5F36A]"
+                        : "bg-[#000000] text-[#D5F36A]"
+                    )}
+                  >
+                    {card.badge}
+                  </span>
+                ) : null}
+                <h4
+                  className={cn(
+                    "font-display text-lg font-bold",
+                    !cardTextColor && (varMeta.dark ? "text-white" : "text-[#000000]")
+                  )}
+                >
+                  {card.title}
+                </h4>
+                <p
+                  className={cn(
+                    "text-sm leading-relaxed",
+                    !cardTextColor && (varMeta.dark ? "text-white/75" : "text-[#252525]/75")
+                  )}
+                >
+                  {card.description}
+                </p>
+              </div>
+              {cardBtnLabel ? (
+                isEditor ? (
+                  <span
+                    style={btnPres.inline}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 text-xs font-bold",
+                      btnPres.renderAsPill ? "px-4 py-2" : ""
+                    )}
+                  >
+                    <span>{cardBtnLabel}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </span>
+                ) : (
+                  <Link
+                    href={cardBtnHref}
+                    style={btnPres.inline}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 text-xs font-bold hover:opacity-90",
+                      btnPres.renderAsPill ? "px-4 py-2" : "hover:underline"
+                    )}
+                  >
+                    <span>{cardBtnLabel}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                )
+              ) : null}
+            </div>
+          </div>
+        );
+      });
+
+      if (hasEffect) {
+        return (
+          <div style={css} className="w-full">
+            <ContainerEffectWrapper
+              childrenNodes={renderedCards}
+              advanced={node.advanced}
+              isEditor={isEditor}
+            />
+          </div>
+        );
+      }
+
       return (
         <div className={cn("grid gap-5", gridCls)} style={css}>
-          {cards.map((card, idx) => (
-            <div
-              key={`${idx}-${card.title}`}
-              className={cn(
-                "rounded-2xl border p-6 space-y-2.5",
-                isDarkContext
-                  ? "border-white/15 bg-white/[0.04]"
-                  : "border-[#252525]/15 bg-[#F7F5EF]"
-              )}
-            >
-              {card.badge ? (
-                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#000000] text-[#D5F36A] text-[11px] font-bold">
-                  {card.badge}
-                </span>
-              ) : null}
-              <h4
-                className={cn(
-                  "font-display text-lg font-bold",
-                  isDarkContext ? "text-white" : "text-[#000000]"
-                )}
-              >
-                {card.title}
-              </h4>
-              <p
-                className={cn(
-                  "text-sm leading-relaxed",
-                  isDarkContext ? "text-white/75" : "text-[#252525]/75"
-                )}
-              >
-                {card.description}
-              </p>
-            </div>
-          ))}
+          {renderedCards}
         </div>
       );
     }
 
     case "metric-row": {
       const items = Array.isArray(c.items)
-        ? (c.items as Array<{ value?: string; label?: string }>)
+        ? (c.items as Array<{ value?: string; label?: string; detail?: string }>)
         : [];
       const vp = interactive?.viewport;
+      const cols = Math.max(1, Math.min(4, Number(c.columns || 3)));
       const gridCls =
-        isEditor && vp === "mobile" ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-3";
+        isEditor && vp === "mobile"
+          ? "grid-cols-1"
+          : isEditor && vp === "tablet"
+          ? "grid-cols-2"
+          : cols === 4
+          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+          : cols === 2
+          ? "grid-cols-1 sm:grid-cols-2"
+          : "grid-cols-1 sm:grid-cols-3";
+      const contentAlign = String(c.contentAlign || "center");
+      const alignMeta = getCardAlignClasses(contentAlign);
+      const cardVariant = String(c.cardVariant || "auto");
+      const cardShape = String(c.cardShape || "rounded");
+      const cardCustomClip = String(c.cardCustomClipPath || "");
+      const cardBgColor = String(c.cardBgColor || "");
+      const cardTextColor = String(c.cardTextColor || "");
+      const cardBorderColor = String(c.cardBorderColor || "");
+      const varMeta = getCardVariantClasses(cardVariant, isDarkContext);
+      const hasEffect =
+        Boolean(node.advanced?.containerEffect) &&
+        node.advanced?.containerEffect !== "none";
+
+      const renderedMetrics = items.map((item, idx) => (
+        <div
+          key={`${idx}-${item.label}`}
+          style={{
+            ...getInlineShapeCss(cardShape, cardCustomClip, "16px"),
+            ...(cardBgColor ? { backgroundColor: cardBgColor } : {}),
+            ...(cardTextColor ? { color: cardTextColor } : {}),
+            ...(cardBorderColor ? { borderColor: cardBorderColor } : {}),
+          }}
+          className={cn("border p-6 flex flex-col justify-center", alignMeta.box, varMeta.cls)}
+        >
+          <p
+            className={cn(
+              "font-display text-3xl sm:text-4xl font-extrabold",
+              !cardTextColor && (varMeta.dark ? "text-[#D5F36A]" : "text-[#000000]")
+            )}
+          >
+            {item.value}
+          </p>
+          <p
+            className={cn(
+              "mt-1 text-xs uppercase tracking-wider font-semibold",
+              !cardTextColor && (varMeta.dark ? "text-white/75" : "text-[#252525]/70")
+            )}
+          >
+            {item.label}
+          </p>
+          {item.detail ? (
+            <p className="mt-1.5 text-xs opacity-70">{item.detail}</p>
+          ) : null}
+        </div>
+      ));
+
+      if (hasEffect) {
+        return (
+          <div style={css} className="w-full">
+            <ContainerEffectWrapper
+              childrenNodes={renderedMetrics}
+              advanced={node.advanced}
+              isEditor={isEditor}
+            />
+          </div>
+        );
+      }
+
       return (
         <div className={cn("grid gap-5", gridCls)} style={css}>
-          {items.map((item, idx) => (
-            <div
-              key={`${idx}-${item.label}`}
-              className={cn(
-                "rounded-2xl border p-6 text-center",
-                isDarkContext
-                  ? "border-white/15 bg-white/[0.04]"
-                  : "border-[#252525]/15 bg-white"
-              )}
-            >
-              <p
-                className={cn(
-                  "font-display text-3xl sm:text-4xl font-extrabold",
-                  isDarkContext ? "text-[#D5F36A]" : "text-[#000000]"
-                )}
-              >
-                {item.value}
-              </p>
-              <p
-                className={cn(
-                  "mt-1 text-xs uppercase tracking-wider font-semibold",
-                  isDarkContext ? "text-white/75" : "text-[#252525]/70"
-                )}
-              >
-                {item.label}
-              </p>
-            </div>
-          ))}
+          {renderedMetrics}
         </div>
       );
     }
@@ -1184,54 +1581,153 @@ function StudioLeafWidget({
     case "services-grid": {
       const limit = Math.max(1, Math.min(12, Number(c.limit || 6)));
       const list = (liveContext?.services || DEFAULT_SERVICES).slice(0, limit);
-      const ctaLabel = String(c.ctaLabel || "Explore Service");
+      const cols = Math.max(1, Math.min(4, Number(c.columns || 3)));
+      const defaultCtaLabel = String(c.ctaLabel || "Explore Service");
       const vp = interactive?.viewport;
       const gridCls =
         isEditor && vp === "mobile"
           ? "grid-cols-1"
           : isEditor && vp === "tablet"
           ? "grid-cols-2"
+          : cols === 4
+          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+          : cols === 2
+          ? "grid-cols-1 md:grid-cols-2"
+          : cols === 1
+          ? "grid-cols-1"
           : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3";
-      return (
-        <div className={cn("grid gap-5", gridCls)} style={css}>
-          {list.map((svc) => (
-            <div
-              key={svc.slug}
-              className={cn(
-                "rounded-2xl border p-6 flex flex-col justify-between gap-4",
-                isDarkContext
-                  ? "border-white/15 bg-white/[0.04]"
-                  : "border-[#252525]/15 bg-white"
-              )}
-            >
-              <div>
+      const contentAlign = String(c.contentAlign || "left");
+      const alignMeta = getCardAlignClasses(contentAlign);
+      const cardVariant = String(c.cardVariant || "auto");
+      const cardShape = String(c.cardShape || "rounded");
+      const cardCustomClip = String(c.cardCustomClipPath || "");
+      const cardBgColor = String(c.cardBgColor || "");
+      const cardTextColor = String(c.cardTextColor || "");
+      const cardBorderColor = String(c.cardBorderColor || "");
+      const globalBtnStyle = String(c.buttonStyle || "link");
+      const globalBtnBg = String(c.buttonBgColor || "");
+      const globalBtnText = String(c.buttonTextColor || "");
+      const globalBtnBorder = String(c.buttonBorderColor || "");
+      const showBadge = c.showBadge !== false;
+      const showIcon = Boolean(c.showIcon);
+      const globalIconUrl = String(c.iconCustomUrl || "");
+      const varMeta = getCardVariantClasses(cardVariant, isDarkContext);
+      const overrides = (
+        c.itemOverrides && typeof c.itemOverrides === "object"
+          ? c.itemOverrides
+          : {}
+      ) as Record<
+        string,
+        {
+          badge?: string;
+          title?: string;
+          description?: string;
+          ctaLabel?: string;
+          ctaHref?: string;
+          imageUrl?: string;
+          iconCustomUrl?: string;
+          buttonBgColor?: string;
+          buttonTextColor?: string;
+        }
+      >;
+      const hasEffect =
+        Boolean(node.advanced?.containerEffect) &&
+        node.advanced?.containerEffect !== "none";
+
+      const serviceCards = list.map((svc) => {
+        const ov = overrides[svc.slug] || overrides[svc.id] || {};
+        const titleText = ov.title || svc.name;
+        const descText = ov.description || svc.shortDescription;
+        const badgeText = ov.badge || svc.category.replace(/_/g, " ");
+        const ctaLabel = ov.ctaLabel || defaultCtaLabel;
+        const ctaHref = ov.ctaHref || `/services/${svc.slug}`;
+        const iconUrl = ov.iconCustomUrl || globalIconUrl;
+        const btnPres = resolveCardButtonPresentation({
+          buttonStyle: globalBtnStyle,
+          buttonBgColor: ov.buttonBgColor || globalBtnBg,
+          buttonTextColor: ov.buttonTextColor || globalBtnText,
+          buttonBorderColor: globalBtnBorder,
+          buttonRadius: c.buttonRadius,
+          cardIsDark: varMeta.dark,
+        });
+
+        return (
+          <div
+            key={svc.slug}
+            style={{
+              ...getInlineShapeCss(cardShape, cardCustomClip, "16px"),
+              ...(cardBgColor ? { backgroundColor: cardBgColor } : {}),
+              ...(cardTextColor ? { color: cardTextColor } : {}),
+              ...(cardBorderColor ? { borderColor: cardBorderColor } : {}),
+            }}
+            className={cn(
+              "border overflow-hidden flex flex-col justify-between h-full transition-all",
+              varMeta.cls
+            )}
+          >
+            {ov.imageUrl ? (
+              <div className="aspect-[16/10] bg-black/10 overflow-hidden shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={ov.imageUrl} alt={titleText} className="w-full h-full object-cover" />
+              </div>
+            ) : null}
+            <div className={cn("p-6 flex-1 flex flex-col justify-between gap-4", alignMeta.box)}>
+              <div className={cn("w-full flex flex-col gap-2.5", alignMeta.box)}>
+                {showIcon && iconUrl ? (
+                  <div
+                    className={cn(
+                      "w-11 h-11 rounded-xl overflow-hidden bg-[#D5F36A]/20 p-1.5 flex items-center justify-center",
+                      alignMeta.self
+                    )}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={iconUrl} alt="" className="w-full h-full object-contain" />
+                  </div>
+                ) : null}
+                {showBadge && badgeText ? (
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#000000] text-[#D5F36A] text-[10px] font-bold uppercase tracking-wider">
+                    {badgeText}
+                  </span>
+                ) : null}
                 <h4
                   className={cn(
                     "font-display text-lg font-bold",
-                    isDarkContext ? "text-white" : "text-[#000000]"
+                    !cardTextColor && (varMeta.dark ? "text-white" : "text-[#000000]")
                   )}
                 >
-                  {svc.name}
+                  {titleText}
                 </h4>
                 <p
                   className={cn(
-                    "mt-2 text-sm leading-relaxed",
-                    isDarkContext ? "text-white/75" : "text-[#252525]/75"
+                    "text-sm leading-relaxed",
+                    !cardTextColor && (varMeta.dark ? "text-white/75" : "text-[#252525]/75")
                   )}
                 >
-                  {svc.shortDescription}
+                  {descText}
                 </p>
               </div>
               {isEditor ? (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#D5F36A]">
-                  {ctaLabel} →
+                <span
+                  style={btnPres.inline}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 text-xs font-bold",
+                    btnPres.renderAsPill ? "px-4 py-2" : "",
+                    !btnPres.inline?.color &&
+                      (varMeta.dark ? "text-[#D5F36A]" : "text-[#000000]")
+                  )}
+                >
+                  <span>{ctaLabel}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
                 </span>
               ) : (
                 <Link
-                  href={`/services/${svc.slug}`}
+                  href={ctaHref}
+                  style={btnPres.inline}
                   className={cn(
-                    "inline-flex items-center gap-1 text-xs font-bold hover:underline",
-                    isDarkContext ? "text-[#D5F36A]" : "text-[#000000]"
+                    "inline-flex items-center gap-1.5 text-xs font-bold transition-opacity",
+                    btnPres.renderAsPill ? "px-4 py-2 hover:opacity-90" : "hover:underline",
+                    !btnPres.inline?.color &&
+                      (varMeta.dark ? "text-[#D5F36A]" : "text-[#000000]")
                   )}
                 >
                   <span>{ctaLabel}</span>
@@ -1239,7 +1735,25 @@ function StudioLeafWidget({
                 </Link>
               )}
             </div>
-          ))}
+          </div>
+        );
+      });
+
+      if (hasEffect) {
+        return (
+          <div style={css} className="w-full">
+            <ContainerEffectWrapper
+              childrenNodes={serviceCards}
+              advanced={node.advanced}
+              isEditor={isEditor}
+            />
+          </div>
+        );
+      }
+
+      return (
+        <div className={cn("grid gap-5", gridCls)} style={css}>
+          {serviceCards}
         </div>
       );
     }
@@ -1247,74 +1761,177 @@ function StudioLeafWidget({
     case "projects-grid": {
       const limit = Math.max(1, Math.min(9, Number(c.limit || 3)));
       const list = (liveContext?.projects || DEFAULT_PROJECTS).slice(0, limit);
+      const cols = Math.max(1, Math.min(4, Number(c.columns || 3)));
+      const defaultCtaLabel = String(c.ctaLabel || "View Case Study");
       const vp = interactive?.viewport;
       const gridCls =
         isEditor && vp === "mobile"
           ? "grid-cols-1"
           : isEditor && vp === "tablet"
           ? "grid-cols-2"
+          : cols === 4
+          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+          : cols === 2
+          ? "grid-cols-1 md:grid-cols-2"
+          : cols === 1
+          ? "grid-cols-1"
           : "grid-cols-1 md:grid-cols-3";
+      const contentAlign = String(c.contentAlign || "left");
+      const alignMeta = getCardAlignClasses(contentAlign);
+      const cardVariant = String(c.cardVariant || "auto");
+      const cardShape = String(c.cardShape || "rounded");
+      const cardCustomClip = String(c.cardCustomClipPath || "");
+      const cardBgColor = String(c.cardBgColor || "");
+      const cardTextColor = String(c.cardTextColor || "");
+      const cardBorderColor = String(c.cardBorderColor || "");
+      const globalBtnStyle = String(c.buttonStyle || "link");
+      const globalBtnBg = String(c.buttonBgColor || "");
+      const globalBtnText = String(c.buttonTextColor || "");
+      const globalBtnBorder = String(c.buttonBorderColor || "");
+      const showImage = c.showImage !== false;
+      const showBadge = c.showBadge !== false;
+      const varMeta = getCardVariantClasses(cardVariant, isDarkContext);
+      const overrides = (
+        c.itemOverrides && typeof c.itemOverrides === "object"
+          ? c.itemOverrides
+          : {}
+      ) as Record<
+        string,
+        {
+          badge?: string;
+          title?: string;
+          description?: string;
+          ctaLabel?: string;
+          ctaHref?: string;
+          imageUrl?: string;
+          iconCustomUrl?: string;
+          buttonBgColor?: string;
+          buttonTextColor?: string;
+        }
+      >;
+      const hasEffect =
+        Boolean(node.advanced?.containerEffect) &&
+        node.advanced?.containerEffect !== "none";
+
+      const projectCards = list.map((proj) => {
+        const ov = overrides[proj.slug] || overrides[proj.id] || {};
+        const titleText = ov.title || proj.name;
+        const descText = ov.description || proj.shortDescription;
+        const badgeText = ov.badge || `${proj.industry} · ${proj.platform}`;
+        const coverImg = ov.imageUrl || proj.coverImage;
+        const ctaLabel = ov.ctaLabel || defaultCtaLabel;
+        const ctaHref = ov.ctaHref || `/work/${proj.slug}`;
+        const btnPres = resolveCardButtonPresentation({
+          buttonStyle: globalBtnStyle,
+          buttonBgColor: ov.buttonBgColor || globalBtnBg,
+          buttonTextColor: ov.buttonTextColor || globalBtnText,
+          buttonBorderColor: globalBtnBorder,
+          buttonRadius: c.buttonRadius,
+          cardIsDark: varMeta.dark,
+        });
+
+        return (
+          <div
+            key={proj.slug}
+            style={{
+              ...getInlineShapeCss(cardShape, cardCustomClip, "16px"),
+              ...(cardBgColor ? { backgroundColor: cardBgColor } : {}),
+              ...(cardTextColor ? { color: cardTextColor } : {}),
+              ...(cardBorderColor ? { borderColor: cardBorderColor } : {}),
+            }}
+            className={cn(
+              "border overflow-hidden flex flex-col justify-between h-full transition-all",
+              varMeta.cls
+            )}
+          >
+            {showImage && coverImg ? (
+              <div className="aspect-[16/10] bg-[#F7F5EF] border-b border-[#252525]/10">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={coverImg}
+                  alt={titleText}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : null}
+            <div className={cn("p-5 space-y-3 flex-1 flex flex-col justify-between", alignMeta.box)}>
+              <div className={cn("w-full flex flex-col gap-1.5", alignMeta.box)}>
+                {ov.iconCustomUrl ? (
+                  <div className={cn("w-10 h-10 rounded-lg overflow-hidden bg-[#D5F36A]/20 p-1", alignMeta.self)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={ov.iconCustomUrl} alt="" className="w-full h-full object-contain" />
+                  </div>
+                ) : null}
+                {showBadge ? (
+                  <p className="text-[11px] font-bold uppercase tracking-wider opacity-65">
+                    {badgeText}
+                  </p>
+                ) : null}
+                <h4
+                  className={cn(
+                    "font-display text-lg font-bold",
+                    !cardTextColor && (varMeta.dark ? "text-white" : "text-[#000000]")
+                  )}
+                >
+                  {titleText}
+                </h4>
+                <p
+                  className={cn(
+                    "text-xs leading-relaxed",
+                    !cardTextColor && (varMeta.dark ? "text-white/75" : "text-[#252525]/75")
+                  )}
+                >
+                  {descText}
+                </p>
+              </div>
+              {isEditor ? (
+                <span
+                  style={btnPres.inline}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 text-xs font-bold",
+                    btnPres.renderAsPill ? "px-4 py-2" : "",
+                    !btnPres.inline?.color &&
+                      (varMeta.dark ? "text-[#D5F36A]" : "text-[#000000]")
+                  )}
+                >
+                  <span>{ctaLabel}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </span>
+              ) : (
+                <Link
+                  href={ctaHref}
+                  style={btnPres.inline}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 text-xs font-bold transition-opacity",
+                    btnPres.renderAsPill ? "px-4 py-2 hover:opacity-90" : "hover:underline",
+                    !btnPres.inline?.color &&
+                      (varMeta.dark ? "text-[#D5F36A]" : "text-[#000000]")
+                  )}
+                >
+                  <span>{ctaLabel}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              )}
+            </div>
+          </div>
+        );
+      });
+
+      if (hasEffect) {
+        return (
+          <div style={css} className="w-full">
+            <ContainerEffectWrapper
+              childrenNodes={projectCards}
+              advanced={node.advanced}
+              isEditor={isEditor}
+            />
+          </div>
+        );
+      }
+
       return (
         <div className={cn("grid gap-6", gridCls)} style={css}>
-          {list.map((proj) => (
-            <div
-              key={proj.slug}
-              className={cn(
-                "rounded-2xl border overflow-hidden flex flex-col justify-between",
-                isDarkContext
-                  ? "border-white/15 bg-white/[0.04]"
-                  : "border-[#252525]/15 bg-white"
-              )}
-            >
-              {proj.coverImage ? (
-                <div className="aspect-[16/10] bg-[#F7F5EF] border-b border-[#252525]/10">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={proj.coverImage}
-                    alt={proj.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              ) : null}
-              <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider opacity-65">
-                    {proj.industry} · {proj.platform}
-                  </p>
-                  <h4
-                    className={cn(
-                      "mt-1 font-display text-lg font-bold",
-                      isDarkContext ? "text-white" : "text-[#000000]"
-                    )}
-                  >
-                    {proj.name}
-                  </h4>
-                  <p
-                    className={cn(
-                      "mt-1.5 text-xs leading-relaxed",
-                      isDarkContext ? "text-white/75" : "text-[#252525]/75"
-                    )}
-                  >
-                    {proj.shortDescription}
-                  </p>
-                </div>
-                {isEditor ? (
-                  <span className="pt-2 text-xs font-bold">View Case Study →</span>
-                ) : (
-                  <Link
-                    href={`/work/${proj.slug}`}
-                    className={cn(
-                      "pt-2 inline-flex items-center gap-1 text-xs font-bold hover:underline",
-                      isDarkContext ? "text-[#D5F36A]" : "text-[#000000]"
-                    )}
-                  >
-                    <span>View Case Study</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </Link>
-                )}
-              </div>
-            </div>
-          ))}
+          {projectCards}
         </div>
       );
     }
@@ -1714,9 +2331,24 @@ function StudioNodeView({
       secCss.color = nodeDarkContext ? "#FFFFFF" : "#252525";
     }
 
-    const secInnerCss = buildSectionInnerCssProperties(effectiveStyle);
+    const secInnerCss =
+      node.advanced?.containerEffect && node.advanced.containerEffect !== "none"
+        ? {}
+        : buildSectionInnerCssProperties(effectiveStyle);
     const hasCustomSectionLayout =
-      effectiveStyle.display === "flex" || effectiveStyle.display === "grid";
+      (!node.advanced?.containerEffect ||
+        node.advanced.containerEffect === "none") &&
+      (effectiveStyle.display === "flex" || effectiveStyle.display === "grid");
+
+    const sectionChildrenRendered = node.children.map((child) => (
+      <StudioNodeView
+        key={child.id}
+        node={child}
+        parentDarkContext={nodeDarkContext}
+        interactive={interactive}
+        liveContext={liveContext}
+      />
+    ));
 
     return (
       <section
@@ -1786,15 +2418,11 @@ function StudioNodeView({
               <span>Add container or widget into {node.name}</span>
             </button>
           ) : (
-            node.children.map((child) => (
-              <StudioNodeView
-                key={child.id}
-                node={child}
-                parentDarkContext={nodeDarkContext}
-                interactive={interactive}
-                liveContext={liveContext}
-              />
-            ))
+            <ContainerEffectWrapper
+              childrenNodes={sectionChildrenRendered}
+              advanced={node.advanced}
+              isEditor={isEditor}
+            />
           )}
         </div>
       </section>
@@ -1804,9 +2432,18 @@ function StudioNodeView({
   // Render Container / Grid / Column / Card (Nestable Structural Nodes)
   if (isContainer) {
     const css = buildNodeCssProperties(effectiveStyle);
+    const hasContainerEffect =
+      Boolean(node.advanced?.containerEffect) &&
+      node.advanced?.containerEffect !== "none";
     let containerClasses = "";
 
-    if (node.type === "grid" && effectiveStyle.display !== "flex") {
+    if (hasContainerEffect) {
+      containerClasses = "w-full";
+      delete css.gridTemplateColumns;
+      if (css.display === "grid" || css.display === "flex") {
+        delete css.display;
+      }
+    } else if (node.type === "grid" && effectiveStyle.display !== "flex") {
       const cols = Math.max(
         1,
         Math.min(4, Number(effectiveStyle.gridColumns || node.content?.columns || 2))
@@ -1850,19 +2487,93 @@ function StudioNodeView({
 
     const outerFlexCss = pickFlexItemCss(css);
 
+    const cardVariant = String(node.content?.cardVariant || "auto");
+    const cardAlign = String(node.content?.contentAlign || "");
+    const cardAlignCls =
+      cardAlign === "center"
+        ? "text-center items-center"
+        : cardAlign === "right"
+          ? "text-right items-end"
+          : cardAlign === "left"
+            ? "text-left items-start"
+            : "";
+
     const cardDefaultStyle =
       node.type === "card"
         ? cn(
             !effectiveStyle.backgroundColor &&
-              (nodeDarkContext
-                ? "bg-white/[0.04] border border-white/15"
-                : "bg-[#FFFFFF] border border-[#252525]/15"),
-            "rounded-2xl"
+              (cardVariant === "dark"
+                ? "bg-[#000000] text-white border border-white/15"
+                : cardVariant === "lime"
+                  ? "bg-[#D5F36A] text-[#000000] border border-[#000000]/20"
+                  : cardVariant === "glass"
+                    ? "bg-white/15 backdrop-blur-md border border-white/25 text-white"
+                    : cardVariant === "elevated"
+                      ? "bg-[#FFFFFF] text-[#252525] border border-[#252525]/10 shadow-xl"
+                      : cardVariant === "minimal"
+                        ? "bg-transparent border border-transparent shadow-none"
+                        : nodeDarkContext
+                          ? "bg-white/[0.04] border border-white/15"
+                          : "bg-[#FFFFFF] border border-[#252525]/15"),
+            !effectiveStyle.shapePreset && !effectiveStyle.borderRadius && "rounded-2xl",
+            cardAlignCls
           )
         : "";
 
+    const cardTopImg =
+      node.type === "card" ? String(node.content?.topImageUrl || "").trim() : "";
+    const cardBadge =
+      node.type === "card" ? String(node.content?.badge || "").trim() : "";
+    const cardCustomIcon =
+      node.type === "card" ? String(node.content?.iconCustomUrl || "").trim() : "";
+    const cardLucideKey =
+      node.type === "card" ? String(node.content?.icon || "").trim() : "";
+    const CardLucideIcon =
+      cardLucideKey && ICONS[cardLucideKey as keyof typeof ICONS]
+        ? ICONS[cardLucideKey as keyof typeof ICONS]
+        : null;
+    const childDarkContext =
+      node.type === "card"
+        ? cardVariant === "dark" || cardVariant === "glass"
+          ? true
+          : cardVariant === "lime" || cardVariant === "elevated"
+            ? false
+            : nodeDarkContext
+        : nodeDarkContext;
+
     const bodyContent = (
       <>
+        {cardTopImg ? (
+          <div className="aspect-[16/10] w-full overflow-hidden rounded-xl bg-black/10 shrink-0 mb-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cardTopImg} alt={node.name} className="w-full h-full object-cover" />
+          </div>
+        ) : null}
+        {(cardCustomIcon || CardLucideIcon || cardBadge) ? (
+          <div className={cn("flex items-center gap-2 flex-wrap", cardAlign === "center" ? "justify-center" : cardAlign === "right" ? "justify-end" : "justify-start")}>
+            {cardCustomIcon ? (
+              <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#D5F36A]/20 p-1.5 flex items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={cardCustomIcon} alt="" className="w-full h-full object-contain" />
+              </div>
+            ) : CardLucideIcon ? (
+              <div
+                style={{
+                  backgroundColor: String(node.content?.iconBgColor || "#D5F36A"),
+                  color: String(node.content?.iconColor || "#000000"),
+                }}
+                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+              >
+                <CardLucideIcon className="w-5 h-5" />
+              </div>
+            ) : null}
+            {cardBadge ? (
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#000000] text-[#D5F36A] text-[10px] font-bold uppercase tracking-wider">
+                {cardBadge}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         {node.children.length === 0 && isEditor ? (
           <button
             type="button"
@@ -1876,15 +2587,19 @@ function StudioNodeView({
             <span>Drop or add element</span>
           </button>
         ) : (
-          node.children.map((child) => (
-            <StudioNodeView
-              key={child.id}
-              node={child}
-              parentDarkContext={nodeDarkContext}
-              interactive={interactive}
-              liveContext={liveContext}
-            />
-          ))
+          <ContainerEffectWrapper
+            childrenNodes={node.children.map((child) => (
+              <StudioNodeView
+                key={child.id}
+                node={child}
+                parentDarkContext={childDarkContext}
+                interactive={interactive}
+                liveContext={liveContext}
+              />
+            ))}
+            advanced={node.advanced}
+            isEditor={isEditor}
+          />
         )}
       </>
     );

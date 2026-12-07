@@ -226,7 +226,90 @@ export function DynamicCollectionBlock({
         ? "columns-1 md:columns-2 gap-6 space-y-6"
         : "columns-1 space-y-6";
 
-  const renderCard = (item: CollectionItem) => {
+  const contentAlign = String(c.contentAlign || "left") as "left" | "center" | "right";
+  const cardVariant = String(c.cardVariant || "auto");
+  const cardShape = String(c.cardShape || "rounded");
+  const cardCustomClip = String(c.cardCustomClipPath || "");
+  const cardBgColor = String(c.cardBgColor || cardBg || "");
+  const cardTextColor = String(c.cardTextColor || "");
+  const cardBorderColor = String(c.cardBorderColor || "");
+  const buttonStyle = String(c.buttonStyle || "link");
+  const buttonBgColor = String(c.buttonBgColor || "");
+  const buttonTextColor = String(c.buttonTextColor || "");
+  const buttonBorderColor = String(c.buttonBorderColor || "");
+  const buttonRadius = Number.isFinite(Number(c.buttonRadius))
+    ? `${Number(c.buttonRadius)}px`
+    : "9999px";
+  const showIcon = Boolean(c.showIcon);
+  const globalIconUrl = String(c.iconCustomUrl || "");
+  const itemOverrides = (
+    c.itemOverrides && typeof c.itemOverrides === "object" ? c.itemOverrides : {}
+  ) as Record<
+    string,
+    {
+      badge?: string;
+      title?: string;
+      subtitle?: string;
+      excerpt?: string;
+      ctaLabel?: string;
+      ctaHref?: string;
+      imageUrl?: string;
+      iconCustomUrl?: string;
+      buttonBgColor?: string;
+      buttonTextColor?: string;
+    }
+  >;
+
+  const shapeCssForCard = (): React.CSSProperties => {
+    switch (cardShape) {
+      case "sharp":
+        return { borderRadius: "0px" };
+      case "squircle":
+        return { borderRadius: "28px" };
+      case "pill":
+        return { borderRadius: "9999px" };
+      case "arch":
+        return { borderRadius: "160px 160px 18px 18px" };
+      case "cut-corner":
+        return {
+          borderRadius: "0px",
+          clipPath:
+            "polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px)",
+        };
+      case "hexagon":
+        return {
+          clipPath: "polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0% 50%)",
+        };
+      case "blob":
+        return { borderRadius: "42% 58% 45% 55% / 48% 44% 56% 52%" };
+      case "custom":
+        return cardCustomClip.trim()
+          ? { clipPath: cardCustomClip.trim() }
+          : { borderRadius: cardRadius };
+      case "rounded":
+      default:
+        return { borderRadius: cardRadius };
+    }
+  };
+
+  const renderCard = (rawEntry: CollectionItem) => {
+    const ov = itemOverrides[rawEntry.id] || itemOverrides[rawEntry.slug] || {};
+    const item = {
+      ...rawEntry,
+      badge: ov.badge !== undefined && ov.badge !== "" ? ov.badge : rawEntry.badge,
+      title: ov.title !== undefined && ov.title !== "" ? ov.title : rawEntry.title,
+      subtitle:
+        ov.subtitle !== undefined && ov.subtitle !== "" ? ov.subtitle : rawEntry.subtitle,
+      excerpt:
+        ov.excerpt !== undefined && ov.excerpt !== "" ? ov.excerpt : rawEntry.excerpt,
+      image: ov.imageUrl !== undefined && ov.imageUrl !== "" ? ov.imageUrl : rawEntry.image,
+      href: ov.ctaHref !== undefined && ov.ctaHref !== "" ? ov.ctaHref : rawEntry.href,
+    };
+    const itemCtaLabel = ov.ctaLabel || ctaText;
+    const itemIconUrl = ov.iconCustomUrl || globalIconUrl;
+    const itemBtnBg = ov.buttonBgColor || buttonBgColor;
+    const itemBtnText = ov.buttonTextColor || buttonTextColor;
+
     const hoverCls =
       cardHoverEffect === "border-lime"
         ? "hover:border-[#D5F36A]"
@@ -234,11 +317,80 @@ export function DynamicCollectionBlock({
           ? "hover:-translate-y-1 hover:shadow-lg"
           : "";
 
-    const surfaceBg = cardBg
-      ? undefined
-      : isDarkContext
-        ? "bg-white/[0.04] border-white/15"
-        : "bg-white border-[#252525]/15";
+    const variantCls =
+      cardVariant === "dark"
+        ? "bg-[#000000] text-white border-white/15"
+        : cardVariant === "lime"
+          ? "bg-[#D5F36A] text-[#000000] border-[#000000]/20"
+          : cardVariant === "glass"
+            ? "bg-white/15 backdrop-blur-md border-white/25 text-white"
+            : cardVariant === "elevated"
+              ? "bg-white text-[#252525] border-[#252525]/10 shadow-xl"
+              : cardVariant === "minimal"
+                ? "bg-transparent border-transparent shadow-none"
+                : "";
+
+    const cardIsDark =
+      cardVariant === "dark" ||
+      cardVariant === "glass" ||
+      (cardVariant === "auto" && isDarkContext);
+
+    const surfaceBg =
+      variantCls ||
+      (cardBgColor
+        ? undefined
+        : isDarkContext
+          ? "bg-white/[0.04] border-white/15"
+          : "bg-white border-[#252525]/15");
+
+    const alignTextCls =
+      contentAlign === "center"
+        ? "text-center items-center"
+        : contentAlign === "right"
+          ? "text-right items-end"
+          : "text-left items-start";
+
+    const alignSelfCls =
+      contentAlign === "center"
+        ? "mx-auto"
+        : contentAlign === "right"
+          ? "ml-auto"
+          : "";
+
+    const buttonRenderAsPill =
+      buttonStyle !== "link" || Boolean(itemBtnBg || buttonBorderColor);
+    const ctaInlineStyle: React.CSSProperties | undefined = buttonRenderAsPill
+      ? {
+          backgroundColor:
+            itemBtnBg ||
+            (buttonStyle === "solid"
+              ? "#D5F36A"
+              : buttonStyle === "pill"
+                ? "#000000"
+                : "transparent"),
+          color:
+            itemBtnText ||
+            (buttonStyle === "solid"
+              ? "#000000"
+              : buttonStyle === "pill"
+                ? "#D5F36A"
+                : cardIsDark
+                  ? "#FFFFFF"
+                  : "#000000"),
+          borderColor:
+            buttonBorderColor ||
+            (buttonStyle === "outline"
+              ? cardIsDark
+                ? "rgba(255,255,255,0.4)"
+                : "rgba(0,0,0,0.3)"
+              : "transparent"),
+          borderWidth: buttonStyle === "outline" || buttonBorderColor ? "1px" : undefined,
+          borderStyle: buttonStyle === "outline" || buttonBorderColor ? "solid" : undefined,
+          borderRadius: buttonRadius,
+        }
+      : itemBtnText
+        ? { color: itemBtnText }
+        : undefined;
 
     const cardInner = (
       <div
@@ -249,8 +401,10 @@ export function DynamicCollectionBlock({
         data-record-title={item.title}
         data-record-href={item.href}
         style={{
-          borderRadius: cardRadius,
-          ...(cardBg ? { backgroundColor: cardBg } : {}),
+          ...shapeCssForCard(),
+          ...(cardBgColor ? { backgroundColor: cardBgColor } : {}),
+          ...(cardTextColor ? { color: cardTextColor } : {}),
+          ...(cardBorderColor ? { borderColor: cardBorderColor } : {}),
         }}
         className={cn(
           "border overflow-hidden transition-all duration-200 flex",
@@ -279,15 +433,32 @@ export function DynamicCollectionBlock({
           </div>
         ) : null}
 
-        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-          <div>
+        <div className={cn("p-5 flex-1 flex flex-col justify-between gap-4", alignTextCls)}>
+          <div className={cn("w-full flex flex-col", alignTextCls)}>
+            {showIcon && itemIconUrl ? (
+              <div
+                className={cn(
+                  "w-11 h-11 rounded-xl overflow-hidden flex items-center justify-center mb-3 bg-[#D5F36A]/20 p-1.5",
+                  alignSelfCls
+                )}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={itemIconUrl}
+                  alt=""
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            ) : null}
             {showBadge && item.badge ? (
               <span
                 className={cn(
                   "inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-2.5",
-                  isDarkContext
-                    ? "bg-[#D5F36A]/15 text-[#D5F36A]"
-                    : "bg-[#000000] text-[#D5F36A]"
+                  cardVariant === "lime"
+                    ? "bg-[#000000] text-[#D5F36A]"
+                    : cardIsDark
+                      ? "bg-[#D5F36A]/15 text-[#D5F36A]"
+                      : "bg-[#000000] text-[#D5F36A]"
                 )}
               >
                 {item.badge}
@@ -296,7 +467,8 @@ export function DynamicCollectionBlock({
             <h4
               className={cn(
                 "font-display text-lg font-bold leading-snug",
-                isDarkContext ? "text-white" : "text-[#000000]"
+                !cardTextColor &&
+                  (cardIsDark && cardVariant !== "lime" ? "text-white" : "text-[#000000]")
               )}
             >
               {item.title}
@@ -305,7 +477,8 @@ export function DynamicCollectionBlock({
               <p
                 className={cn(
                   "mt-1 text-[11px] font-semibold uppercase tracking-wider opacity-65",
-                  isDarkContext ? "text-white" : "text-[#252525]"
+                  !cardTextColor &&
+                    (cardIsDark && cardVariant !== "lime" ? "text-white" : "text-[#252525]")
                 )}
               >
                 {item.subtitle}
@@ -315,7 +488,10 @@ export function DynamicCollectionBlock({
               <p
                 className={cn(
                   "mt-2 text-xs leading-relaxed line-clamp-3",
-                  isDarkContext ? "text-white/75" : "text-[#252525]/75"
+                  !cardTextColor &&
+                    (cardIsDark && cardVariant !== "lime"
+                      ? "text-white/75"
+                      : "text-[#252525]/75")
                 )}
               >
                 {item.excerpt}
@@ -326,23 +502,31 @@ export function DynamicCollectionBlock({
           {showCta ? (
             isEditor ? (
               <span
+                style={ctaInlineStyle}
                 className={cn(
-                  "inline-flex items-center gap-1 text-xs font-bold",
-                  isDarkContext ? "text-[#D5F36A]" : "text-[#000000]"
+                  "inline-flex items-center gap-1.5 text-xs font-bold transition-all",
+                  buttonRenderAsPill ? "px-4 py-2" : "",
+                  !itemBtnText &&
+                    !buttonRenderAsPill &&
+                    (cardIsDark && cardVariant !== "lime" ? "text-[#D5F36A]" : "text-[#000000]")
                 )}
               >
-                <span>{ctaText}</span>
+                <span>{itemCtaLabel}</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </span>
             ) : (
               <Link
                 href={item.href}
+                style={ctaInlineStyle}
                 className={cn(
-                  "inline-flex items-center gap-1 text-xs font-bold hover:underline",
-                  isDarkContext ? "text-[#D5F36A]" : "text-[#000000]"
+                  "inline-flex items-center gap-1.5 text-xs font-bold transition-all",
+                  buttonRenderAsPill ? "px-4 py-2 hover:opacity-90" : "hover:underline",
+                  !itemBtnText &&
+                    !buttonRenderAsPill &&
+                    (cardIsDark && cardVariant !== "lime" ? "text-[#D5F36A]" : "text-[#000000]")
                 )}
               >
-                <span>{ctaText}</span>
+                <span>{itemCtaLabel}</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
             )

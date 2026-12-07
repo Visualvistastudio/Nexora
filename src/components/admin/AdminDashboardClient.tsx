@@ -23,6 +23,7 @@ import {
   Shield,
   Wand2,
   Plug,
+  FolderOpen,
 } from "lucide-react";
 import {
   AdminEnquiriesPanel,
@@ -49,6 +50,7 @@ import {
   AdminPluginsPanel,
   type PluginsWorkspaceStateProp,
 } from "@/components/admin/AdminPluginsPanel";
+import { MediaLibraryPanel } from "@/components/admin/media/MediaLibraryPanel";
 import type { ElementorLiveContext } from "@/components/pages/ElementorPageRenderer";
 import type { SafeCmsPlugin } from "@/lib/plugins";
 import type {
@@ -66,6 +68,7 @@ import { cn } from "@/lib/cn";
 type AdminTab =
   | "overview"
   | "pages"
+  | "media"
   | "plugins"
   | "enquiries"
   | ResourceType
@@ -121,6 +124,7 @@ const TABS: Array<{
 }> = [
   { id: "overview", label: "Overview & Analytics", icon: LayoutDashboard },
   { id: "pages", label: "Studio Builder", icon: Wand2 },
+  { id: "media", label: "Media Library", icon: FolderOpen },
   { id: "plugins", label: "Plugins & SMTP", icon: Plug },
   { id: "enquiries", label: "Enquiries (CRM)", icon: Inbox },
   { id: "projects", label: "Projects", icon: Briefcase },
@@ -168,6 +172,7 @@ export function AdminDashboardClient({
       [
         "overview",
         "pages",
+        "media",
         "plugins",
         "enquiries",
         "services",
@@ -686,8 +691,11 @@ export function AdminDashboardClient({
           />
         ) : null}
 
+        {activeTab === "media" ? <MediaLibraryPanel /> : null}
+
         {activeTab !== "overview" &&
         activeTab !== "pages" &&
+        activeTab !== "media" &&
         activeTab !== "plugins" &&
         activeTab !== "enquiries" &&
         activeTab !== "admins" &&

@@ -224,6 +224,8 @@ export function buildNodeCssProperties(
     css.fontFamily = "var(--font-display), 'Archivo', sans-serif";
   } else if (style.fontFamily === "accent") {
     css.fontFamily = "var(--font-accent), 'Caveat', cursive";
+  } else if (style.fontFamily === "mono") {
+    css.fontFamily = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
   } else if (style.fontFamily === "sans") {
     css.fontFamily = "var(--font-sans), 'Instrument Sans', sans-serif";
   }
@@ -275,6 +277,9 @@ export function buildNodeCssProperties(
       css.backgroundSize = style.backgroundSize || "cover";
       css.backgroundPosition = style.backgroundPosition || "center";
       css.backgroundRepeat = style.backgroundRepeat || "no-repeat";
+      if (style.backgroundAttachment === "fixed") {
+        css.backgroundAttachment = "fixed";
+      }
     }
   }
   if (style.blendMode && style.blendMode !== "normal") {
@@ -343,6 +348,25 @@ export function buildNodeCssProperties(
     css.borderColor = style.borderColor || "rgba(37,37,37,0.16)";
   }
   if (style.borderRadius) css.borderRadius = style.borderRadius;
+  if (style.shapePreset === "sharp") {
+    css.borderRadius = "0px";
+  } else if (style.shapePreset === "rounded") {
+    css.borderRadius = "20px";
+  } else if (style.shapePreset === "squircle") {
+    css.borderRadius = "32px";
+  } else if (style.shapePreset === "pill") {
+    css.borderRadius = "9999px";
+  } else if (style.shapePreset === "arch") {
+    css.borderRadius = "9999px 9999px 18px 18px";
+  } else if (style.shapePreset === "cut-corner") {
+    css.clipPath = "polygon(24px 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%, 0 24px)";
+  } else if (style.shapePreset === "hexagon") {
+    css.clipPath = "polygon(12% 0%, 88% 0%, 100% 50%, 88% 100%, 12% 100%, 0% 50%)";
+  } else if (style.shapePreset === "blob") {
+    css.borderRadius = "58% 42% 48% 52% / 44% 55% 45% 56%";
+  } else if (style.shapePreset === "custom" && style.customClipPath?.trim()) {
+    css.clipPath = style.customClipPath.trim();
+  }
   if (style.boxShadow && SHADOW_TOKENS[style.boxShadow]) {
     css.boxShadow = SHADOW_TOKENS[style.boxShadow];
   }

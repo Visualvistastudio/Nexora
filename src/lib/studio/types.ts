@@ -111,19 +111,60 @@ export type StudioBackgroundMode =
   | "conic-gradient"
   | "image";
 
+export type StudioShapePreset =
+  | "default"
+  | "sharp"
+  | "rounded"
+  | "squircle"
+  | "pill"
+  | "cut-corner"
+  | "arch"
+  | "blob"
+  | "hexagon"
+  | "custom";
+
+export type StudioTextAnimationType =
+  | "none"
+  | "fade-up-words"
+  | "typewriter"
+  | "word-rotate"
+  | "gradient-sweep"
+  | "letter-wave"
+  | "highlight-draw"
+  | "blur-reveal";
+
+export interface StudioTextSegment {
+  text: string;
+  fontFamily?: "inherit" | "display" | "sans" | "accent" | "mono";
+  color?: string;
+  highlightBg?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  animate?: boolean;
+}
+
+export type StudioContainerEffectType =
+  | "none"
+  | "ticker"
+  | "carousel"
+  | "peek-slider";
+
 export interface StudioStyleProps {
   // Typography
-  fontFamily?: "display" | "sans" | "accent";
+  fontFamily?: "display" | "sans" | "accent" | "mono";
   fontSize?: string;
   fontWeight?: string;
   lineHeight?: string;
   letterSpacing?: string;
   textAlign?: "left" | "center" | "right" | "justify";
+  contentAlign?: "left" | "center" | "right";
   textTransform?: "none" | "uppercase" | "lowercase" | "capitalize";
   direction?: "ltr" | "rtl";
   verticalAlign?: "flex-start" | "center" | "flex-end";
   textColor?: string;
   gradientText?: string;
+  componentPreset?: string;
 
   // Background & Overlay & Blend
   backgroundMode?: StudioBackgroundMode;
@@ -194,11 +235,14 @@ export interface StudioStyleProps {
   marginBottom?: number;
   marginLeft?: number;
 
-  // Border, Radius & Effects
+  // Border, Radius, Shape & Effects
   borderWidth?: number;
   borderStyle?: "none" | "solid" | "dashed" | "dotted";
   borderColor?: string;
   borderRadius?: string;
+  shapePreset?: StudioShapePreset;
+  customClipPath?: string;
+  backgroundAttachment?: "scroll" | "fixed";
   boxShadow?: "none" | "sm" | "md" | "lg" | "glow";
   opacity?: number;
 
@@ -228,6 +272,15 @@ export interface StudioAdvancedProps {
   cssClasses?: string;
   customCss?: string;
   attributes?: Array<{ key: string; value: string }>;
+  containerEffect?: StudioContainerEffectType;
+  effectDirection?: "left" | "right";
+  effectSpeedSeconds?: number;
+  effectPauseOnHover?: boolean;
+  effectAutoPlay?: boolean;
+  effectShowArrows?: boolean;
+  effectShowDots?: boolean;
+  effectItemsPerView?: number;
+  effectGapPx?: number;
   hideOnDesktop?: boolean;
   hideOnTablet?: boolean;
   hideOnMobile?: boolean;

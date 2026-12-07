@@ -21,6 +21,7 @@ import {
   resolveStudioDocument,
   v1SectionsToStudioDocument,
 } from "@/lib/studio/convert";
+import { createFullStudioDocumentForSystemPage } from "@/lib/studio/system-templates";
 
 const createPageSchema = z.object({
   title: z.string().trim().min(2, "Page title is required.").max(120),
@@ -35,7 +36,9 @@ const createPageSchema = z.object({
 
 const patchPageSchema = z.object({
   id: z.string().min(1),
-  action: z.enum(["save-draft", "publish", "unpublish"]).optional(),
+  action: z
+    .enum(["save-draft", "publish", "unpublish", "restore-default"])
+    .optional(),
   createRevision: z.boolean().optional(),
   revisionLabel: z.string().trim().max(120).optional(),
   title: z.string().trim().min(2).max(120).optional(),
@@ -290,7 +293,17 @@ export async function PATCH(req: Request) {
             })
           );
 
-    if (parsed.data.draftDocument !== undefined) {
+    if (parsed.data.action === "restore-default") {
+      if (existing.pageType !== "SYSTEM") {
+        return NextResponse.json(
+          { error: "Only built-in website pages can restore default system sections." },
+          { status: 400 }
+        );
+      }
+      const fullDoc = createFullStudioDocumentForSystemPage(existing.slug);
+      latestDraftJson = JSON.stringify(fullDoc);
+      updateData.draftDocumentJson = latestDraftJson;
+    } else if (parsed.data.draftDocument !== undefined) {
       latestDraftJson = JSON.stringify(parsed.data.draftDocument);
       updateData.draftDocumentJson = latestDraftJson;
     } else if (parsed.data.elements !== undefined) {
@@ -364,7 +377,11 @@ export async function PATCH(req: Request) {
       data: updateData,
     });
 
-    if (parsed.data.action === "publish" || parsed.data.createRevision) {
+    if (
+      parsed.data.action === "publish" ||
+      parsed.data.action === "restore-default" ||
+      parsed.data.createRevision
+    ) {
       const latestRev = await prisma.builderRevision.findFirst({
         where: { entityType: "PAGE", entityId: existing.id },
         orderBy: [{ versionNumber: "desc" }],
@@ -380,7 +397,9 @@ export async function PATCH(req: Request) {
             parsed.data.revisionLabel ||
             (parsed.data.action === "publish"
               ? `Published v${nextVersion}`
-              : `Saved draft v${nextVersion}`),
+              : parsed.data.action === "restore-default"
+                ? `Restored full website content v${nextVersion}`
+                : `Saved draft v${nextVersion}`),
           snapshotJson: latestDraftJson,
           createdByEmail: session.email,
         },
