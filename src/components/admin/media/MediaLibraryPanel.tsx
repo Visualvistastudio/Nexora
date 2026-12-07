@@ -96,32 +96,52 @@ export function MediaLibraryPanel({
   const [editCaption, setEditCaption] = useState("");
   const [savingMeta, setSavingMeta] = useState(false);
 
+  const fetchFilteredAssets = useCallback(async () => {
+    const qs = new URLSearchParams();
+    if (kindFilter !== "ALL") qs.set("kind", kindFilter);
+    if (query.trim()) qs.set("q", query.trim());
+    const res = await fetch(`/api/admin/media?${qs.toString()}`, {
+      cache: "no-store",
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && Array.isArray(json.assets)) {
+      return allowedKinds?.length
+        ? (json.assets as SafeMediaAsset[]).filter((a) =>
+            allowedKinds.includes(a.kind)
+          )
+        : (json.assets as SafeMediaAsset[]);
+    }
+    return null;
+  }, [kindFilter, query, allowedKinds]);
+
   const loadAssets = useCallback(async () => {
     setLoading(true);
     try {
-      const qs = new URLSearchParams();
-      if (kindFilter !== "ALL") qs.set("kind", kindFilter);
-      if (query.trim()) qs.set("q", query.trim());
-      const res = await fetch(`/api/admin/media?${qs.toString()}`, {
-        cache: "no-store",
-      });
-      const json = await res.json().catch(() => ({}));
-      if (res.ok && Array.isArray(json.assets)) {
-        const filtered = allowedKinds?.length
-          ? json.assets.filter((a: SafeMediaAsset) => allowedKinds.includes(a.kind))
-          : json.assets;
-        setAssets(filtered);
-      }
+      const next = await fetchFilteredAssets();
+      if (next) setAssets(next);
     } catch {
       setError("Failed loading Media Library.");
     } finally {
       setLoading(false);
     }
-  }, [kindFilter, query, allowedKinds]);
+  }, [fetchFilteredAssets]);
 
   useEffect(() => {
-    void loadAssets();
-  }, [loadAssets]);
+    let active = true;
+    fetchFilteredAssets()
+      .then((next) => {
+        if (active && next) setAssets(next);
+      })
+      .catch(() => {
+        if (active) setError("Failed loading Media Library.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchFilteredAssets]);
 
   const handleUploadFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;

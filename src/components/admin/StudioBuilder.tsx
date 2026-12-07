@@ -453,17 +453,18 @@ export function StudioBuilder({
         ? c.itemOverrides
         : {}) as Record<string, Record<string, string | undefined>>;
 
-      const gridContainer = createStudioNode("grid", `${gridNode.name} (Editable Cards)`, {
-        content: {
-          columns: cols,
-          preset: cols === 2 ? "2-col" : cols === 4 ? "4-col" : "3-col",
-        },
-        styles: {
-          ...gridNode.styles,
-          gap: 24,
-        },
-        advanced: gridNode.advanced ? { ...gridNode.advanced } : undefined,
-      });
+      const gridContainer = createStudioNode("grid", `${gridNode.name} (Editable Cards)`);
+      gridContainer.content = {
+        columns: cols,
+        preset: cols === 2 ? "2-col" : cols === 4 ? "4-col" : "3-col",
+      };
+      gridContainer.styles = {
+        ...gridNode.styles,
+        gap: 24,
+      };
+      if (gridNode.advanced) {
+        gridContainer.advanced = { ...gridNode.advanced };
+      }
 
       const makeCard = (item: {
         badge?: string;
@@ -473,49 +474,44 @@ export function StudioBuilder({
         buttonLabel?: string;
         buttonHref?: string;
       }) => {
-        const cardNode = createStudioNode("card", item.title, {
-          content: {
-            equalHeight: true,
-            cardVariant: String(c.cardVariant || "auto"),
-            contentAlign: String(c.contentAlign || "left"),
-            topImageUrl: item.imageUrl || "",
-            badge: item.badge || "",
-            iconCustomUrl: String(c.iconCustomUrl || ""),
-          },
-          styles: {
-            paddingTop: 24,
-            paddingRight: 24,
-            paddingBottom: 24,
-            paddingLeft: 24,
-            shapePreset: c.cardShape as StudioStyleProps["shapePreset"],
-            backgroundColor: c.cardBgColor ? String(c.cardBgColor) : undefined,
-            textColor: c.cardTextColor ? String(c.cardTextColor) : undefined,
-            borderColor: c.cardBorderColor ? String(c.cardBorderColor) : undefined,
-          },
-        });
-        const hNode = createStudioNode("heading", item.title, {
-          content: { tag: "h4", text: item.title },
-          styles: { fontSize: "lg", fontFamily: "display" },
-        });
-        const pNode = createStudioNode("text", "Description", {
-          content: { text: item.description },
-          styles: { fontSize: "sm" },
-        });
+        const cardNode = createStudioNode("card", item.title);
+        cardNode.content = {
+          equalHeight: true,
+          cardVariant: String(c.cardVariant || "auto"),
+          contentAlign: String(c.contentAlign || "left"),
+          topImageUrl: item.imageUrl || "",
+          badge: item.badge || "",
+          iconCustomUrl: String(c.iconCustomUrl || ""),
+        };
+        cardNode.styles = {
+          paddingTop: 24,
+          paddingRight: 24,
+          paddingBottom: 24,
+          paddingLeft: 24,
+          shapePreset: c.cardShape as StudioStyleProps["shapePreset"],
+          backgroundColor: c.cardBgColor ? String(c.cardBgColor) : undefined,
+          textColor: c.cardTextColor ? String(c.cardTextColor) : undefined,
+          borderColor: c.cardBorderColor ? String(c.cardBorderColor) : undefined,
+        };
+        const hNode = createStudioNode("heading", item.title);
+        hNode.content = { tag: "h4", text: item.title };
+        hNode.styles = { fontSize: "lg", fontFamily: "display" };
+        const pNode = createStudioNode("text", "Description");
+        pNode.content = { text: item.description };
+        pNode.styles = { fontSize: "sm" };
         const children = [hNode, pNode];
         if (item.buttonLabel) {
-          children.push(
-            createStudioNode("button", item.buttonLabel, {
-              content: {
-                label: item.buttonLabel,
-                href: item.buttonHref || "#",
-                variant: "lime",
-              },
-              styles: {
-                backgroundColor: c.buttonBgColor ? String(c.buttonBgColor) : undefined,
-                textColor: c.buttonTextColor ? String(c.buttonTextColor) : undefined,
-              },
-            })
-          );
+          const btnNode = createStudioNode("button", item.buttonLabel);
+          btnNode.content = {
+            label: item.buttonLabel,
+            href: item.buttonHref || "#",
+            variant: "lime",
+          };
+          btnNode.styles = {
+            backgroundColor: c.buttonBgColor ? String(c.buttonBgColor) : undefined,
+            textColor: c.buttonTextColor ? String(c.buttonTextColor) : undefined,
+          };
+          children.push(btnNode);
         }
         cardNode.children = children;
         return cardNode;
@@ -525,7 +521,10 @@ export function StudioBuilder({
         const limit = Math.max(1, Math.min(12, Number(c.limit || 6)));
         const list = (liveContext?.services || DEFAULT_SERVICES).slice(0, limit);
         gridContainer.children = list.map((svc) => {
-          const ov = overrides[svc.slug] || overrides[svc.id] || {};
+          const ov =
+            overrides[svc.slug] ||
+            (svc.id ? overrides[svc.id] : undefined) ||
+            {};
           return makeCard({
             badge: ov.badge || svc.category.replace(/_/g, " "),
             title: ov.title || svc.name,
@@ -539,7 +538,10 @@ export function StudioBuilder({
         const limit = Math.max(1, Math.min(9, Number(c.limit || 3)));
         const list = (liveContext?.projects || DEFAULT_PROJECTS).slice(0, limit);
         gridContainer.children = list.map((proj) => {
-          const ov = overrides[proj.slug] || overrides[proj.id] || {};
+          const ov =
+            overrides[proj.slug] ||
+            (proj.id ? overrides[proj.id] : undefined) ||
+            {};
           return makeCard({
             badge: ov.badge || `${proj.industry} · ${proj.platform}`,
             title: ov.title || proj.name,
@@ -603,8 +605,13 @@ export function StudioBuilder({
         const restored = resolveStudioDocument({
           draftDocumentJson: data.page.draftDocumentJson,
           elementsJson: data.page.elementsJson,
-          pageCss: data.page.pageCss,
         });
+        if (data.page.pageCss) {
+          restored.pageSettings = {
+            ...(restored.pageSettings || {}),
+            pageCss: data.page.pageCss,
+          };
+        }
         setDoc(restored);
         setHistory([restored]);
         setHistoryIdx(0);

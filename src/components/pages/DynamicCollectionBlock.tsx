@@ -467,8 +467,7 @@ export function DynamicCollectionBlock({
             <h4
               className={cn(
                 "font-display text-lg font-bold leading-snug",
-                !cardTextColor &&
-                  (cardIsDark && cardVariant !== "lime" ? "text-white" : "text-[#000000]")
+                !cardTextColor && (cardIsDark ? "text-white" : "text-[#000000]")
               )}
             >
               {item.title}
@@ -477,8 +476,7 @@ export function DynamicCollectionBlock({
               <p
                 className={cn(
                   "mt-1 text-[11px] font-semibold uppercase tracking-wider opacity-65",
-                  !cardTextColor &&
-                    (cardIsDark && cardVariant !== "lime" ? "text-white" : "text-[#252525]")
+                  !cardTextColor && (cardIsDark ? "text-white" : "text-[#252525]")
                 )}
               >
                 {item.subtitle}
@@ -488,10 +486,7 @@ export function DynamicCollectionBlock({
               <p
                 className={cn(
                   "mt-2 text-xs leading-relaxed line-clamp-3",
-                  !cardTextColor &&
-                    (cardIsDark && cardVariant !== "lime"
-                      ? "text-white/75"
-                      : "text-[#252525]/75")
+                  !cardTextColor && (cardIsDark ? "text-white/75" : "text-[#252525]/75")
                 )}
               >
                 {item.excerpt}
@@ -508,7 +503,7 @@ export function DynamicCollectionBlock({
                   buttonRenderAsPill ? "px-4 py-2" : "",
                   !itemBtnText &&
                     !buttonRenderAsPill &&
-                    (cardIsDark && cardVariant !== "lime" ? "text-[#D5F36A]" : "text-[#000000]")
+                    (cardIsDark ? "text-[#D5F36A]" : "text-[#000000]")
                 )}
               >
                 <span>{itemCtaLabel}</span>
@@ -523,7 +518,7 @@ export function DynamicCollectionBlock({
                   buttonRenderAsPill ? "px-4 py-2 hover:opacity-90" : "hover:underline",
                   !itemBtnText &&
                     !buttonRenderAsPill &&
-                    (cardIsDark && cardVariant !== "lime" ? "text-[#D5F36A]" : "text-[#000000]")
+                    (cardIsDark ? "text-[#D5F36A]" : "text-[#000000]")
                 )}
               >
                 <span>{itemCtaLabel}</span>

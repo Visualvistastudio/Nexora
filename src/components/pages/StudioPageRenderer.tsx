@@ -1635,7 +1635,10 @@ function StudioLeafWidget({
         node.advanced?.containerEffect !== "none";
 
       const serviceCards = list.map((svc) => {
-        const ov = overrides[svc.slug] || overrides[svc.id] || {};
+        const ov =
+          overrides[svc.slug] ||
+          (svc.id ? overrides[svc.id] : undefined) ||
+          {};
         const titleText = ov.title || svc.name;
         const descText = ov.description || svc.shortDescription;
         const badgeText = ov.badge || svc.category.replace(/_/g, " ");
@@ -1814,7 +1817,10 @@ function StudioLeafWidget({
         node.advanced?.containerEffect !== "none";
 
       const projectCards = list.map((proj) => {
-        const ov = overrides[proj.slug] || overrides[proj.id] || {};
+        const ov =
+          overrides[proj.slug] ||
+          (proj.id ? overrides[proj.id] : undefined) ||
+          {};
         const titleText = ov.title || proj.name;
         const descText = ov.description || proj.shortDescription;
         const badgeText = ov.badge || `${proj.industry} · ${proj.platform}`;
