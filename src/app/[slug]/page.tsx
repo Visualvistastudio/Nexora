@@ -7,6 +7,7 @@ import {
 } from "@/lib/cms";
 import { StudioPageRenderer } from "@/components/pages/StudioPageRenderer";
 import { v1SectionsToStudioDocument } from "@/lib/studio/convert";
+import { stripInactivePluginNodesFromDocument } from "@/lib/plugins-sdk/registry-runtime";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,10 @@ export default async function CustomCmsPage({
   }
 
   const liveContext = await getElementorLiveContext();
-  const doc = page.document || v1SectionsToStudioDocument(page.sections);
+  const rawDoc = page.document || v1SectionsToStudioDocument(page.sections);
+  const doc = stripInactivePluginNodesFromDocument(
+    rawDoc,
+    liveContext.pluginRuntime?.activePluginSlugs || []
+  );
   return <StudioPageRenderer document={doc} liveContext={liveContext} />;
 }

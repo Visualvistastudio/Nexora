@@ -4,6 +4,7 @@ import type {
   PluginVersion,
 } from "@prisma/client";
 import { STUDIO_PLATFORM_VERSION, type RegisteredRuntimeWidget, type StudioPluginManifest } from "@/lib/plugins-sdk/types";
+import type { StudioDocument, StudioNode } from "@/lib/studio/types";
 
 export function compareSemver(a: string, b: string): number {
   const pa = a.replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
@@ -222,4 +223,31 @@ export function extractRegisteredWidgets(
     }
   }
   return out;
+}
+
+/**
+ * Strips inactive plugin widget nodes from public SSR documents while leaving
+ * the persisted Studio JSON untouched inside the database.
+ */
+export function stripInactivePluginNodesFromDocument(
+  doc: StudioDocument,
+  activePluginSlugs: string[]
+): StudioDocument {
+  const activeSet = new Set(activePluginSlugs);
+  const filterNodes = (nodes: StudioNode[]): StudioNode[] =>
+    nodes
+      .filter((n) => {
+        if (!n.type.startsWith("plugin:")) return true;
+        const slug = n.type.split(":")[1] || "";
+        return activeSet.has(slug);
+      })
+      .map((n) => ({
+        ...n,
+        children: n.children?.length ? filterNodes(n.children) : [],
+      }));
+
+  return {
+    ...doc,
+    root: filterNodes(doc.root || []),
+  };
 }
