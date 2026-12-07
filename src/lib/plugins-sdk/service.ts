@@ -422,6 +422,17 @@ export async function activateInstalledPlugin(params: {
   siteId?: string;
 }) {
   const siteId = params.siteId || DEFAULT_SITE_ID;
+  const latestVer = await prisma.pluginVersion.findFirst({
+    where: { pluginSlug: params.pluginSlug },
+    orderBy: [{ createdAt: "desc" }],
+  });
+  if (latestVer && latestVer.compatibilityStatus === "WP_INCOMPATIBLE") {
+    throw new Error(
+      latestVer.compatibilityNotes ||
+        "WordPress PHP plugins are incompatible with Studio Builder and cannot be installed or activated."
+    );
+  }
+
   const inst = await prisma.pluginInstallation.findUnique({
     where: { siteId_pluginSlug: { siteId, pluginSlug: params.pluginSlug } },
   });

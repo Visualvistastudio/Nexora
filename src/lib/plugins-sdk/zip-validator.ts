@@ -105,6 +105,41 @@ function normalizeSafeZipEntryPath(rawPath: string): string | null {
 }
 
 /**
+ * Inspects raw PK local-file & central-directory headers directly before JSZip parses
+ * so path traversal payloads (`../`, leading `/`, Windows drive letters) cannot be
+ * masked by JSZip path normalization.
+ */
+function scanRawZipEntryPathsForTraversal(buffer: Buffer): string[] {
+  const flagged: string[] = [];
+  let pos = 0;
+  while (pos < buffer.length - 30) {
+    const sigIdx = buffer.indexOf(Buffer.from([0x50, 0x4b]), pos);
+    if (sigIdx === -1 || sigIdx + 30 > buffer.length) break;
+    const b2 = buffer[sigIdx + 2];
+    const b3 = buffer[sigIdx + 3];
+    if (b2 === 0x03 && b3 === 0x04 && sigIdx + 30 <= buffer.length) {
+      const nameLen = buffer.readUInt16LE(sigIdx + 26);
+      if (nameLen > 0 && sigIdx + 30 + nameLen <= buffer.length) {
+        const rawName = buffer.subarray(sigIdx + 30, sigIdx + 30 + nameLen).toString("utf8");
+        if (!normalizeSafeZipEntryPath(rawName)) {
+          flagged.push(rawName);
+        }
+      }
+    } else if (b2 === 0x01 && b3 === 0x02 && sigIdx + 46 <= buffer.length) {
+      const nameLen = buffer.readUInt16LE(sigIdx + 28);
+      if (nameLen > 0 && sigIdx + 46 + nameLen <= buffer.length) {
+        const rawName = buffer.subarray(sigIdx + 46, sigIdx + 46 + nameLen).toString("utf8");
+        if (!normalizeSafeZipEntryPath(rawName)) {
+          flagged.push(rawName);
+        }
+      }
+    }
+    pos = sigIdx + 2;
+  }
+  return Array.from(new Set(flagged));
+}
+
+/**
  * Strips single common top-level wrapper folder (e.g. `my-plugin/manifest.json` -> `manifest.json`).
  */
 function stripSingleRootFolder(paths: string[]): string {
@@ -158,6 +193,29 @@ export async function validateUploadedPluginZip(
         passed: false,
         blockedReasons: ["Invalid ZIP binary header."],
         flaggedFiles: [],
+      },
+    };
+  }
+
+  const rawTraversalEntries = scanRawZipEntryPathsForTraversal(buffer);
+  if (rawTraversalEntries.length > 0) {
+    return {
+      ok: false,
+      packageKind: "INVALID",
+      compatibilityStatus: "INCOMPATIBLE",
+      sha256,
+      fileCount: 0,
+      totalBytes: buffer.length,
+      errors: [
+        `Unsafe path traversal entry detected in ZIP header: ${rawTraversalEntries.join(", ")}`,
+      ],
+      warnings: [],
+      securityScan: {
+        passed: false,
+        blockedReasons: rawTraversalEntries.map(
+          (p) => `Unsafe path traversal entry detected: "${p}".`
+        ),
+        flaggedFiles: rawTraversalEntries,
       },
     };
   }

@@ -5,6 +5,7 @@ import {
 } from "@/lib/cms";
 import { StudioPageRenderer } from "@/components/pages/StudioPageRenderer";
 import { v1SectionsToStudioDocument } from "@/lib/studio/convert";
+import { stripInactivePluginNodesFromDocument } from "@/lib/plugins-sdk/registry-runtime";
 
 /**
  * Resolves Studio Builder page overrides for built-in system pages without
@@ -30,13 +31,17 @@ export async function SystemPageWrapper({
     doc
   ) {
     const liveContext = await getElementorLiveContext();
+    const safeDoc = stripInactivePluginNodesFromDocument(
+      doc,
+      liveContext.pluginRuntime?.activePluginSlugs || []
+    );
     if (mode === "BUILDER_FULL") {
-      return <StudioPageRenderer document={doc} liveContext={liveContext} />;
+      return <StudioPageRenderer document={safeDoc} liveContext={liveContext} />;
     }
     return (
       <>
         {children}
-        <StudioPageRenderer document={doc} liveContext={liveContext} />
+        <StudioPageRenderer document={safeDoc} liveContext={liveContext} />
       </>
     );
   }
